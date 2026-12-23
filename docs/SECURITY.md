@@ -5,7 +5,8 @@ screens were not tested. "Tested" below means an attack was run; "read" means th
 `tests/db/security.test.mjs` holds the tests for the findings that a test can show. A failing test there is an open finding.
 The reviewer attacked the fixes again the same day; numbers 12 to 18 are what that round found. A second pass on 8, 9 and 12 to 18, also on
 2026-12-23, found 12, 14, 15, 17 and 18 closed, opened 13 again, found 19, and left smaller gaps in 8, 12 and 16. The database engineer fixed
-those and tested them with the reviewer's scenarios. **The reviewer has not looked at this third round of fixes.**
+those and tested them with the reviewer's scenarios. The reviewer attacked those once more
+the same day and found 13, 19 and 20 and the gaps in 8 and 16 closed; four low items remain under "Known and accepted".
 
 ## What we protect, from whom
 
@@ -82,6 +83,11 @@ unlocked phone, a store reviewer, a moderator, the operator. The app itself is n
 
 ## Known and accepted for now
 - An adult who accepts a 12-year-old's request sees "accepted" but no connection, and can conclude the age.
+- The age lock holds the last address only. A child who changes the address and then leaves can join with the earlier one.
+- An existing account can move to a locked or refused address, with the codes from both mailboxes. It gains nothing, because it already existed.
+- A guardian sees the current name and age group of a person their child asked, and that the request is gone once that person deletes the account. They
+  can't see what the person did with the request.
+- A legal hold keeps the address as it was when the hold began.
 - Anyone who knows the password of the review account can change it and lock the other reviewers out.
 - `seed.sql` refuses a database with real accounts, but not a new and empty hosted project.
 
@@ -89,7 +95,7 @@ unlocked phone, a store reviewer, a moderator, the operator. The app itself is n
 - [x] Findings 1, 2, 4, 5 and 6 closed (local stack)
 - [x] Findings 8 and 12 to 20 closed (local stack)
 - [x] The reviewer has checked the second round (8, 9, 12 to 18)
-- [ ] The reviewer has checked the third round (13, 19, 20, and the changes to 8, 12 and 16)
+- [x] The reviewer has checked the third round (13, 19, 20, and the changes to 8, 12 and 16)
 - [ ] Hosted project: the five triggers listed in `DATABASE.md` exist, and a password sign-up for a test address cannot sign in
 - [ ] Hosted project: code-only text in every mail template, no wildcard redirect
 - [ ] Hosted project: hook on, hosted rate limits kept (never push `config.toml`: its limits are for tests), CAPTCHA, `environment = 'production'`
