@@ -108,3 +108,20 @@ redemptions; return the failure in a way that keeps the counter).
 Deleting an account removes the profile, sessions, connections, preferences, stamps, and every letter and answer that person wrote, from
 both mailboxes (the other person receives them in `removed`). Answers others wrote to that person's questions go with the question.
 Report snapshots and audit rows survive without a link to the profile for the documented retention period.
+
+## Additions after the policy review (2026-12-23)
+- **Age before email.** The app asks birth month first and keeps an under-age or age-12 answer on the device. Sign-up passes user metadata
+  `age_band` (`child|teen|adult`). An auth hook `app.before_user_created(event jsonb)` rejects creating a user when it is missing or invalid,
+  or is `child` and the email is not enrolled by a guardian. The refusal text is the same in every case. `create_profile` still decides the real band.
+- `apply_age_signal(p_max_age int)`: the store's upper age bound. It can only lower a band, never raise it; repeated calls are harmless. Adult → teen
+  removes the Note ID and lookup. Anyone lowered below 13 without an active guardian enrolment becomes `consent_required`. An unknown signal is never sent.
+- `accept_terms(p_terms_version)`; `sync_account().profile` includes `terms_version`.
+- `consent_start(p_notice_version text)`: the version of the direct notice the guardian was shown is stored with the consent.
+- `child_export` contains the child's own profile, connections and writing, never other people's letters.
+- A guardian deleting their account or being suspended counts as consent withdrawn for their children.
+- `mod_decide_appeal(p_uphold)`: true means the suspension stands, false lifts it.
+- `mod_set_legal_hold(p_report_id, p_moderator, p_hold)`: held reports, their snapshots and audit rows are skipped by purge and account deletion (at least one year).
+- `mod_list_reports` puts `child_safety` first. A new `child_safety` report is picked up by the `report-alert` edge function (id and reason only).
+- `purge_expired()` periods: reports and appeals 180 days after closing; audit 2 years; unused invitations 30 days after expiry; auth user without a
+  profile 24 hours; rate counters 7 days; unfinished enrolment 30 days; child data after consent withdrawn 30 days; child account without sign-in
+  12 months; consent record 3 years.

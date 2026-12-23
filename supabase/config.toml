@@ -59,6 +59,11 @@ token_refresh = 1000
 sign_in_sign_ups = 1000
 token_verifications = 1000
 
+[auth.hook.before_user_created]
+# Switched on once the function exists in the migrations.
+enabled = false
+uri = "pg-functions://postgres/app/before_user_created"
+
 [auth.email]
 enable_signup = true
 double_confirm_changes = true

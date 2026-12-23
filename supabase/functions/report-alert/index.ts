@@ -1,0 +1,21 @@
+// Tells a person that a "child at risk" report is waiting. Called by a database webhook on
+// inserts into the reports table (set up in docs/DEPLOYMENT.md). Sends no letter text and no names.
+// Secrets: ALERT_TOKEN (shared with the webhook), ALERT_WEBHOOK_URL (chat or paging tool of the owner).
+Deno.serve(async (request) => {
+  const token = Deno.env.get('ALERT_TOKEN');
+  const target = Deno.env.get('ALERT_WEBHOOK_URL');
+  if (!token || !target) return new Response(null, { status: 503 });
+  if (request.headers.get('authorization') !== `Bearer ${token}`) return new Response(null, { status: 401 });
+
+  const record = (await request.json().catch(() => null))?.record;
+  if (!record?.id) return new Response(null, { status: 400 });
+  if (record.reason !== 'child_safety') return new Response(null, { status: 204 });
+
+  const response = await fetch(target, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ text: `The Note: urgent child safety report ${record.id} needs review now.` }),
+  });
+  // A failed alert must be retried and noticed, so pass the failure on.
+  return new Response(null, { status: response.ok ? 204 : 502 });
+});

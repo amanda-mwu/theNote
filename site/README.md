@@ -1,0 +1,28 @@
+# Website
+
+Seven static pages and one stylesheet. No scripts, trackers or outside requests. Open `index.html` to preview; upload the
+folder to any static host to publish.
+
+## Only the owner can supply
+Search for `OWNER TO CONFIRM`. Do not publish while any remain.
+
+| Item | Where |
+|---|---|
+| Legal name | privacy, terms |
+| Postal address | privacy, terms |
+| Phone number (COPPA notices ask for one) | privacy |
+| Contact email, monitored | privacy, terms, support, delete-account, child-safety |
+| Child safety contact: a named person and email | child-safety |
+| Effective date | privacy, terms |
+| Governing law | terms |
+| Liability and dispute wording, after legal review | terms |
+| Email provider | privacy |
+| Consent provider (or remove the line while age 12 is off) | privacy |
+| Days to complete an emailed deletion request | delete-account |
+
+## Before publishing
+- Have a lawyer read privacy, terms and child-safety.
+- The retention times must match the server's `purge_expired()`. Source: `docs/PRIVACY.md`.
+- Keep the version in `terms.html` equal to `TERMS_VERSION` in `src/domain/limits.ts`.
+- Steps that name Settings or Report must match the finished app.
+- The stores need the addresses of `privacy.html`, `support.html`, `delete-account.html` and, if asked, `child-safety.html`.

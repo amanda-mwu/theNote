@@ -15,3 +15,5 @@
 | 11 | Drafts stay on the device; no push notifications, only an optional local daily reminder | Less data collected, no pressure |
 | 12 | Archive search normalises text and scans the encrypted local database | Works for every language including those without spaces; performance is measured at 10,000 items |
 | 13 | QR codes carry an invitation link; the phone's own camera reads them | No camera permission needed |
+| 14 | Age 12 stays fully built but unusable in production until a live consent provider is configured | The server accepts only live consent there; the owner decides when to open it |
+| 15 | Store age signals may only lower an age band | State laws require using them; a signal must never unlock more |

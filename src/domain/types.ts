@@ -15,6 +15,7 @@ export interface Profile {
   status: string;
   note_id: string | null;
   note_id_lookup: boolean;
+  terms_version: string;
   created_at: string;
 }
 
