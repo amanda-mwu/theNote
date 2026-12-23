@@ -10,10 +10,11 @@ begin
      or v_hint = (select note_id from private.profiles where id = v_uid) then
     raise exception 'invalid_input';
   end if;
+  perform private.rate_check(v_uid, 'note_id_request');
   select coalesce((select id from private.profiles where note_id = v_hint),
     (select user_id from private.retired_note_ids where note_id = v_hint and user_id <> v_uid)) into v_target;
   perform private.lock_people(v_uid, v_target);
-  perform private.require_caller();
+  perform private.require_adult(); -- the store's age signal may have come in while waiting
   perform private.rate_hit(v_uid, 'note_id_request');
   select id into v_target from private.profiles where id = v_target; -- null when deleted meanwhile
   if exists (select 1 from private.requests where from_id = v_uid and hint = v_hint
@@ -74,6 +75,7 @@ create function public.redeem_invitation(p_code text, p_adult_confirmed boolean 
 language plpgsql volatile security definer set search_path = '' as $$
 declare v_uid uuid := private.require_caller(); v_code text; i private.invitations; v_to uuid; v_adult boolean; v_id uuid;
 begin
+  perform private.rate_check(v_uid, 'redeem');
   v_code := upper(regexp_replace(left(coalesce(p_code, ''), 100), '[-\s]', '', 'g'));
   select * into i from private.invitations where code_hash = private.keyed_hash('invitation', v_code);
   perform private.lock_people(v_uid, i.inviter_id);
@@ -198,6 +200,7 @@ declare
 begin
   perform private.check_patch(p_patch, '{"nickname":"text?","label":"private.label?","label_custom":"text?",
     "color":"private.person_color?","favorite":"boolean","muted":"boolean","stationery":"private.stationery?"}');
+  perform private.lock_people(v_uid);
   -- Held until the end, because reconnecting replaces the row.
   perform 1 from private.connections c where c.id = p_id and private.sees_connection(v_uid, c) for key share;
   if not found then raise exception 'not_found'; end if;

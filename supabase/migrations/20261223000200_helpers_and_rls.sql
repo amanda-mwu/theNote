@@ -221,12 +221,10 @@ language sql volatile set search_path = '' as $$
   select pg_advisory_xact_lock(hashtextextended('rate:' || p_action || ':' || p_user, 0))
 $$;
 
--- Call it after lock_people: the new row holds on to the profile, and an account deletion would wait for it in a circle.
--- Counts one attempt, or refuses it. An error raised later in the same call takes the count back.
-create function private.rate_hit(p_user uuid, p_action text) returns void
+-- Refuses whoever has used up their attempts, without counting. Before anything is looked up for them.
+create function private.rate_check(p_user uuid, p_action text) returns void
 language plpgsql volatile set search_path = '' as $$
 begin
-  perform private.rate_lock(p_user, p_action);
   if exists (
     select 1 from private.rate_limits l
     where l.action = p_action
@@ -235,6 +233,15 @@ begin
   ) then
     raise exception 'rate_limited';
   end if;
+end $$;
+
+-- Counts one attempt, or refuses it. An error raised later in the same call takes the count back.
+-- Call it after lock_people: the new row holds on to the profile, and an account deletion would wait for it in a circle.
+create function private.rate_hit(p_user uuid, p_action text) returns void
+language plpgsql volatile set search_path = '' as $$
+begin
+  perform private.rate_lock(p_user, p_action);
+  perform private.rate_check(p_user, p_action);
   insert into private.rate_events (user_id, action) values (p_user, p_action);
 end $$;
 

@@ -253,6 +253,7 @@ test('deleting an account wins over what the same person is doing on another dev
     report: ({ b }) => ({ p_user_id: b.id, p_letter_id: null, p_reason: 'spam', p_details: '' }),
     request_by_note_id: ({ noteId }) => ({ p_note_id: noteId }),
     redeem_invitation: ({ code }) => ({ p_code: code }),
+    set_connection_prefs: ({ ab }) => ({ p_id: ab, p_patch: { favorite: true } }),
   };
   for (const [name, args] of Object.entries(actions)) {
     const { a, b, ab } = await pair();
@@ -273,7 +274,54 @@ test('deleting an account wins over what the same person is doing on another dev
       assert.equal(await deletion, 'ok', name);
       assert.equal(error?.code, 'P0001', `${name}: ${error?.message}`);
     } finally {
-      for (const t of [holder, leaving, acting]) await t.rollback();
+      await Promise.all([holder, leaving, acting].map((t) => t.rollback()));
     }
+  }
+});
+
+test('a guardian who leaves while making an invitation for their child', async () => {
+  const guardian = await adult('Guardian');
+  const kid = await child(guardian, 'Kid');
+  const holder = await transaction();
+  const [leaving, acting] = [await transaction(), await transaction()];
+  try {
+    await holder.query('select 1 from private.profiles where id = $1 for no key update', [kid.id]);
+    await leaving.as(withCode(guardian));
+    await acting.as(guardian);
+    const deletion = leaving.rpc('delete_my_account').then(() => leaving.commit()).then(() => 'ok', (e) => e.message);
+    await untilBlocked(leaving.client);
+    const action = acting.rpc('child_create_invitation', { p_child_id: kid.id }).then(() => null, (e) => e);
+    await untilBlocked(acting.client);
+    await holder.rollback();
+    assert.equal((await action)?.code, 'P0001');
+    assert.equal(await deletion, 'ok');
+  } finally {
+    await Promise.all([holder, leaving, acting].map((t) => t.rollback()));
+  }
+});
+
+test('an adult whom the store calls a teen cannot finish a Note ID request that was waiting', async () => {
+  const [young, other] = [await adult('Young'), await adult('Other')];
+  const noteId = await value('select note_id from private.profiles where id = $1', [other.id]);
+  const { error } = await race(young, (t) => t.rpc('apply_age_signal', { p_max_age: 17 }), young, (t) => t.rpc('request_by_note_id', { p_note_id: noteId }));
+  assert.equal(error?.message, 'not_allowed');
+  assert.equal(await value('select count(*)::int from private.requests where from_id = $1', [young.id]), 0);
+});
+
+test('over the limit, a call is refused before it waits for anyone', async () => {
+  const [a, b] = [await adult('Aa'), await adult('Bb')];
+  const noteId = await value('select note_id from private.profiles where id = $1', [b.id]);
+  const { code } = await rpc(b, 'create_invitation');
+  await sql(`insert into private.rate_events (user_id, action)
+    select $1, action from private.rate_limits, generate_series(1, max) where action in ('note_id_request', 'redeem')`, [a.id]);
+  const holder = await transaction();
+  try {
+    await holder.query('select 1 from private.profiles where id = $1 for no key update', [b.id]);
+    for (const [name, args] of [['request_by_note_id', { p_note_id: noteId }], ['redeem_invitation', { p_code: code }]]) {
+      const result = await Promise.race([rpc(a, name, args).catch((e) => e.message), new Promise((r) => setTimeout(() => r('waited'), 2000))]);
+      assert.equal(result, 'rate_limited', name);
+    }
+  } finally {
+    await holder.rollback();
   }
 });

@@ -277,8 +277,9 @@ language plpgsql volatile security definer set search_path = '' as $$
 declare v_uid uuid := private.require_adult(); e private.enrollments := private.my_child(v_uid, p_child_id);
 begin
   if e.child_id is null then raise exception 'not_found'; end if;
+  perform private.lock_people(v_uid, e.child_id);
+  perform private.require_adult();
   perform private.rate_hit(v_uid, 'invitation');
-  perform private.lock_people(e.child_id);
   if not private.child_has_consent(e.child_id) then raise exception 'consent_required'; end if;
   return private.new_invitation(e.child_id);
 end $$;
