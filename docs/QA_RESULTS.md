@@ -1,6 +1,7 @@
 # Test results
 
-2026-12-23. App code `5b7f4f4`, test build `app-release.apk` of the same code (SHA-256 `f8bbca45…9de2d7a`), local server only.
+2026-12-23. Server code `d7fa1e5`, app code `d61a49a` (unchanged since), test build `app-release.apk` of that code (SHA-256 `3833070c…fa60e6c8`),
+local server only.
 How to repeat each check: [TESTING.md](TESTING.md).
 
 ## Automated
@@ -9,7 +10,7 @@ How to repeat each check: [TESTING.md](TESTING.md).
 |---|---|---|---|
 | App tests: rules, storage, sync, outbox, search, screens | 356 | 0 | 0 |
 | App against the real local server | 12 | 0 | 0 |
-| Database: access, functions, concurrency, retention, attacks | 186 | 0 | 0 |
+| Database: access, functions, concurrency, retention, attacks | 192 | 0 | 0 |
 | Types, lint, database lint | clean | – | – |
 | Expo configuration check | 20 | 0 | 0 |
 | Secret scan of the history | no finding | – | – |
@@ -30,6 +31,11 @@ Virtual Pixel 7, Android 16 (API 36), release build. No physical phone and no iP
 | Reminder asks for permission only when turned on, and is scheduled | Passed |
 | CAPTCHA with Cloudflare's test key: shown, cancelled, passed (separate build) | Passed |
 
+The seven journeys ran on that build and server; the CAPTCHA one on an earlier build. In the run before, two journeys were cut off when the
+connection to the virtual phone dropped.
+
+The checks below were made on the build before it (`5b7f4f4`). Since then only texts on three screens, the app's settings file and the server changed.
+
 | Check on the phone | Result |
 |---|---|
 | Letters in the app's files | Not readable: database encrypted from its first byte, no letter text, name or address in any file. The search was proven with a control file |
@@ -38,6 +44,13 @@ Virtual Pixel 7, Android 16 (API 36), release build. No physical phone and no iP
 | Permissions | Internet, network state, notifications, start after reboot, vibration, wake lock |
 | 10,000 letters | First download under 40 s, search 0.1 s after typing, reopening 3.5 s (includes the test tool) |
 | Light, dark, 200% text, small phone | Main screens photographed and looked at |
+
+## Store build
+| Check | Result |
+|---|---|
+| Android App Bundle, the format Google Play takes, test variant | Builds |
+| Production variant without a CAPTCHA key, or with example addresses | Refused, as intended |
+| Production variant with real values | Not built: the values don't exist yet |
 
 ## Not executed
 | What | Why |
