@@ -1,0 +1,34 @@
+# Deployment
+
+Nothing here has been run yet: it needs the owner's accounts. Use two hosted projects, staging and production, and do staging first.
+
+## 1. Database (Supabase)
+1. Create the project in a US region. Copy the project ref, URL and publishable key.
+2. `supabase login`, `supabase link --project-ref <ref>`, `supabase db push`. **Never** add `--include-seed`: the seed switches on test consent.
+3. Check: `select environment from private.settings` returns `production`.
+4. Dashboard › Authentication:
+   - Email provider on, confirmations on, code length 6, expiry 600 seconds. Paste `supabase/templates/code.html` into the magic link,
+     confirm sign-up and change email templates.
+   - Hooks › Before user created: `app.before_user_created`.
+   - Custom SMTP (Supabase's own sender is for testing only). Set the sending domain's SPF, DKIM and DMARC. Raise the hourly email limit to fit.
+   - Rate limits: keep the hosted defaults for verification and sign-in; the high values in `config.toml` are for local tests only.
+   - Site URL and redirect: `thenote://`.
+5. Schedule the daily clean-up (SQL in `DATABASE.md`, "Retention") and check `cron.job_run_details` the next day.
+6. Alerts: `supabase functions deploy report-alert --no-verify-jwt`; set `ALERT_TOKEN` (long random) and `ALERT_WEBHOOK_URL`; add a database
+   webhook on inserts into `private.report_alerts` with the header `Authorization: Bearer <ALERT_TOKEN>`. File a test report and see it arrive.
+7. Add moderators, see `MODERATION.md`.
+
+## 2. Parental consent (needed only to open age 12)
+1. Choose a provider whose method allows disclosure of a child's information. Email plus and text plus do not (`CHILD_SAFETY.md`).
+2. Write its adapter in `supabase/functions/consent-webhook`, set `CONSENT_PROVIDER` and `CONSENT_WEBHOOK_SECRET`, deploy, and put the
+   provider and its start address in `private.settings`.
+3. Until then the app shows guardians that this is not available yet, and the server accepts no 12-year-old.
+
+## 3. Public pages
+Fill in `site/` (`site/README.md` lists every gap), host the folder on any static host with HTTPS, and note its address.
+
+## 4. App builds
+Set the public variables of `.env.example` for each EAS environment (`eas env:create`). Continue with `RELEASE.md`.
+
+## Changing things later
+Database first, app second. Phones update slowly, so a function's old shape must keep working for the app versions still in use.
