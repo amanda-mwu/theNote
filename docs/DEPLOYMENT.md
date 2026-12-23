@@ -9,15 +9,17 @@ The CAPTCHA key in part 2 needs that host name. Publish the final texts only whe
 ## 2. Database (Supabase)
 1. Create the project in a US region. Copy the project ref, URL and publishable key.
 2. `supabase login`, `supabase link --project-ref <ref>`, `supabase db push`. **Never** add `--include-seed`: the seed switches on test consent.
+   The last migration refuses to install if visitors could call a function. If it does, stop: don't loosen it.
 3. Check: `select environment from private.settings` returns `production`.
    Also run the check of the sign-in protections in `RECOVERY.md`.
 4. Dashboard › Authentication:
-   - Email provider on, confirmations on, code length 6, expiry 600 seconds. Paste `supabase/templates/code.html` into **every**
+   - Email provider on, confirmations on, code length 8, expiry 600 seconds. Paste `supabase/templates/code.html` into **every**
      email template, so that no mail ever contains a sign-in link.
    - Hooks › Before user created: `app.before_user_created`.
    - Custom SMTP (Supabase's own sender is for testing only). Set the sending domain's SPF, DKIM and DMARC. Raise the hourly email limit to fit.
    - Rate limits: keep the hosted defaults for verification and sign-in; the high values in `config.toml` are for local tests only.
    - Site URL: `thenote://`. No wildcard redirects.
+   - Off, because the app has no use for them: multi-factor enrolment, Realtime, Storage. API settings: expose only the schema `public`.
    - Turn on CAPTCHA protection: Supabase Auth's own endpoints otherwise let a script test which addresses have accounts (`SECURITY.md`).
      In Cloudflare (free) add a Turnstile widget in Managed mode for the host name of `EXPO_PUBLIC_SITE_URL`. Its **site key** goes into the
      build as `EXPO_PUBLIC_CAPTCHA_SITE_KEY`, which production builds require. Its **secret key** goes only into Authentication → Attack

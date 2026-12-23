@@ -20,3 +20,14 @@
 | 16 | A child's side enters a pairing code the guardian tells them in person | A name and a partly hidden address can be imitated by a stranger |
 | 17 | A keyed hash of a locked child's address is kept for 12 months after leaving | Otherwise deleting the account lifts the age lock. **The owner should confirm the period before age 12 opens** |
 | 18 | Cloudflare Turnstile as CAPTCHA, optional through configuration | Slows down testing addresses for accounts; needed before launch on the hosted server |
+| 19 | "Quiet" is the only setting per person about notices, and it changes only where their letters stand on Home | The app sends no notice about any person, so there is nothing else to mute |
+| 20 | Guardians have no controls from 13 on. The child is told beforehand | At 13 the law no longer asks for consent; watching a teenager's private letters would break the promise. The brief left it open ("when appropriate") |
+| 21 | Database types are written by hand and checked against the server by tests | Few functions, one small file; generated types describe tables the app may not touch |
+| 22 | Archive shows every opened letter; "Put away" only takes one off Home. Search finds a sealed letter by name, never by its text | Nothing gets lost, and a search result can't spoil a letter |
+| 23 | Length limits count code points | The same on phone and server. A combined emoji counts as several characters |
+| 24 | Invitations travel as a code; the link is an extra | `thenote://` isn't tappable in many chat apps, and a web link needs a domain. Add the page with the first hosted server |
+| 25 | No paid collections are prepared in code | Nothing is sold. A catalogue entry and one ownership check are enough when that day comes; an unused field would only mislead |
+| 26 | Drafts save themselves, without a button. The reminder never says that a letter waits | Nothing to forget; the phone can't know |
+| 27 | Letters are not end-to-end encrypted in the alpha, the beta and the first public release | [E2EE_ASSESSMENT.md](E2EE_ASSESSMENT.md): it would cost people their letters when they lose phone and key, and months of work. The app says so openly |
+| 28 | The pilot runs on its own plain server with a filtered door, not on the development server | That one opens its database to the network with a known password |
+| 29 | No analytics and no crash reporting service | Nothing in the app collects them; adding one changes the privacy forms |
