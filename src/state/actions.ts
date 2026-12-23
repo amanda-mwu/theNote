@@ -1,0 +1,159 @@
+import type { Api } from '@/data/api';
+import type { SendAnswerInput, SendLetterInput } from '@/data/scope';
+import type { ReminderSetting } from '@/data/settings';
+import { ageBand } from '@/domain/age';
+import type { AvatarId, ReportReason } from '@/domain/catalog';
+import { AppError } from '@/domain/errors';
+import { TERMS_VERSION } from '@/domain/limits';
+import type { ConnectionPrefs, LetterStatePatch, Preferences } from '@/domain/types';
+
+import { app } from './app';
+
+/** Server changes that also change the account snapshot: resolves once the new state is shown. */
+async function change<T>(task: (api: Api) => Promise<T>): Promise<T> {
+  const runtime = app();
+  const result = await runtime.call(task);
+  const { scope } = runtime.store.getState();
+  // The change itself worked; a failed refresh is repeated by the next sync.
+  await scope?.pullAccount().catch(() => undefined);
+  void scope?.sync({ fresh: true });
+  return result;
+}
+
+const read = <T>(task: (api: Api) => Promise<T>): Promise<T> => app().call(task);
+
+/** Everything a screen can do. All of them reject with `AppError`; show `ERROR_TEXT[error.code]`. */
+export const actions = {
+  // ---- Before and while signing in ----
+
+  /**
+   * First question of a new account. Answers with the band that counts, `too_young`, or null for a
+   * month that does not exist. An answer under 13 cannot be changed on this device.
+   */
+  async answerAge(birthMonth: string) {
+    const runtime = app();
+    const band = await runtime.ageGate.answer(birthMonth);
+    if (band) runtime.store.setState({ age: { band, birthMonth } });
+    return band;
+  },
+  /** Sends a code to a new address. Needs `answerAge` first. Says nothing about the address. */
+  async requestSignUpCode(email: string): Promise<void> {
+    const runtime = app();
+    const band = (await runtime.ageGate.locked()) ?? runtime.store.getState().age.band;
+    if (band === null || band === 'too_young') throw new AppError('age_ineligible');
+    await runtime.auth.requestCode(email, { purpose: 'signUp', ageBand: band });
+  },
+  /** Sends a code to an existing account. Shows the same result when there is none. */
+  requestSignInCode: (email: string) => app().auth.requestCode(email, { purpose: 'signIn' }),
+  /** Resolves when the next screen is known (`useSession`). */
+  async submitCode(email: string, code: string): Promise<void> {
+    const runtime = app();
+    await runtime.signedIn(await runtime.auth.verifyCode(email, code));
+  },
+  /** For `reauth_required`: sends a code to the person's own address; finish with `submitCode`. */
+  async requestConfirmationCode(): Promise<string> {
+    const runtime = app();
+    const { email } = runtime.store.getState().session;
+    if (!email) throw new AppError('not_signed_in');
+    await runtime.auth.requestCode(email, { purpose: 'signIn' });
+    return email;
+  },
+  /** Deletes this device's copy, drafts and unsent letters included. Warn if `useOutbox` has items. */
+  signOut: () => app().leave(),
+  /** Ask the server again what this account may do ("try again", "my parent agreed"). */
+  refreshSession: () => app().refresh(),
+
+  // ---- Account ----
+
+  async createProfile(input: { displayName: string; avatar: AvatarId; birthMonth: string }): Promise<void> {
+    const runtime = app();
+    const band = await runtime.ageGate.answer(input.birthMonth);
+    if (band === null) throw new AppError('invalid_input');
+    if (band === 'too_young') throw new AppError('age_ineligible');
+    // A first answer of 12 stands, even if an older birth month is given now.
+    if (band !== ageBand(input.birthMonth)) throw new AppError('guardian_required');
+    await runtime.call((api) => api.createProfile({ ...input, termsVersion: TERMS_VERSION }));
+    await runtime.refresh();
+  },
+  async discardSignup(): Promise<void> {
+    await read((api) => api.discardSignup());
+    await app().leave();
+  },
+  acceptTerms: () => change((api) => api.acceptTerms(TERMS_VERSION)),
+  updateProfile: (displayName: string, avatar: AvatarId) => change((api) => api.updateProfile(displayName, avatar)),
+  rotateNoteId: () => change((api) => api.rotateNoteId()),
+  setNoteIdLookup: (enabled: boolean) => change((api) => api.setNoteIdLookup(enabled)),
+  listSessions: () => read((api) => api.listSessions()),
+  revokeSession: (id: string) => read((api) => api.revokeSession(id)),
+  revokeOtherSessions: () => read((api) => api.revokeOtherSessions()),
+  exportMyData: () => read((api) => api.exportMyData()),
+  async deleteMyAccount(): Promise<void> {
+    await read((api) => api.deleteMyAccount());
+    await app().leave();
+  },
+  submitAppeal: (text: string) => read((api) => api.submitAppeal(text)),
+
+  // ---- Work offline: applied here at once and sent when possible ----
+
+  setPreferences: (patch: Partial<Preferences>) => app().scope().patch((outbox) => outbox.setPreferences(patch)),
+  setConnectionPrefs: (connectionId: string, patch: Partial<ConnectionPrefs>) =>
+    app().scope().patch((outbox) => outbox.setConnectionPrefs(connectionId, patch)),
+  setLetterState: (letterId: string, patch: LetterStatePatch) =>
+    app().scope().patch((outbox) => outbox.setLetterState(letterId, patch)),
+
+  // ---- Letters ----
+
+  /**
+   * `sent` only when the server has the letter. Otherwise `waiting` (goes out by itself) or
+   * `attention` (kept with its text in the outbox). A child without a connection gets `offline`
+   * and keeps the draft.
+   */
+  sendLetter: (input: SendLetterInput) => app().scope().sendLetter(input),
+  sendAnswer: (input: SendAnswerInput) => app().scope().sendAnswer(input),
+  retryOutboxItem: (id: string) => app().scope().retry(id),
+  /** Turns an unsent item back into a draft, or reports that it had been sent after all. */
+  cancelOutboxItem: (id: string) => app().scope().cancel(id),
+  deleteDraft: (id: string) => app().scope().deleteDraft(id),
+  dismissNewStamp: () => app().scope().dismissNewStamp(),
+  /** Pull to refresh. The outcome is in `useSyncStatus`. */
+  sync: () => app().scope().sync(),
+
+  // ---- People ----
+
+  requestByNoteId: (noteId: string) => change((api) => api.requestByNoteId(noteId.trim().toUpperCase())),
+  createInvitation: () => change((api) => api.createInvitation()),
+  revokeInvitation: (id: string) => change((api) => api.revokeInvitation(id)),
+  redeemInvitation: (code: string) =>
+    change((api) => api.redeemInvitation(code.toUpperCase().replace(/[^0-9A-Z]/g, ''))),
+  acceptRequest: (id: string) => change((api) => api.acceptRequest(id)),
+  declineRequest: (id: string) => change((api) => api.declineRequest(id)),
+  cancelRequest: (id: string) => change((api) => api.cancelRequest(id)),
+  removeConnection: (id: string) => change((api) => api.removeConnection(id)),
+  blockUser: (userId: string) => change((api) => api.blockUser(userId)),
+  unblockUser: (userId: string) => change((api) => api.unblockUser(userId)),
+  report: (input: { userId: string; letterId: string | null; reason: ReportReason; details: string }) =>
+    change((api) => api.report(input)),
+
+  // ---- Family ----
+
+  /** `noticeVersion`: the version of the notice for parents that was on screen. */
+  consentStart: (noticeVersion: string) => read((api) => api.consentStart(noticeVersion)),
+  consentTestApprove: (consentId: string) => read((api) => api.consentTestApprove(consentId)),
+  consentStatus: (consentId: string) => read((api) => api.consentStatus(consentId)),
+  childEnroll: (consentId: string, email: string, displayName: string) =>
+    change((api) => api.childEnroll(consentId, email.trim().toLowerCase(), displayName)),
+  childSetSharing: (childId: string, enabled: boolean) => change((api) => api.childSetSharing(childId, enabled)),
+  childDecideRequest: (requestId: string, approve: boolean) =>
+    change((api) => api.childDecideRequest(requestId, approve)),
+  childRemoveConnection: (childId: string, connectionId: string) =>
+    change((api) => api.childRemoveConnection(childId, connectionId)),
+  childCreateInvitation: (childId: string) => change((api) => api.childCreateInvitation(childId)),
+  childRevokeConsent: (childId: string) => change((api) => api.childRevokeConsent(childId)),
+  childExport: (childId: string) => read((api) => api.childExport(childId)),
+  childDelete: (childId: string) => change((api) => api.childDelete(childId)),
+
+  // ---- This device ----
+
+  /** `denied` means the system does not allow notifications; the setting stays as it was. */
+  setReminder: (reminder: ReminderSetting) => app().setReminder(reminder),
+} as const;

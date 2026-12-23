@@ -1,0 +1,103 @@
+import type { AvatarId, StationeryId, StampId } from '@/domain/catalog';
+import type { LetterKind } from '@/domain/limits';
+import type {
+  Account, AccountState, ConnectionPrefs, InvitationWithCode, Letter, LetterPage, LetterStatePatch, LetterStyle,
+  Preferences, ReportInput, SessionInfo,
+} from '@/domain/types';
+
+/** Calls one server function for one account and throws `AppError` when it fails. */
+export type Rpc = (name: string, args?: Record<string, unknown>) => Promise<unknown>;
+
+export interface SendLetterArgs extends LetterStyle {
+  id: string;
+  kind: LetterKind;
+  connectionId: string;
+  body: string;
+}
+export interface SendAnswerArgs { letterId: string; body: string; stationery: StationeryId }
+export type ConsentMode = 'test' | 'live' | 'unavailable';
+export type ConsentStatus = 'pending' | 'granted' | 'declined' | 'revoked';
+export interface MyStatus { state: AccountState; display_name?: string | null }
+
+/** One typed function per entry in docs/CONTRACT.md. */
+export function createApi(rpc: Rpc) {
+  const call = <T>(name: string, args?: Record<string, unknown>) => rpc(name, args) as Promise<T>;
+  const act = async (name: string, args?: Record<string, unknown>) => void (await rpc(name, args));
+  return {
+    myStatus: () => call<MyStatus>('my_status'),
+    createProfile: (p: { displayName: string; avatar: AvatarId; birthMonth: string; termsVersion: string }) =>
+      call<Account>('create_profile', {
+        p_display_name: p.displayName, p_avatar: p.avatar, p_birth_month: p.birthMonth, p_terms_version: p.termsVersion,
+      }),
+    discardSignup: () => act('discard_signup'),
+    updateProfile: (displayName: string, avatar: AvatarId) =>
+      act('update_profile', { p_display_name: displayName, p_avatar: avatar }),
+    rotateNoteId: () => call<{ note_id: string }>('rotate_note_id'),
+    setNoteIdLookup: (enabled: boolean) => act('set_note_id_lookup', { p_enabled: enabled }),
+    setPreferences: (patch: Partial<Preferences>) => act('set_preferences', { p_patch: patch }),
+    listSessions: () => call<SessionInfo[]>('list_sessions'),
+    revokeSession: (id: string) => act('revoke_session', { p_session_id: id }),
+    revokeOtherSessions: () => act('revoke_other_sessions'),
+    exportMyData: () => call<unknown>('export_my_data'),
+    deleteMyAccount: () => act('delete_my_account'),
+
+    syncAccount: () => call<Account>('sync_account'),
+    syncLetters: (cursor: string | null, limit: number) =>
+      call<LetterPage>('sync_letters', { p_cursor: cursor, p_limit: limit }),
+
+    sendLetter: (p: SendLetterArgs) =>
+      call<{ letter: Letter; new_stamp: StampId | null }>('send_letter', {
+        p_id: p.id, p_kind: p.kind, p_connection_id: p.connectionId, p_body: p.body, p_stationery: p.stationery,
+        p_envelope: p.envelope, p_stamp: p.stamp, p_seal: p.seal,
+      }),
+    sendAnswer: (p: SendAnswerArgs) =>
+      call<{ letter: Letter }>('send_answer', { p_letter_id: p.letterId, p_body: p.body, p_stationery: p.stationery }),
+    setLetterState: (letterId: string, patch: LetterStatePatch) =>
+      act('set_letter_state', { p_letter_id: letterId, p_patch: patch }),
+
+    requestByNoteId: (noteId: string) => act('request_by_note_id', { p_note_id: noteId }),
+    createInvitation: () => call<InvitationWithCode>('create_invitation'),
+    revokeInvitation: (id: string) => act('revoke_invitation', { p_id: id }),
+    redeemInvitation: (code: string) => act('redeem_invitation', { p_code: code }),
+    acceptRequest: (id: string) => act('accept_request', { p_id: id }),
+    declineRequest: (id: string) => act('decline_request', { p_id: id }),
+    cancelRequest: (id: string) => act('cancel_request', { p_id: id }),
+    removeConnection: (id: string) => act('remove_connection', { p_id: id }),
+    setConnectionPrefs: (id: string, patch: Partial<ConnectionPrefs>) =>
+      act('set_connection_prefs', { p_id: id, p_patch: patch }),
+    blockUser: (userId: string) => act('block_user', { p_user_id: userId }),
+    unblockUser: (userId: string) => act('unblock_user', { p_user_id: userId }),
+    report: (p: ReportInput) =>
+      call<{ id: string }>('report', {
+        p_user_id: p.userId, p_letter_id: p.letterId, p_reason: p.reason, p_details: p.details,
+      }),
+    submitAppeal: (text: string) => act('submit_appeal', { p_text: text }),
+
+    acceptTerms: (version: string) => act('accept_terms', { p_terms_version: version }),
+    applyAgeSignal: (maxAge: number) => act('apply_age_signal', { p_max_age: maxAge }),
+
+    consentStart: (noticeVersion: string) =>
+      call<{ consent_id: string; mode: ConsentMode; url: string | null }>('consent_start', {
+        p_notice_version: noticeVersion,
+      }),
+    consentTestApprove: (consentId: string) => act('consent_test_approve', { p_consent_id: consentId }),
+    consentStatus: (consentId: string) => call<{ status: ConsentStatus }>('consent_status', { p_consent_id: consentId }),
+    childEnroll: (consentId: string, email: string, displayName: string) =>
+      call<{ enrollment_id: string }>('child_enroll', {
+        p_consent_id: consentId, p_email: email, p_display_name: displayName,
+      }),
+    childSetSharing: (childId: string, enabled: boolean) =>
+      act('child_set_sharing', { p_child_id: childId, p_enabled: enabled }),
+    childDecideRequest: (requestId: string, approve: boolean) =>
+      act('child_decide_request', { p_request_id: requestId, p_approve: approve }),
+    childRemoveConnection: (childId: string, connectionId: string) =>
+      act('child_remove_connection', { p_child_id: childId, p_connection_id: connectionId }),
+    childCreateInvitation: (childId: string) =>
+      call<InvitationWithCode>('child_create_invitation', { p_child_id: childId }),
+    childRevokeConsent: (childId: string) => act('child_revoke_consent', { p_child_id: childId }),
+    childExport: (childId: string) => call<unknown>('child_export', { p_child_id: childId }),
+    childDelete: (childId: string) => act('child_delete', { p_child_id: childId }),
+  };
+}
+
+export type Api = ReturnType<typeof createApi>;

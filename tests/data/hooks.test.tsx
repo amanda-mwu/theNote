@@ -1,0 +1,112 @@
+import { act, renderHook, waitFor } from '@testing-library/react-native';
+
+import { actions, draftSlot, useAccount, useArchive, useDraft, useDrafts, useLetter, useMailbox, useQuestions, useSession } from '@/data';
+import { setAppForTests } from '@/state/app';
+
+import { ANA, BEN, STYLE, codeOf, makeLetter, makeRuntime, tick, until } from './helpers';
+
+const ana = { id: ANA, email: 'ana@example.test' };
+const question = makeLetter({ kind: 'question', body: 'Ça va?', sent_at: '2026-12-05T00:00:00Z' });
+
+async function setup(count = 0) {
+  const t = makeRuntime();
+  t.server.add(ANA, 'adult', [question, ...Array.from({ length: count }, (_, i) => makeLetter({ body: `note ${i}` }))]);
+  t.server.add(BEN);
+  t.auth.user = ana;
+  setAppForTests(t.runtime);
+  await t.runtime.start();
+  await t.runtime.scope().sync();
+  return t;
+}
+afterEach(() => setAppForTests(null));
+
+it('shows letters, marks matches and follows changes', async () => {
+  const t = await setup();
+  const { result } = await renderHook(() => ({
+    mailbox: useMailbox(), archive: useArchive('ca'), toAnswer: useQuestions('toAnswer'), letter: useLetter(question.id), account: useAccount(),
+  }));
+  await waitFor(() => expect(result.current.mailbox.items).toHaveLength(1));
+  expect(result.current.archive.items?.[0]?.ranges.body).toEqual([[0, 2]]);
+  expect(result.current.account?.profile.id).toBe(ANA);
+  await act(async () => {
+    await actions.setLetterState(question.id, { archived: true, opened: true });
+    await t.runtime.scope().sync();
+  });
+  await waitFor(() => expect(result.current.mailbox.items).toEqual([]));
+  expect(result.current.letter?.opened_at).not.toBeNull();
+  expect(result.current.archive.items).toHaveLength(1);
+  expect(result.current.toAnswer.items).toEqual([]);
+});
+
+it('loads further pages', async () => {
+  await setup(70);
+  const { result } = await renderHook(() => useMailbox());
+  await waitFor(() => expect(result.current.items).toHaveLength(30));
+  await act(async () => {
+    result.current.loadMore();
+    result.current.loadMore();
+    await tick(20);
+  });
+  expect(result.current.items).toHaveLength(60);
+  await act(async () => {
+    result.current.loadMore();
+    await tick(20);
+  });
+  expect(result.current).toMatchObject({ hasMore: false });
+  expect(new Set(result.current.items?.map((i) => i.letter.id)).size).toBe(71);
+});
+
+it('has nothing of the previous account after a switch', async () => {
+  const t = await setup();
+  const { result } = await renderHook(() => ({ list: useMailbox(), letter: useLetter(question.id), session: useSession() }));
+  await waitFor(() => expect(result.current.list.items).toHaveLength(1));
+  const seen: unknown[] = [];
+  await act(async () => {
+    const release = t.server.hold('my_status');
+    t.auth.signIn({ id: BEN, email: 'ben@example.test' });
+    await until(() => t.state().session.userId === BEN);
+    await tick(10);
+    seen.push(result.current.list.items, result.current.letter);
+    release();
+    await until(() => t.state().session.state === 'ready');
+  });
+  expect(seen).toEqual([undefined, undefined]);
+  await waitFor(() => expect(result.current.list.items).toEqual([]));
+  expect(result.current.letter).toBeNull();
+});
+
+it('saves a draft by itself, brings it back, and sending removes it', async () => {
+  const t = await setup();
+  const id = draftSlot('note');
+  const first = await renderHook(() => useDraft(id));
+  await waitFor(() => expect(first.result.current.saved).toBeNull());
+  first.result.current.save({ kind: 'note', connectionId: 'conn-ben', letterId: null, body: 'Dear', style: {} });
+  await first.unmount(); // leaves before the pause is over
+  const second = await renderHook(() => ({ draft: useDraft(id), all: useDrafts() }));
+  await waitFor(() => expect(second.result.current.draft.saved).toMatchObject({ body: 'Dear' }));
+  await act(async () => {
+    second.result.current.draft.save({ kind: 'note', connectionId: 'conn-ben', letterId: null, body: 'Dear Ben', style: {} });
+    await actions.sendLetter({ kind: 'note', connectionId: 'conn-ben', body: 'Dear Ben', style: STYLE, draftId: id });
+    await tick(500); // the pending save must not bring the draft back
+  });
+  expect(second.result.current.all).toEqual([]);
+  expect(t.server.accepted).toHaveLength(1);
+});
+
+it('enforces the age answer for codes and profiles', async () => {
+  const t = makeRuntime();
+  setAppForTests(t.runtime);
+  await t.runtime.start();
+  expect(await codeOf(actions.requestSignUpCode('a@b.co'))).toBe('age_ineligible');
+  expect(await actions.answerAge('2014-05')).toBe('child');
+  expect(await actions.answerAge('1990-05')).toBe('child');
+  await actions.requestSignUpCode('a@b.co');
+  expect(t.auth.requests).toEqual([{ email: 'a@b.co', request: { purpose: 'signUp', ageBand: 'child' } }]);
+  expect(await codeOf(actions.createProfile({ displayName: 'A', avatar: 'fox', birthMonth: '1990-05' }))).toBe('guardian_required');
+  // The answer is still there after a restart and after signing out.
+  await t.runtime.leave();
+  const again = t.restart();
+  setAppForTests(again);
+  await again.start();
+  expect(again.store.getState().age.band).toBe('child');
+});

@@ -1,0 +1,272 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import type { SupabaseClient } from '@supabase/supabase-js';
+
+import { AgeGate } from '@/data/ageGate';
+import { SESSION_KEY, codeRequestError, codeVerifyError, createAuth } from '@/data/auth';
+import { publicConfigProblems } from '@/data/env';
+import { databaseFiles } from '@/data/platform/files';
+import { practiceAnswer, practiceLetter } from '@/data/practice';
+import { ChunkedStore } from '@/data/secureStore';
+import { toErrorCode } from '@/data/serverErrors';
+import { UnreadableDatabaseError, Vault } from '@/data/vault';
+
+import { ANA, BEN, MemoryFiles, MemoryStore, STYLE, codeOf } from './helpers';
+
+const mockNative = { cipher: '4.9.0' as string | null, readable: true, sql: [] as string[], closed: 0 };
+jest.mock('expo-sqlite', () => ({
+  openDatabaseAsync: async () => ({
+    getFirstAsync: async (sql: string) => {
+      mockNative.sql.push(sql);
+      if (sql === 'PRAGMA cipher_version') return mockNative.cipher && { cipher_version: mockNative.cipher };
+      if (!mockNative.readable) throw new Error('Error code 26: file is not a database');
+      return { n: 0 };
+    },
+    execAsync: async (sql: string) => void mockNative.sql.push(sql),
+    closeAsync: async () => void mockNative.closed++,
+  }),
+  deleteDatabaseAsync: async () => {
+    throw new Error("Database 'x' not found");
+  },
+}));
+
+describe('encrypted database on a phone', () => {
+  beforeEach(() => Object.assign(mockNative, { cipher: '4.9.0', readable: true, sql: [], closed: 0 }));
+
+  it('sets the key before anything touches the file', async () => {
+    await databaseFiles.open('a.db', 'ab'.repeat(32));
+    expect(mockNative.sql.slice(0, 3)).toEqual([
+      'PRAGMA cipher_version', `PRAGMA key = "x'${'ab'.repeat(32)}'"`, 'SELECT count(*) FROM sqlite_master',
+    ]);
+  });
+  it('refuses to open without SQLCipher', async () => {
+    mockNative.cipher = null;
+    await expect(databaseFiles.open('a.db', 'ab'.repeat(32))).rejects.toThrow('SQLCipher is missing');
+    expect(mockNative.sql).toEqual(['PRAGMA cipher_version']);
+    expect(mockNative.closed).toBe(1);
+  });
+  it('recognises a wrong key and accepts that a file is already gone', async () => {
+    mockNative.readable = false;
+    await expect(databaseFiles.open('a.db', 'ab'.repeat(32))).rejects.toBeInstanceOf(UnreadableDatabaseError);
+    await expect(databaseFiles.remove('a.db')).resolves.toBeUndefined();
+  });
+  it.each(['keychain', 'files', 'notifications', 'ageRange', 'device'])('the browser version of %s refuses to load in it', (name) => {
+    expect(() => jest.requireActual(`@/data/platform/${name}.web`)).toThrow('cannot be used in a native build');
+  });
+});
+
+describe('vault', () => {
+  const make = () => {
+    const [keys, files] = [new MemoryStore(), new MemoryFiles()];
+    let n = 0;
+    return { keys, files, vault: new Vault(keys, files, () => String(++n).padStart(64, '0')) };
+  };
+  it('gives every account its own file and key', async () => {
+    const { files, vault } = make();
+    await vault.open(ANA);
+    await vault.open(BEN);
+    expect(new Set([...files.files.values()].map((f) => f.key)).size).toBe(2);
+    await vault.wipeAllExcept(BEN);
+    expect([...files.files.keys()]).toEqual([`note-${BEN}.db`]);
+    expect([await vault.has(ANA), await vault.has(BEN)]).toEqual([false, true]);
+  });
+  it('starts fresh when the key was lost or does not fit', async () => {
+    const { keys, vault } = make();
+    await (await vault.open(ANA)).run(`INSERT INTO removed (id) VALUES ('x')`);
+    keys.values.delete(`thenote.dbkey.${ANA}`);
+    expect(await (await vault.open(ANA)).all('SELECT * FROM removed')).toEqual([]);
+    keys.values.set(`thenote.dbkey.${ANA}`, 'f'.repeat(64));
+    expect(await (await vault.open(ANA)).all('SELECT * FROM removed')).toEqual([]);
+  });
+});
+
+describe('long values in secure storage', () => {
+  const bytes = (store: MemoryStore) => [...store.values.values()].map((v) => new TextEncoder().encode(v).length);
+
+  it.each([
+    ['short', 'x'],
+    ['empty', ''],
+    ['long', 'a1'.repeat(4_000)],
+    ['emoji on every boundary', 'x' + '👩‍🚀é'.repeat(900)],
+    ['exactly one part', 'a'.repeat(1_800)],
+  ])('%s', async (_, value) => {
+    const memory = new MemoryStore();
+    const store = new ChunkedStore(memory);
+    await store.set('k', value);
+    expect(await new ChunkedStore(memory).get('k')).toBe(value);
+    expect(Math.max(...bytes(memory))).toBeLessThanOrEqual(2_048);
+    for (const part of memory.values.values()) expect(part.isWellFormed()).toBe(true);
+    await store.remove('k');
+    expect(memory.values.size).toBe(0);
+  });
+
+  it('holds either the old or the new value wherever it is interrupted', async () => {
+    const [before, after] = ['old'.repeat(1_500), 'new!'.repeat(1_100)];
+    const outcomes = new Set<string>();
+    for (let stopAt = 1; stopAt < 20; stopAt++) {
+      const memory = new MemoryStore();
+      await new ChunkedStore(memory).set('k', before);
+      let writes = 0;
+      memory.beforeWrite = () => {
+        if (++writes >= stopAt) throw new Error('killed');
+      };
+      await new ChunkedStore(memory).set('k', after).catch(() => undefined);
+      memory.beforeWrite = () => undefined;
+      const value = await new ChunkedStore(memory).get('k');
+      expect([before, after]).toContain(value);
+      outcomes.add(value!);
+      await new ChunkedStore(memory).set('k', 'next');
+      expect(await new ChunkedStore(memory).get('k')).toBe('next');
+    }
+    expect(outcomes.size).toBe(2);
+  });
+
+  it('answers null for a damaged value', async () => {
+    const memory = new MemoryStore();
+    await new ChunkedStore(memory).set('k', 'a'.repeat(5_000));
+    memory.values.delete('k.a.1');
+    expect(await new ChunkedStore(memory).get('k')).toBeNull();
+  });
+});
+
+describe('signing in with a code', () => {
+  const setup = (otpError: object | null = null, reviewEmail = '') => {
+    const auth = {
+      signInWithOtp: jest.fn(async () => ({ data: {}, error: otpError })),
+      verifyOtp: jest.fn(async () => ({ data: { user: { id: ANA, email: 'a@b.co' } }, error: null })),
+      signInWithPassword: jest.fn(async () => ({ data: { user: { id: BEN, email: 'review@b.co' } }, error: null })),
+      getSession: jest.fn(async (): Promise<object> => ({ data: { session: null }, error: { name: 'AuthRetryableFetchError', status: 0 } })),
+    };
+    const storage = new MemoryStore();
+    const rpc = jest.fn();
+    return { auth, storage, rpc, port: createAuth({ auth, rpc } as unknown as SupabaseClient, storage, reviewEmail) };
+  };
+
+  it('never says whether an address has an account', async () => {
+    const outcomes = await Promise.all(
+      [null, { status: 422, code: 'otp_disabled' }, { status: 403, code: 'hook_error' }, { status: 400 },
+        { status: 429, code: 'over_email_send_rate_limit' }].map((error) =>
+        codeOf(setup(error).port.requestCode('a@b.co', { purpose: 'signIn' }))),
+    );
+    expect(new Set(outcomes)).toEqual(new Set(['ok']));
+    const verify = [400, 401, 403, 404, 422].map((status) => codeVerifyError({ status }));
+    expect(new Set(verify)).toEqual(new Set(['wrong_code']));
+  });
+  it('still reports what has nothing to do with the address', () => {
+    expect(codeRequestError({ status: 0 })).toBe('offline');
+    expect(codeRequestError({ status: 429, code: 'over_request_rate_limit' })).toBe('rate_limited');
+    expect(codeRequestError({ status: 400, code: 'validation_failed' })).toBe('invalid_input');
+    expect(codeRequestError({ status: 500 })).toBe('unknown');
+  });
+  it('creates accounts only when signing up, with the age band', async () => {
+    const { auth, port } = setup();
+    await port.requestCode(' A@B.co ', { purpose: 'signIn' });
+    await port.requestCode('a@b.co', { purpose: 'signUp', ageBand: 'child' });
+    expect(auth.signInWithOtp.mock.calls).toEqual([
+      [{ email: 'a@b.co', options: { shouldCreateUser: false } }],
+      [{ email: 'a@b.co', options: { shouldCreateUser: true, data: { age_band: 'child' } } }],
+    ]);
+  });
+  it('uses a password for the reviewers’ address only', async () => {
+    const { auth, port } = setup(null, 'Review@b.co');
+    await port.requestCode('review@b.co', { purpose: 'signIn' });
+    expect(auth.signInWithOtp).not.toHaveBeenCalled();
+    await port.verifyCode('review@b.co', 'long password');
+    expect(auth.signInWithPassword).toHaveBeenCalledWith({ email: 'review@b.co', password: 'long password' });
+    await port.verifyCode('a@b.co', '123 456');
+    expect(auth.verifyOtp).toHaveBeenCalledWith({ email: 'a@b.co', token: '123456', type: 'email' });
+    expect(await codeOf(port.verifyCode('a@b.co', 'long password'))).toBe('wrong_code');
+    const off = setup();
+    expect(await codeOf(off.port.verifyCode('', 'password'))).toBe('wrong_code');
+    expect(off.auth.signInWithPassword).not.toHaveBeenCalled();
+  });
+  it('stays signed in when a token cannot be renewed offline', async () => {
+    const { port, storage } = setup();
+    storage.values.set(SESSION_KEY, JSON.stringify({ user: { id: ANA, email: 'a@b.co' } }));
+    expect(await port.current()).toEqual({ id: ANA, email: 'a@b.co' });
+    expect(await codeOf(port.rpcFor(ANA)('my_status'))).toBe('offline');
+  });
+  it('never calls the server for one account with the session of another', async () => {
+    const { auth, port, rpc } = setup();
+    auth.getSession.mockResolvedValue({ data: { session: { user: { id: BEN }, access_token: 't' } }, error: null });
+    expect(await codeOf(port.rpcFor(ANA)('sync_account'))).toBe('not_signed_in');
+    expect(rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe('age question', () => {
+  const at = (iso: string) => () => Date.parse(iso);
+  it('keeps the first answer under 13 until that birthday', async () => {
+    const store = new MemoryStore();
+    const gate = new AgeGate(store, at('2026-12-23T12:00:00Z'));
+    expect(await gate.answer('2015-03')).toBe('too_young');
+    expect(await gate.answer('1990-01')).toBe('too_young');
+    expect(await new AgeGate(store, at('2027-03-31T00:00:00Z')).answer('1990-01')).toBe('too_young');
+    expect(await new AgeGate(store, at('2027-04-01T00:00:00Z')).answer('2015-03')).toBe('child');
+    expect(await new AgeGate(store, at('2028-03-31T00:00:00Z')).answer('1990-01')).toBe('child');
+    expect(await new AgeGate(store, at('2028-04-01T00:00:00Z')).answer('2015-03')).toBe('teen');
+  });
+  it('stores nothing for older people or impossible months', async () => {
+    const store = new MemoryStore();
+    const gate = new AgeGate(store, at('2026-12-23T12:00:00Z'));
+    expect([await gate.answer('2010-01'), await gate.answer('1990-01'), await gate.answer('2015-13')]).toEqual(['teen', 'adult', null]);
+    expect(store.values.size).toBe(0);
+  });
+});
+
+describe('public values', () => {
+  const good = {
+    EXPO_PUBLIC_SUPABASE_URL: 'https://abc.supabase.co', EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_x',
+    EXPO_PUBLIC_SUPPORT_EMAIL: 'help@thenote.app', EXPO_PUBLIC_SITE_URL: 'https://thenote.app/',
+  };
+  const jwt = (role: string) => `h.${btoa(JSON.stringify({ role }))}.s`;
+  it('accepts real ones, and local ones only in development', () => {
+    expect(publicConfigProblems(good, true)).toEqual([]);
+    expect(publicConfigProblems({ ...good, EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: jwt('anon') }, true)).toEqual([]);
+    const local = { EXPO_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:55321', EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_x' };
+    expect(publicConfigProblems(local, false)).toEqual([]);
+    expect(publicConfigProblems(local, true)).toHaveLength(3);
+  });
+  it.each([
+    { EXPO_PUBLIC_SUPABASE_URL: undefined },
+    { EXPO_PUBLIC_SUPABASE_URL: 'http://abc.supabase.co' },
+    { EXPO_PUBLIC_SUPABASE_URL: 'https://localhost:55321' },
+    { EXPO_PUBLIC_SUPABASE_URL: 'https://192.168.1.4' },
+    { EXPO_PUBLIC_SUPABASE_URL: 'https://10.0.2.2' },
+    { EXPO_PUBLIC_SUPABASE_URL: 'https://[::1]:1' },
+    { EXPO_PUBLIC_SUPABASE_URL: 'https://user@abc.supabase.co' },
+    { EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: '' },
+    { EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_secret_x' },
+    { EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: jwt('service_role') },
+    { EXPO_PUBLIC_SUPPORT_EMAIL: '' },
+    { EXPO_PUBLIC_SUPPORT_EMAIL: 'support@example.com' },
+    { EXPO_PUBLIC_SITE_URL: undefined },
+    { EXPO_PUBLIC_SITE_URL: 'https://thenote.example' },
+  ])('refuses %j for production', (change) => {
+    expect(publicConfigProblems({ ...good, ...change }, true)).toHaveLength(1);
+  });
+});
+
+describe('practice', () => {
+  it('makes letters in memory only', () => {
+    const letter = practiceLetter('question', ' Hi? ', STYLE);
+    expect(letter).toMatchObject({ body: 'Hi?', other_id: 'practice', answer: null });
+    expect(practiceAnswer(letter, 'Yes').answer?.body).toBe('Yes');
+    expect(() => practiceLetter('question', 'x'.repeat(401), STYLE)).toThrow('too_long');
+  });
+  it('has no way to reach storage or the server', () => {
+    const source = readFileSync(join(__dirname, '../../src/data/practice.ts'), 'utf8');
+    const imports = [...source.matchAll(/from '([^']+)'/g)].map((m) => m[1]);
+    expect(imports.length).toBeGreaterThan(0);
+    for (const name of imports) expect(name).toMatch(/^@\/domain\//);
+  });
+});
+
+it('maps server failures to codes', () => {
+  expect(toErrorCode({ message: 'stamp_locked', code: 'P0001' }, 400)).toBe('stamp_locked');
+  expect(toErrorCode({ message: 'TypeError: fetch failed' }, 0)).toBe('offline');
+  expect(toErrorCode({ message: 'JWT expired', code: 'PGRST303' }, 401)).toBe('not_signed_in');
+  expect(toErrorCode({ message: 'permission denied', code: '42501' }, 403)).toBe('not_allowed');
+  expect(toErrorCode({ message: 'bad gateway' }, 502)).toBe('unknown');
+});

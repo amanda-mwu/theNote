@@ -1,0 +1,199 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useStore } from 'zustand';
+import { useShallow } from 'zustand/react/shallow';
+
+import type { DraftContent } from '@/data/drafts';
+import type { LetterFilters, LocalLetter, PageCursor, SearchHit } from '@/data/letters';
+import { ClosedError } from '@/data/db';
+import type { AccountScope, Topic } from '@/data/scope';
+import type { Account, Connection } from '@/domain/types';
+
+import { app, startApp } from './app';
+import type { AppState } from './runtime';
+
+const useApp = <T>(select: (state: AppState) => T): T => useStore(app().store, select);
+
+/** Mount once in the root layout. */
+export function useAppStart(): void {
+  useEffect(() => startApp(), []);
+}
+
+/**
+ * Reads from the open account and reads again when one of `topics` changes. The result belongs to
+ * the account it was read from: after a switch it is `undefined` until the new account answered.
+ */
+function useLocal<T>(topics: Topic[], key: string, read: (scope: AccountScope) => Promise<T>): T | undefined {
+  const scope = useApp((s) => s.scope);
+  const revision = useApp((s) => topics.map((topic) => s.revisions[topic]).join());
+  const [result, setResult] = useState<{ scope: AccountScope; key: string; data: T }>();
+  const reader = useRef(read);
+  useEffect(() => {
+    reader.current = read;
+  });
+  useEffect(() => {
+    if (!scope) return;
+    let current = true;
+    reader.current(scope).then(
+      (data) => current && setResult({ scope, key, data }),
+      (error: unknown) => {
+        if (!(error instanceof ClosedError)) throw error;
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [scope, revision, key]);
+  return result && result.scope === scope && result.key === key ? result.data : undefined;
+}
+
+// ---- Account ----
+
+/** Where the app is: which screen group to show. */
+export const useSession = () => useApp(useShallow((s) => ({ ...s.session, needsTerms: s.needsTerms })));
+
+/** The answer to the age question, if it was given in this session or is locked on this device. */
+export const useAge = () => useApp((s) => s.age);
+
+/** Snapshot with unsent changes applied. Null unless the session is `ready`. */
+export const useAccount = (): Account | null => useApp((s) => s.account);
+export const usePreferences = () => useApp((s) => s.account?.preferences ?? null);
+export const useSyncStatus = () => useApp(useShallow((s) => ({ ...s.sync, online: s.online })));
+
+/** Nickname if there is one, otherwise the name the person chose. */
+export const personName = (person: Pick<Connection, 'nickname' | 'display_name'>) =>
+  person.nickname || person.display_name;
+
+/** Someone the account is or was connected with, by user id (`letter.other_id`). */
+export const usePerson = (userId: string | null): Connection | null =>
+  useApp((s) => s.account?.connections.find((c) => c.user_id === userId) ?? null);
+
+// ---- Letters ----
+
+export interface LetterList {
+  /** Undefined while loading for the first time. */
+  items: SearchHit[] | undefined;
+  hasMore: boolean;
+  loadMore: () => void;
+}
+
+const PAGE = 30;
+
+/**
+ * Pages of letters. When something changes, everything loaded so far is read again from the top, so
+ * nothing is missing or shown twice.
+ */
+function useLetterPages(filters: LetterFilters, query = ''): LetterList {
+  const scope = useApp((s) => s.scope);
+  const revision = useApp((s) => `${s.revisions.letters}.${query.trim() ? s.revisions.account : 0}`);
+  const key = JSON.stringify([filters, query]);
+  const [list, setList] = useState<{ scope: AccountScope; key: string; items: SearchHit[]; next: PageCursor | null }>();
+  const shown = list && list.scope === scope && list.key === key ? list : undefined;
+  const latest = useRef(shown);
+  const loading = useRef(false);
+  useEffect(() => {
+    latest.current = shown;
+  });
+
+  useEffect(() => {
+    if (!scope) return;
+    let current = true;
+    const [wanted, text] = JSON.parse(key) as [LetterFilters, string];
+    const limit = Math.max(PAGE, latest.current?.items.length ?? 0);
+    scope.find(wanted, { query: text, limit }).then(
+      (page) => current && setList({ scope, key, ...page }),
+      rethrowUnlessClosed,
+    );
+    return () => {
+      current = false;
+    };
+  }, [scope, key, revision]);
+
+  const loadMore = useCallback(() => {
+    const from = latest.current;
+    if (!from?.next || loading.current) return;
+    loading.current = true;
+    const [wanted, text] = JSON.parse(from.key) as [LetterFilters, string];
+    from.scope
+      .find(wanted, { query: text, after: from.next, limit: PAGE })
+      .then(
+        // Dropped if the list was read again meanwhile; scrolling asks once more.
+        (page) => setList((now) => (now === from ? { ...from, items: [...from.items, ...page.items], next: page.next } : now)),
+        rethrowUnlessClosed,
+      )
+      .finally(() => {
+        loading.current = false;
+      });
+  }, []);
+
+  return { items: shown?.items, hasMore: Boolean(shown?.next), loadMore };
+}
+
+function rethrowUnlessClosed(error: unknown) {
+  if (!(error instanceof ClosedError)) throw error;
+}
+
+/** Received letters that are not archived, unless the filters say otherwise. */
+export const useMailbox = (filters: LetterFilters = {}): LetterList =>
+  useLetterPages({ direction: 'received', archived: false, ...filters });
+
+export type QuestionTab = 'toAnswer' | 'asked' | 'answered';
+const QUESTION_TABS: Record<QuestionTab, LetterFilters> = {
+  toAnswer: { direction: 'received', answered: false },
+  asked: { direction: 'sent', answered: false },
+  answered: { answered: true },
+};
+/** `letter.answerStatus` is set while your answer waits in the outbox. */
+export const useQuestions = (tab: QuestionTab): LetterList =>
+  useLetterPages({ kind: 'question', archived: false, ...QUESTION_TABS[tab] });
+
+/**
+ * Everything, archived or not, with search. `items[].ranges` are the matches to highlight; use
+ * `matchRanges(name, searchTerms(query))` for names.
+ */
+export const useArchive = (query: string, filters: LetterFilters = {}): LetterList => useLetterPages(filters, query);
+
+/** Undefined while loading, null when it does not exist (any more). */
+export const useLetter = (id: string): LocalLetter | null | undefined =>
+  useLocal(['letters'], id, (scope) => scope.letter(id));
+
+export const useLetterCounts = () => useLocal(['letters'], '', (scope) => scope.counts());
+
+/** A stamp unlocked by a sent letter that was not shown yet. */
+export const useNewStamp = () => useLocal(['outbox', 'settings'], '', (scope) => scope.newStamp()) ?? null;
+
+// ---- Writing ----
+
+export const useDrafts = () => useLocal(['drafts'], '', (scope) => scope.drafts());
+
+/** Notes, questions, answers and settings that the server does not have yet. */
+export const useOutbox = () => useLocal(['outbox'], '', (scope) => scope.outbox.list());
+
+/**
+ * One draft with autosave. `id` is `draftSlot(kind, questionId)` for a new letter or the id from
+ * `useDrafts`. `saved` is undefined while loading and null when there is none; pass every change to
+ * `save`, and pass `id` as `draftId` when sending.
+ */
+export function useDraft(id: string) {
+  const scope = useApp((s) => s.scope);
+  const [loaded, setLoaded] = useState<{ scope: AccountScope; id: string; draft: DraftContent | null }>();
+  useEffect(() => {
+    if (!scope) return;
+    let current = true;
+    scope.draft(id).then((draft) => current && setLoaded({ scope, id, draft }), rethrowUnlessClosed);
+    return () => {
+      current = false;
+      scope.autosave.flush(id).catch(rethrowUnlessClosed);
+    };
+  }, [scope, id]);
+  return useMemo(
+    () => ({
+      saved: loaded && loaded.scope === scope && loaded.id === id ? loaded.draft : undefined,
+      save: (content: DraftContent) => scope?.autosave.put(id, content),
+    }),
+    [loaded, scope, id],
+  );
+}
+
+// ---- This device ----
+
+export const useReminder = () => useLocal(['settings'], '', () => app().reminder());
