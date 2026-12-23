@@ -4,6 +4,7 @@ export interface PublicValues {
   EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY?: string;
   EXPO_PUBLIC_SUPPORT_EMAIL?: string;
   EXPO_PUBLIC_SITE_URL?: string;
+  EXPO_PUBLIC_CAPTCHA_SITE_KEY?: string;
 }
 
 /**
@@ -16,6 +17,14 @@ export function publicConfigProblems(values: PublicValues, production: boolean):
   const key = values.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (!key) problems.push('EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY is missing.');
   else if (!isPublicKey(key)) problems.push('EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY is not a publishable key.');
+  const captcha = values.EXPO_PUBLIC_CAPTCHA_SITE_KEY;
+  if (captcha) {
+    // Secret keys look the same but are longer. Keys that start with 1x, 2x or 3x are for tests and protect nothing.
+    if (!(production ? /^0x[\w-]{10,28}$/ : /^[0-3]x[\w-]{10,28}$/).test(captcha)) {
+      problems.push('EXPO_PUBLIC_CAPTCHA_SITE_KEY is not a Turnstile site key.');
+    }
+    if (!production) problems.push(...addressProblem('EXPO_PUBLIC_SITE_URL', values.EXPO_PUBLIC_SITE_URL, false));
+  } else if (production) problems.push('EXPO_PUBLIC_CAPTCHA_SITE_KEY is missing.');
   if (production) {
     problems.push(...addressProblem('EXPO_PUBLIC_SITE_URL', values.EXPO_PUBLIC_SITE_URL, true));
     const email = values.EXPO_PUBLIC_SUPPORT_EMAIL ?? '';

@@ -67,6 +67,8 @@ export const MIGRATIONS: string[][] = [
       LEFT JOIN outbox a ON a.id = 'answer:' || l.id
       WHERE coalesce(json_extract(s.payload, '$.deleted'), 0) = 0`,
   ],
+  // Who a letter is for, by user id: connection ids change when two people connect again.
+  ['ALTER TABLE outbox ADD COLUMN person TEXT'],
 ];
 
 export async function migrate(db: Db, steps = MIGRATIONS): Promise<void> {

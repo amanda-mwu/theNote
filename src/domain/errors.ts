@@ -12,6 +12,7 @@ export const SERVER_ERRORS = [
   'not_connected',
   'invalid_input',
   'invalid_code',
+  'wrong_code',
   'too_long',
   'empty_text',
   'stamp_locked',
@@ -23,7 +24,7 @@ export const SERVER_ERRORS = [
 ] as const;
 
 export type ServerErrorCode = (typeof SERVER_ERRORS)[number];
-export type ErrorCode = ServerErrorCode | 'offline' | 'wrong_code' | 'unknown';
+export type ErrorCode = ServerErrorCode | 'offline' | 'check_failed' | 'unknown';
 
 export class AppError extends Error {
   constructor(readonly code: ErrorCode) {
@@ -59,5 +60,6 @@ export const ERROR_TEXT: Record<ErrorCode, string> = {
   sharing_paused: 'Sending is paused by your parent or guardian.',
   offline: 'You’re offline. Please try again when you’re connected.',
   wrong_code: 'That code didn’t match or has expired. You can ask for a new one.',
+  check_failed: 'The security check didn’t finish, so nothing was sent. Check your connection and try again.',
   unknown: 'Something went wrong on our side. Please try again.',
 };

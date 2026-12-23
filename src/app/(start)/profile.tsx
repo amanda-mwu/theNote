@@ -5,6 +5,7 @@ import { ageBand } from '@/domain/age';
 import type { AvatarId, StationeryId } from '@/domain/catalog';
 import { LIMITS } from '@/domain/limits';
 import { checkText, cleanText } from '@/domain/text';
+import { GuardianCode } from '@/features/family/GuardianCode';
 import { Problem, Rows, Section, SiteRow } from '@/features/settings/parts';
 import { useTask } from '@/features/settings/useTask';
 import { BirthMonth, birthMonthText, NO_BIRTH_MONTH } from '@/features/start/BirthMonth';
@@ -13,7 +14,7 @@ import { Guardians, type Offer } from '@/features/start/Guardians';
 import { AvatarPicker, Button, Header, Screen, StationeryPicker, Text, TextField } from '@/ui/components';
 import { useRun } from '@/ui/useRun';
 
-/** When a parent has set this up, the child says first whether that is really their parent. */
+/** When a parent has set this up, the child says first whether that is really their parent, and types the parent’s code. */
 export default function Profile() {
   const { enrollments } = useSession();
   const { run, busy } = useRun();
@@ -41,12 +42,15 @@ function AboutYou({ guardian, onBack }: { guardian: Offer | undefined; onBack: (
   const [checked, setChecked] = useState(false);
   const [refused, setRefused] = useState(false);
   const { run, busy, error, clear } = useTask();
+  // The code is checked with the profile. A wrong one brings the question back and keeps what was filled in.
+  const [code, setCode] = useState<string>();
+  const [wrong, setWrong] = useState(0);
 
   const birthMonth = answered ?? birthMonthText(birth);
   const nameProblem = checkText(name, LIMITS.displayName);
   const nameError = { empty_text: 'What should people call you?', too_long: `Please keep it to ${LIMITS.displayName} characters.` };
 
-  const create = () => {
+  const create = (pairingCode = code) => {
     setChecked(true);
     setRefused(false);
     if (nameProblem || !avatar || !birthMonth) return;
@@ -55,7 +59,7 @@ function AboutYou({ guardian, onBack }: { guardian: Offer | undefined; onBack: (
       async () => {
         setStartFlow({ welcoming: true });
         try {
-          await actions.createProfile({ displayName: cleanText(name), avatar, birthMonth, ...(enrollmentId ? { enrollmentId } : {}) });
+          await actions.createProfile({ displayName: cleanText(name), avatar, birthMonth, ...(enrollmentId && pairingCode ? { enrollmentId, pairingCode } : {}) });
         } catch (problem) {
           setStartFlow({ welcoming: false });
           throw problem;
@@ -63,12 +67,30 @@ function AboutYou({ guardian, onBack }: { guardian: Offer | undefined; onBack: (
         // Not worth an error: the paper can be chosen again in the settings.
         if (paper !== 'meadow') await actions.setPreferences({ stationery: paper }).catch(() => undefined);
       },
-      (code) => {
-        setRefused(code === 'not_allowed');
-        return code === 'not_allowed';
+      (problem) => {
+        if (problem === 'wrong_code' && guardian) {
+          setCode(undefined);
+          setWrong((tries) => tries + 1);
+          return true;
+        }
+        setRefused(problem === 'not_allowed');
+        return problem === 'not_allowed';
       },
     );
   };
+  if (guardian && code === undefined) {
+    return (
+      <Screen header={<Header title="Is it really them?" onBack={onBack} />}>
+        <GuardianCode
+          key={wrong} guardian={guardian} wrong={wrong} busy={busy} confirmLabel="Continue" onStop={() => void run(actions.signOut)}
+          onSubmit={(typed) => {
+            setCode(typed);
+            if (checked) create(typed); // filled in before, only the code was wrong
+          }}
+        />
+      </Screen>
+    );
+  }
   const incomplete = checked && (nameProblem || !avatar || !birthMonth);
   const contact = config.supportEmail || 'us. You’ll find how under “Help and contact” above';
   const refusal = `We can’t make an account with this address. If you think that’s a mistake, please write to ${contact}.`;
@@ -79,7 +101,7 @@ function AboutYou({ guardian, onBack }: { guardian: Offer | undefined; onBack: (
       footer={
         <>
           <Problem message={refused ? refusal : (error ?? (incomplete ? 'Something is still missing above.' : undefined))} />
-          <Button label="Agree and continue" loading={busy} onPress={create} />
+          <Button label="Agree and continue" loading={busy} onPress={() => create()} />
         </>
       }
     >

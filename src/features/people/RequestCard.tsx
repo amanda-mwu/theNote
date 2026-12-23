@@ -8,6 +8,7 @@ import {
   Avatar, Banner, Button, Card, ConfirmDialog, IconButton, ListRow, Sheet, Text, useToast,
 } from '@/ui/components';
 import { routes } from '@/ui/routes';
+import { useTheme } from '@/ui/theme';
 
 import { formatDate } from '../settings/format';
 import { Problem } from '../settings/parts';
@@ -26,7 +27,9 @@ export function RequestCard({ request, minor }: RequestCardProps) {
   const toast = useToast();
   const { run, busy, error, clear } = useTask();
   const [open, setOpen] = useState<'none' | 'know' | 'more' | 'block'>('none');
+  const { largeText } = useTheme();
   const name = request.display_name;
+  const asked = <Text variant="caption" tone="muted">Asked on {formatDate(request.created_at)}</Text>;
   const close = () => {
     clear();
     setOpen('none');
@@ -56,10 +59,11 @@ export function RequestCard({ request, minor }: RequestCardProps) {
         <Avatar id={request.avatar} size={52} />
         <View style={styles.words}>
           <Text variant="subheading">{name}</Text>
-          <Text variant="caption" tone="muted">Asked on {formatDate(request.created_at)}</Text>
+          {largeText ? null : asked}
         </View>
         <IconButton icon="more" label={`More about the request from ${name}`} onPress={() => setOpen('more')} />
       </View>
+      {largeText ? asked : null}
       {request.other_is_adult ? (
         <Banner
           tone="warning"

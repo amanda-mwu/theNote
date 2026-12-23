@@ -1,4 +1,5 @@
 import { actions, useSession } from '@/data';
+import { ReleaseSection } from '@/features/family/Release';
 import { Rows, Section, SiteRow } from '@/features/settings/parts';
 import { Appeal } from '@/features/start/Appeal';
 import { useOwnData } from '@/features/start/ownData';
@@ -7,7 +8,7 @@ import { useRun } from '@/ui/useRun';
 
 /** The account is suspended: appeal, take the data along, or leave. */
 export default function Paused() {
-  const { email } = useSession();
+  const { email, children } = useSession();
   const { run, busy } = useRun();
   const { page, rows } = useOwnData();
   if (page) return page;
@@ -28,6 +29,7 @@ export default function Paused() {
           {rows}
         </Rows>
       </Section>
+      <ReleaseSection items={children} />
       <Button variant="quiet" label="Sign out" loading={busy} onPress={() => void run(actions.signOut)} />
       <Text variant="caption" tone="muted" align="center">Signed in as {email}</Text>
     </Screen>

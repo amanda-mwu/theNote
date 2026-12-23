@@ -7,10 +7,12 @@ import { HomeNotices } from '@/features/letters/HomeNotices';
 import { LetterCard } from '@/features/letters/LetterCard';
 import { usePeople } from '@/features/letters/people';
 import { useFirstSync, useRefresh } from '@/features/letters/status';
+import { Rows } from '@/features/settings/parts';
 import {
-  Button, Card, Chip, EmptyState, EnvelopeListSkeleton, Header, IconButton, ListRow, Screen, Skeleton,
+  Button, Chip, EmptyState, EnvelopeListSkeleton, Header, IconButton, ListRow, Screen, Skeleton,
 } from '@/ui/components';
 import { routes } from '@/ui/routes';
+import { useTheme } from '@/ui/theme';
 
 type Row =
   | { type: 'letter'; key: string; hit: SearchHit }
@@ -26,10 +28,12 @@ function greeting(hour: number) {
 export default function Home() {
   const router = useRouter();
   const account = useAccount();
+  const { colors, largeText } = useTheme();
   const people = usePeople();
   const [person, setPerson] = useState<string>();
   const { items, hasMore, loadMore } = useMailbox(person ? { personId: person } : {});
-  const answers = useArchive('', { direction: 'sent', answered: true, opened: false, archived: false }).items ?? [];
+  // Also for questions that were put away: an answer is news either way.
+  const answers = useArchive('', { direction: 'sent', answered: true, opened: false }).items ?? [];
   const drafts = useDrafts();
   const firstSync = useFirstSync();
   const refresh = useRefresh();
@@ -117,34 +121,35 @@ export default function Home() {
         ListHeaderComponent={
           <View style={styles.header}>
             <HomeNotices />
-            <View style={styles.chips}>
-              <Chip icon="send" label="Sent" onPress={() => router.push(routes.sent)} />
-              <Chip icon="edit" label={drafts?.length ? `Drafts (${drafts.length})` : 'Drafts'} onPress={() => router.push(routes.drafts)} />
-            </View>
             {freshAnswers.length > 0 ? (
-              <Card padded={false}>
+              <Rows>
                 {freshAnswers.slice(0, 3).map(({ letter }) => (
                   <ListRow
-                    key={letter.id} icon="envelope" title={`An answer from ${people.name(letter.other_id)}`} subtitle="To a question you asked"
+                    key={letter.id} icon={largeText ? undefined : 'envelope'} title={`An answer from ${people.name(letter.other_id)}`} subtitle="To a question you asked"
                     onPress={() => router.push(routes.letter(letter.id))}
                   />
                 ))}
-              </Card>
+              </Rows>
             ) : null}
-            {people.all.length > 1 ? (
-              <ScrollView
-                horizontal showsHorizontalScrollIndicator={false} style={styles.people} contentContainerStyle={styles.peopleRow}
-                accessibilityRole="radiogroup" accessibilityLabel="Letters from"
-              >
-                <Chip label="Everyone" role="radio" selected={!person} onPress={() => setPerson(undefined)} />
-                {people.all.map((c) => (
-                  <Chip
-                    key={c.user_id} label={people.name(c.user_id)} role="radio" selected={person === c.user_id}
-                    onPress={() => setPerson(c.user_id)}
-                  />
-                ))}
-              </ScrollView>
-            ) : null}
+            {/* One line, so the letters themselves start as high as possible. */}
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.strip} contentContainerStyle={styles.stripRow}>
+              <Chip icon="send" label="Sent" onPress={() => router.push(routes.sent)} />
+              <Chip icon="edit" label={drafts?.length ? `Drafts (${drafts.length})` : 'Drafts'} onPress={() => router.push(routes.drafts)} />
+              {people.all.length > 1 ? (
+                <>
+                  <View style={[styles.between, { backgroundColor: colors.borderStrong }]} />
+                  <View style={styles.people} accessibilityRole="radiogroup" accessibilityLabel="Letters from">
+                    <Chip label="Everyone" role="radio" selected={!person} onPress={() => setPerson(undefined)} />
+                    {people.all.map((c) => (
+                      <Chip
+                        key={c.user_id} label={people.name(c.user_id)} role="radio" selected={person === c.user_id}
+                        onPress={() => setPerson(c.user_id)}
+                      />
+                    ))}
+                  </View>
+                </>
+              ) : null}
+            </ScrollView>
             {hasQuiet ? (
               <ListRow
                 icon="bellOff" title="Quiet people" subtitle={quietOpen ? undefined : 'Letters from people you keep quiet'}
@@ -163,9 +168,10 @@ const Gap = () => <View style={styles.gap} />;
 const styles = StyleSheet.create({
   content: { paddingHorizontal: 16, paddingBottom: 40, flexGrow: 1 },
   header: { gap: 12, paddingBottom: 14 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  people: { marginHorizontal: -16, flexGrow: 0 },
-  peopleRow: { paddingHorizontal: 16, gap: 8 },
+  strip: { marginHorizontal: -16, flexGrow: 0 },
+  stripRow: { paddingHorizontal: 16, gap: 8, alignItems: 'center' },
+  people: { flexDirection: 'row', gap: 8 },
+  between: { width: 1, height: 24, marginHorizontal: 4 },
   gap: { height: 14 },
   more: { paddingTop: 14 },
 });

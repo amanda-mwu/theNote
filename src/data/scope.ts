@@ -145,6 +145,22 @@ export class AccountScope {
     this.changed('drafts');
   }
 
+  /** Moves the text to another draft in one step, so it is never without one. */
+  async moveDraft(from: string, to: string, content: DraftContent): Promise<void> {
+    this.autosave.drop(from);
+    this.autosave.drop(to);
+    try {
+      await this.db.tx(async (sql) => {
+        await putDraft(sql, to, content, this.deps.now());
+        if (from !== to) await removeDraft(sql, from);
+      });
+    } catch (error) {
+      if (!this.closed && !this.autosave.peek(to)) this.autosave.put(to, content);
+      throw error;
+    }
+    this.changed('drafts');
+  }
+
   newStamp = () => readSetting(this.db, 'newStamp');
   async dismissNewStamp(): Promise<void> {
     await writeSetting(this.db, 'newStamp', null);
@@ -175,7 +191,7 @@ export class AccountScope {
           id: this.deps.uuid(), kind: input.kind, connectionId: input.connectionId, body: cleanText(input.body),
           stationery, envelope, stamp, seal,
         },
-        { draftId: input.draftId, live },
+        { person: connection.user_id, draftId: input.draftId, live },
       );
       return this.deliver(id);
     });
@@ -208,7 +224,7 @@ export class AccountScope {
   }
 
   private async deliver(id: string): Promise<SendResult> {
-    if (!this.deps.online()) return { status: 'waiting' };
+    if (!this.deps.online()) return { status: 'waiting', itemId: id };
     const result = await this.outbox.sendNow(id);
     if (result.status === 'attention' && isAccountError(result.error)) this.events.accountError(result.error);
     void this.sync({ fresh: true });
@@ -222,7 +238,9 @@ export class AccountScope {
     return result;
   }
 
-  cancel(id: string): Promise<CancelResult> {
+  async cancel(id: string): Promise<CancelResult> {
+    // Text typed a moment ago has to be in its draft before the other one is put next to it.
+    await this.autosave.flush();
     return this.outbox.cancel(id, () => this.pullLetters());
   }
 

@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { Tabs, type BottomTabBarProps } from 'expo-router/js-tabs';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/art';
@@ -24,8 +24,9 @@ export default function TabsLayout() {
 }
 
 function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
-  const { colors, shadows, largeText } = useTheme();
+  const { colors, shadows } = useTheme();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const router = useRouter();
   const current = state.routes[state.index]?.name;
 
@@ -43,11 +44,11 @@ function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
         accessibilityShowsLargeContentViewer accessibilityLargeContentTitle={label}
         style={styles.tab} pressedStyle={{ backgroundColor: colors.surfacePressed }}
       >
-        <Icon name={icon} size={largeText ? 32 : 25} color={on ? colors.primary : colors.inkMuted} tint={on ? colors.primarySoft : undefined} />
+        {on ? <View style={[styles.current, { backgroundColor: colors.primary }]} /> : null}
+        <Icon name={icon} size={25} color={on ? colors.primary : colors.inkMuted} tint={on ? colors.primarySoft : undefined} />
         {/* Five targets share the width of a phone, so the words stop growing early and the icons grow instead. */}
         <Text
-          variant="overline" color={on ? colors.primary : colors.inkMuted} numberOfLines={1} maxFontSizeMultiplier={1.1}
-          style={on ? styles.current : null}
+          variant="overline" color={on ? colors.primary : colors.inkMuted} numberOfLines={1} maxFontSizeMultiplier={width < 360 ? 1 : 1.1} style={styles.label}
         >
           {label}
         </Text>
@@ -65,15 +66,15 @@ function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
     >
       <View style={styles.row}>
         {TABS.slice(0, 2).map(tab)}
-        <View style={styles.tab}>
+        <View style={[styles.tab, styles.middle]}>
           <Tap
             onPress={() => router.push(routes.write())} accessibilityLabel="Write"
             accessibilityHint="Starts a new note or question"
             accessibilityShowsLargeContentViewer accessibilityLargeContentTitle="Write"
-            style={[styles.write, { backgroundColor: colors.primary, boxShadow: shadows.raised }]}
+            style={[styles.write, { backgroundColor: colors.primary, borderColor: colors.surface, boxShadow: shadows.raised }]}
             pressedStyle={{ backgroundColor: colors.primaryPressed }}
           >
-            <Icon name="write" size={30} color={colors.onPrimary} />
+            <Icon name="write" size={28} color={colors.onPrimary} />
           </Tap>
         </View>
         {TABS.slice(2).map(tab)}
@@ -85,7 +86,11 @@ function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
 const styles = StyleSheet.create({
   bar: { borderTopWidth: 1, alignItems: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', width: '100%', maxWidth: MAX_CONTENT_WIDTH },
-  tab: { flex: 1, minWidth: 0, minHeight: 60, alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: 14 },
-  current: { textDecorationLine: 'underline' },
-  write: { width: 58, height: 58, borderRadius: 29, marginTop: -18, alignItems: 'center', justifyContent: 'center' },
+  tab: { flex: 1, minWidth: 0, minHeight: 60, paddingTop: 7, paddingBottom: 3, alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: 14 },
+  current: { position: 'absolute', top: 0, width: 28, height: 3, borderBottomLeftRadius: 3, borderBottomRightRadius: 3 },
+  // Hangs from the top of the bar, so it rises above it by the same amount at every text size.
+  label: { letterSpacing: 0 },
+  middle: { alignSelf: 'stretch', paddingTop: 0, justifyContent: 'flex-start' },
+  // The rim in the colour of the bar keeps it apart from the letters that pass behind it.
+  write: { width: 68, height: 68, borderRadius: 34, borderWidth: 4, marginTop: -16, alignItems: 'center', justifyContent: 'center' },
 });

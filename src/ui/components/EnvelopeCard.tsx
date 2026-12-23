@@ -108,7 +108,7 @@ const styles = StyleSheet.create({
   // Out of the layout: on Android the drawing would otherwise stretch the card to the height of the screen.
   flapArt: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
   seal: { position: 'absolute', left: 29, top: '50%', marginTop: -21 },
-  words: { flex: 1, minWidth: 0, justifyContent: 'center', paddingLeft: 22, paddingVertical: 16, gap: 1 },
+  words: { flex: 1, minWidth: 0, justifyContent: 'center', paddingLeft: 22, paddingRight: 8, paddingVertical: 16, gap: 1 },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   status: { flexShrink: 1 },
   postage: { paddingTop: 15, paddingRight: 13, paddingLeft: 8 },

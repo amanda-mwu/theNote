@@ -1,6 +1,7 @@
 import { memo, type ReactNode } from 'react';
 import Svg, { Circle, Ellipse, G, Path } from 'react-native-svg';
 import type { SealId } from '../domain/catalog';
+import { useTheme } from '../ui/theme';
 import { rosettePath } from './inks';
 
 interface Wax { base: string; deep: string; light: string; blob: string; turn: number; mark: (w: Wax) => ReactNode }
@@ -68,6 +69,7 @@ export interface SealArtProps { id: SealId; size?: number }
 
 /** Wax seals, and one sewn-on button. */
 export const SealArt = memo(function SealArt({ id, size = 48 }: SealArtProps) {
+  const { isDark } = useTheme();
   if (id === 'button') {
     return <Svg width={size} height={size} viewBox="0 0 64 64"><Button /></Svg>;
   }
@@ -76,7 +78,8 @@ export const SealArt = memo(function SealArt({ id, size = 48 }: SealArtProps) {
     <Svg width={size} height={size} viewBox="0 0 64 64">
       <G transform={`rotate(${w.turn} 32 32)`}>
         <Path d={w.blob} fill={w.deep} transform="translate(0 1.4)" />
-        <Path d={w.blob} fill={w.base} />
+        {/* A lit edge: without it the wax sinks into a dark envelope. */}
+        <Path d={w.blob} fill={w.base} stroke={isDark ? w.light : undefined} strokeWidth={isDark ? 1.6 : 0} />
       </G>
       <Ellipse cx={32} cy={32} rx={20.5} ry={20.5} fill={w.deep} opacity={0.38} />
       <Ellipse cx={32} cy={32.7} rx={19.8} ry={19.8} fill={w.base} />

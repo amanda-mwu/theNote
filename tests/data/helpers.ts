@@ -9,7 +9,7 @@ import type { KeyValue } from '@/data/secureStore';
 import { UnreadableDatabaseError, Vault, type DatabaseFiles } from '@/data/vault';
 import { AppError, type ErrorCode } from '@/domain/errors';
 import { TERMS_VERSION } from '@/domain/limits';
-import type { Account, AgeBand, Connection, Letter, LetterStyle } from '@/domain/types';
+import type { Account, AgeBand, Child, Connection, Letter, LetterStyle } from '@/domain/types';
 import { Runtime, type RuntimeDeps } from '@/state/runtime';
 
 export const ANA = '00000000-0000-4000-8000-00000000000a';
@@ -108,7 +108,7 @@ export function makeAccount(userId: string, band: AgeBand = 'adult', connections
   };
 }
 
-interface Mailbox { account: Account; state: string; enrollments?: Enrollment[]; letters: Map<string, Letter>; log: { id: string; removed: boolean }[] }
+interface Mailbox { account: Account; state: string; enrollments?: Enrollment[]; children?: Child[]; letters: Map<string, Letter>; log: { id: string; removed: boolean }[] }
 /** What happens to a call: refused, never arrives, or arrives while the reply gets lost. */
 type Fault = ErrorCode | 'lost reply';
 
@@ -167,10 +167,14 @@ export class FakeServer {
 
   private handle(user: string, name: string, args: Record<string, unknown>): unknown {
     const box = this.mailboxes.get(user);
-    if (name === 'my_status') return { state: box?.state ?? 'needs_profile', enrollments: box?.enrollments ?? [] };
+    if (name === 'my_status') return { state: box?.state ?? 'needs_profile', enrollments: box?.enrollments ?? [], children: box?.children ?? [] };
     if (!box) throw new AppError('no_profile');
     if (name === 'accept_guardian' && box.enrollments?.some((e) => e.enrollment_id === args.p_enrollment_id)) {
       box.state = 'active';
+      return { ok: true };
+    }
+    if (name === 'child_release' && box.children) {
+      box.children = box.children.filter((c) => c.child_id !== args.p_child_id);
       return { ok: true };
     }
     if (box.state !== 'active') throw new AppError(box.state as ErrorCode);

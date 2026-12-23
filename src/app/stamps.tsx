@@ -29,7 +29,7 @@ export default function StampBookScreen() {
     <Page title={TITLE}>
       <View style={styles.head}>
         <Illustration id="stampBook" width={200} />
-        <Text variant="title" align="center">
+        <Text variant="hand" tone="primary" align="center">
           {days === 1 ? '1 giving day so far' : `${days} giving days so far`}
         </Text>
         <Text tone="muted" align="center">

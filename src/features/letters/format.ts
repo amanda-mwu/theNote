@@ -15,3 +15,7 @@ export function letterCaption({ kind, mine }: Pick<Letter, 'kind' | 'mine'>): st
 
 /** Received and still sealed: nothing of its text may be shown yet. */
 export const isSealed = (letter: Pick<Letter, 'mine' | 'opened_at'>) => !letter.mine && letter.opened_at === null;
+
+/** Said when words come back from the outbox after a try that ended without an answer. */
+export const mayHaveArrived = (name: string) =>
+  `It’s a draft again, but ${name} may already have it. An earlier try to send it ended without a reply.`;

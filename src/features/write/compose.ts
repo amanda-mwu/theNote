@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 
 import { actions, draftSlot, useAccount, useDraft, type DraftContent } from '@/data';
 import { STAMPS, type StampId } from '@/domain/catalog';
@@ -53,19 +53,15 @@ export function useCompose(initialId: string, initial: LetterDraft) {
   };
 
   // The kind is part of a draft's id, so changing it moves the text to a new draft.
-  const moved = useRef<LetterDraft | null>(null);
   const setKind = (kind: LetterKind) => {
     if (kind === draft.kind) return;
     const next = { ...draft, kind };
-    moved.current = next;
+    const to = newDraftId(kind);
     setDraft(next);
-    setId(newDraftId(kind));
-    void actions.deleteDraft(id).catch(() => undefined);
+    setId(to);
+    // If this fails the text is saved again by itself, with the next autosave.
+    void actions.moveDraft(id, to, content(next)).catch(() => undefined);
   };
-  useEffect(() => {
-    if (moved.current) save(content(moved.current));
-    moved.current = null;
-  }, [id, save]);
 
   const person = account?.connections.find((c) => c.id === draft.connectionId) ?? null;
   return { id, draft, person, change, setKind, keep: () => save(content(draft)) };

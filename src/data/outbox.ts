@@ -5,7 +5,7 @@ import type { ConnectionPrefs, Letter, LetterStatePatch, Preferences } from '@/d
 import type { Api, SendAnswerArgs, SendLetterArgs } from './api';
 import type { Db, Sql } from './db';
 import { removeDraft, restoreDraft } from './drafts';
-import { putLetter, removeLetter } from './letters';
+import { getLetter, putLetter, removeLetter } from './letters';
 import type { Mutex } from './mutex';
 import { errorCode, isAccountError } from './serverErrors';
 import { readSetting, writeSetting } from './settings';
@@ -31,7 +31,7 @@ interface ItemBase {
   createdAt: string;
 }
 export type OutboxItem =
-  | (ItemBase & { kind: 'letter'; letter: SendLetterArgs })
+  | (ItemBase & { kind: 'letter'; letter: SendLetterArgs; /** User id; stays the same when the connection changes. */ personId: string | null })
   | (ItemBase & { kind: 'answer'; answer: SendAnswerArgs })
   | (ItemBase & { kind: 'connection'; connectionId: string; patch: Partial<ConnectionPrefs> })
   | (ItemBase & { kind: 'preferences'; patch: Partial<Preferences> });
@@ -39,17 +39,21 @@ export type OutboxItem =
 export type SendResult =
   /** The server has it. */
   | { status: 'sent'; letter: Letter; newStamp: StampId | null }
-  /** Kept here and sent as soon as possible. */
-  | { status: 'waiting' }
+  /** Kept here and sent as soon as possible. `itemId` is its id in the outbox. */
+  | { status: 'waiting'; itemId: string }
   /** Kept here with its text; the person has to decide. */
-  | { status: 'attention'; error: ErrorCode };
+  | { status: 'attention'; itemId: string; error: ErrorCode };
 
-export type CancelResult = { status: 'draft'; draftId: string } | { status: 'already_sent' } | { status: 'discarded' };
+export type CancelResult =
+  /** `maybeArrived`: an earlier try ended without an answer, so the other person may have it all the same. */
+  | { status: 'draft'; draftId: string; maybeArrived: boolean } | { status: 'already_sent' } | { status: 'discarded' };
 
 interface Row {
   id: string; kind: 'letter' | 'answer' | PatchKind; target: string; payload: string; status: OutboxStatus;
   live: number; rev: number; attempts: number; next_at: number; maybe_sent: number; error: ErrorCode | null;
   created_at: number;
+  /** User id of the person a letter is for. */
+  person: string | null;
 }
 
 export interface OutboxDeps {
@@ -70,8 +74,13 @@ export function retryDelay(code: ErrorCode, attempts: number, random: number): n
   const [base, cap] = code === 'rate_limited' ? [60_000, 3_600_000] : [5_000, 900_000];
   return Math.round(Math.min(cap, base * 2 ** Math.min(attempts - 1, 20)) * (0.8 + 0.4 * random));
 }
+const longestDelay = (code: ErrorCode) => retryDelay(code, 100, 1);
 
-type Attempt = SendResult | { status: 'done' } | { status: 'gone' } | { status: 'stopped'; error: ErrorCode };
+/** Letters to one person leave in the order they were written; one that needs attention holds up nothing. */
+const EARLIER = `SELECT e.id FROM outbox e WHERE o.kind = 'letter' AND e.kind = 'letter' AND e.seq < o.seq
+  AND e.status IN ('waiting', 'sending') AND coalesce(e.person, e.target) = coalesce(o.person, o.target)`;
+
+type Attempt = SendResult | { status: 'done' } | { status: 'blocked' } | { status: 'gone' } | { status: 'stopped'; error: ErrorCode };
 
 const getRow = (sql: Sql, id: string) => sql.first<Row>('SELECT * FROM outbox WHERE id = ?', [id]);
 
@@ -97,7 +106,7 @@ export class Outbox {
     return rows.map((row): OutboxItem => {
       const base = { id: row.id, status: row.status, error: row.error, createdAt: toIso(row.created_at) };
       const payload: unknown = JSON.parse(row.payload);
-      if (row.kind === 'letter') return { ...base, kind: 'letter', letter: payload as SendLetterArgs };
+      if (row.kind === 'letter') return { ...base, kind: 'letter', letter: payload as SendLetterArgs, personId: row.person };
       if (row.kind === 'answer') return { ...base, kind: 'answer', answer: payload as SendAnswerArgs };
       if (row.kind === 'connection') {
         return { ...base, kind: 'connection', connectionId: row.target, patch: payload as Partial<ConnectionPrefs> };
@@ -107,9 +116,9 @@ export class Outbox {
   }
 
   /** `live` items (child accounts) are tried once, now, and never sent in the background. */
-  async addLetter(letter: SendLetterArgs, options: { draftId?: string; live: boolean }): Promise<string> {
+  async addLetter(letter: SendLetterArgs, options: { person: string; draftId?: string; live: boolean }): Promise<string> {
     await this.deps.db.tx(async (sql) => {
-      await this.insert(sql, letter.id, 'letter', letter.connectionId, letter, options.live);
+      await this.insert(sql, letter.id, 'letter', letter.connectionId, letter, options.live, options.person);
       if (options.draftId) await removeDraft(sql, options.draftId);
     });
     this.deps.changed('outbox', 'drafts');
@@ -134,10 +143,10 @@ export class Outbox {
     return id;
   }
 
-  private insert(sql: Sql, id: string, kind: Row['kind'], target: string, payload: unknown, live: boolean) {
+  private insert(sql: Sql, id: string, kind: Row['kind'], target: string, payload: unknown, live: boolean, person: string | null = null) {
     return sql.run(
-      `INSERT INTO outbox (id, kind, target, payload, status, live, created_at) VALUES (?, ?, ?, ?, 'waiting', ?, ?)`,
-      [id, kind, target, JSON.stringify(payload), live ? 1 : 0, this.deps.now()],
+      `INSERT INTO outbox (id, kind, target, payload, status, live, created_at, person) VALUES (?, ?, ?, ?, 'waiting', ?, ?, ?)`,
+      [id, kind, target, JSON.stringify(payload), live ? 1 : 0, this.deps.now(), person],
     );
   }
 
@@ -176,6 +185,11 @@ export class Outbox {
 
   /** Sends everything that is due, oldest first. Returns the error that stopped it, if any. */
   async flush(): Promise<ErrorCode | null> {
+    // No pause is longer than this, so a later date was set by a clock that ran ahead.
+    await this.deps.db.run(
+      `UPDATE outbox SET next_at = 0 WHERE status = 'waiting' AND next_at > ? + CASE error WHEN 'rate_limited' THEN ? ELSE ? END`,
+      [this.deps.now(), longestDelay('rate_limited'), longestDelay('unknown')],
+    );
     const due = await this.deps.db.all<{ id: string }>(
       `SELECT id FROM outbox WHERE status = 'waiting' AND live = 0 AND next_at <= ? ORDER BY seq`,
       [this.deps.now()],
@@ -194,7 +208,7 @@ export class Outbox {
 
   async nextDueAt(): Promise<number | null> {
     const row = await this.deps.db.first<{ at: number | null }>(
-      `SELECT min(next_at) AS at FROM outbox WHERE status = 'waiting' AND live = 0`,
+      `SELECT min(next_at) AS at FROM outbox o WHERE status = 'waiting' AND live = 0 AND NOT EXISTS (${EARLIER})`,
     );
     return row?.at ?? null;
   }
@@ -202,7 +216,14 @@ export class Outbox {
   /** Sends one item now and says what became of it. */
   async sendNow(id: string): Promise<SendResult> {
     const result = await this.attempt(id);
-    return result.status === 'sent' || result.status === 'attention' ? result : { status: 'waiting' };
+    if (result.status === 'gone') {
+      // A sync that ran at the same time was faster.
+      const row = await getRow(this.deps.db, id);
+      const letter = row ? null : await getLetter(this.deps.db, id.replace(/^answer:/, ''));
+      if (letter) return { status: 'sent', letter, newStamp: null };
+      if (row?.status === 'attention') return { status: 'attention', itemId: id, error: row.error ?? 'unknown' };
+    }
+    return result.status === 'sent' || result.status === 'attention' ? result : { status: 'waiting', itemId: id };
   }
 
   private attempt(id: string): Promise<Attempt> {
@@ -211,10 +232,18 @@ export class Outbox {
       const row = await db.tx(async (sql) => {
         const found = await getRow(sql, id);
         if (found?.status !== 'waiting') return null;
+        if (await sql.first(`SELECT 1 FROM outbox o WHERE id = ? AND EXISTS (${EARLIER})`, [id])) return 'blocked';
         await sql.run(`UPDATE outbox SET status = 'sending', maybe_sent = 1 WHERE id = ?`, [id]);
         return found;
       });
       if (!row) return { status: 'gone' };
+      if (row === 'blocked') {
+        // A child's letter is never sent in the background, so it cannot wait for its turn.
+        const waits = await db.run(`UPDATE outbox SET status = 'attention', error = 'unknown' WHERE id = ? AND live = 1`, [id]);
+        if (waits.changes === 0) return { status: 'blocked' };
+        changed('outbox');
+        return { status: 'attention', itemId: id, error: 'unknown' };
+      }
       changed('outbox', 'letters');
       let result: Attempt;
       try {
@@ -298,7 +327,7 @@ export class Outbox {
 
     if (row.live) {
       await save('attention', 0);
-      return { status: 'attention', error: code };
+      return { status: 'attention', itemId: row.id, error: code };
     }
     if (isAccountError(code)) {
       await save('waiting', 0);
@@ -306,7 +335,7 @@ export class Outbox {
     }
     if (isTemporary(code) && !(code === 'unknown' && attempts >= MAX_UNKNOWN_FAILURES)) {
       await save('waiting', now() + retryDelay(code, attempts, random()));
-      return code === 'offline' ? { status: 'stopped', error: code } : { status: 'waiting' };
+      return code === 'offline' ? { status: 'stopped', error: code } : { status: 'waiting', itemId: row.id };
     }
     if (row.kind === 'state') {
       // Nothing the person can do about a refused bookmark: show the server's value again.
@@ -317,15 +346,26 @@ export class Outbox {
       return { status: 'done' };
     }
     await save('attention', 0);
-    return { status: 'attention', error: code };
+    return { status: 'attention', itemId: row.id, error: code };
   }
 
+  /** The person asked for it: earlier letters to the same person go first, without their pause. */
   async retry(id: string): Promise<SendResult> {
-    await this.deps.db.run(
-      `UPDATE outbox SET status = 'waiting', next_at = 0, attempts = 0 WHERE id = ? AND status <> 'sending'`,
-      [id],
-    );
+    const earlier = await this.deps.db.tx(async (sql) => {
+      const row = await getRow(sql, id);
+      if (row?.kind === 'letter' && row.status !== 'sending') await this.followReconnection(sql, row);
+      await sql.run(`UPDATE outbox SET status = 'waiting', next_at = 0, attempts = 0 WHERE id = ? AND status <> 'sending'`, [id]);
+      return sql.all<{ id: string }>(`SELECT e.id FROM outbox o JOIN outbox e ON e.id IN (${EARLIER}) WHERE o.id = ? ORDER BY e.seq`, [id]);
+    });
+    for (const letter of earlier) await this.attempt(letter.id);
     return this.sendNow(id);
+  }
+
+  /** Only for letters the person sends again themselves. */
+  private async followReconnection(sql: Sql, row: Row) {
+    const connectionId = await currentConnection(sql, row);
+    const letter: SendLetterArgs = { ...(JSON.parse(row.payload) as SendLetterArgs), connectionId };
+    await sql.run('UPDATE outbox SET target = ?, payload = ? WHERE id = ?', [connectionId, JSON.stringify(letter), row.id]);
   }
 
   /**
@@ -355,22 +395,31 @@ export class Outbox {
     const result = await db.tx(async (sql): Promise<CancelResult> => {
       const row = await getRow(sql, id);
       if (!row) return { status: 'already_sent' };
+      const maybeArrived = row.maybe_sent === 1;
       await sql.run('DELETE FROM outbox WHERE id = ?', [id]);
       if (row.kind === 'letter') {
-        const { id: _, kind, connectionId, body, ...style } = JSON.parse(row.payload) as SendLetterArgs;
+        const { id: _, connectionId: __, kind, body, ...style } = JSON.parse(row.payload) as SendLetterArgs;
+        const connectionId = await currentConnection(sql, row);
         const draftId = await restoreDraft(sql, { kind, connectionId, letterId: null, body, style }, now(), uuid);
-        return { status: 'draft', draftId };
+        return { status: 'draft', draftId, maybeArrived };
       }
       if (row.kind === 'answer') {
         const { letterId, body, stationery } = JSON.parse(row.payload) as SendAnswerArgs;
         const draft = { kind: 'answer', connectionId: null, letterId, body, style: { stationery } } as const;
-        return { status: 'draft', draftId: await restoreDraft(sql, draft, now(), uuid) };
+        return { status: 'draft', draftId: await restoreDraft(sql, draft, now(), uuid), maybeArrived };
       }
       return { status: 'discarded' };
     });
     changed('outbox', 'letters', 'drafts', 'account');
     return result;
   }
+}
+
+/** The letter's connection, or the new one if the two people connected again since. */
+async function currentConnection(sql: Sql, row: Row): Promise<string> {
+  const connections = (await readSetting(sql, 'account'))?.connections.filter((c) => c.active) ?? [];
+  const own = connections.find((c) => c.id === row.target) ?? connections.find((c) => c.user_id === row.person);
+  return own?.id ?? row.target;
 }
 
 /** Anything that is not one of our errors came from the transport and may be tried again. */

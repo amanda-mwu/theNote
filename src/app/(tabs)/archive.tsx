@@ -45,7 +45,11 @@ export default function Archive() {
   const list = useMemo(() => {
     const terms = searchTerms(query);
     if (terms.length === 0) return found;
-    const named = (userId: string) => terms.every((term) => matchRanges(people.name(userId), [term]).length > 0);
+    const named = (userId: string) => {
+      const person = people.byUser.get(userId);
+      const names = person ? [person.display_name, person.nickname ?? ''] : [];
+      return terms.every((term) => names.some((name) => matchRanges(name, [term]).length > 0));
+    };
     return { ...found, items: found.items?.filter((i) => !isSealed(i.letter) || named(i.letter.other_id)) };
   }, [found, query, people]);
   const { items, hasMore, loadMore } = list;
@@ -89,7 +93,7 @@ export default function Archive() {
         header={
           <>
             <TextField
-              label="Search" placeholder="A word or a name" value={text} onChangeText={setText} autoCorrect={false} autoCapitalize="none"
+              label="Search" icon="search" placeholder="A word or a name" value={text} onChangeText={setText} autoCorrect={false} autoCapitalize="none"
               returnKeyType="search" clearButtonMode="never"
               trailing={
                 <>

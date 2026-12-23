@@ -57,10 +57,19 @@ export async function removeDraft(sql: Sql, id: string): Promise<void> {
   await sql.run('DELETE FROM drafts WHERE id = ?', [id]);
 }
 
-/** Saves text coming back from the outbox without replacing something already being written. */
+/**
+ * Saves text coming back from the outbox without replacing something already being written. A question has
+ * one answer and so one draft: there the text goes below what was written meanwhile.
+ */
 export async function restoreDraft(sql: Sql, draft: DraftContent, now: number, uuid: () => string): Promise<string> {
   const slot = draftSlot(draft.kind, draft.letterId);
-  const id = (await getDraft(sql, slot)) ? `${slot}:${uuid()}` : slot;
+  const written = await getDraft(sql, slot);
+  if (written && draft.kind === 'answer') {
+    const body = written.body.includes(draft.body) ? written.body : `${written.body.trimEnd()}\n\n${draft.body}`;
+    await putDraft(sql, slot, { ...written, body }, now);
+    return slot;
+  }
+  const id = written ? `${slot}:${uuid()}` : slot;
   await putDraft(sql, id, draft, now);
   return id;
 }

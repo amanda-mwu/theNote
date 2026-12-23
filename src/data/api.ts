@@ -1,7 +1,7 @@
 import type { AvatarId, StationeryId, StampId } from '@/domain/catalog';
 import type { LetterKind } from '@/domain/limits';
 import type {
-  Account, AccountState, ConnectionPrefs, InvitationWithCode, Letter, LetterPage, LetterStatePatch, LetterStyle,
+  Account, AccountState, Child, ConnectionPrefs, InvitationWithCode, Letter, LetterPage, LetterStatePatch, LetterStyle,
   Preferences, ReportInput, SessionInfo,
 } from '@/domain/types';
 
@@ -33,14 +33,19 @@ export interface Redeemed {
   /** Only known to people under 18. */
   otherIsAdult: boolean | null;
 }
-export interface MyStatus { state: AccountState; enrollments?: Enrollment[] }
+export interface MyStatus { state: AccountState; enrollments?: Enrollment[]; children?: Child[] }
 export interface NewProfile {
   displayName: string;
   avatar: AvatarId;
   birthMonth: string;
   /** The guardian a 12-year-old agreed to. */
   enrollmentId?: string;
+  /** The six digits that guardian told them. Needed together with `enrollmentId`. */
+  pairingCode?: string;
 }
+
+/** People type codes with spaces. */
+const digits = (code: string) => code.replace(/\D/g, '');
 
 /** One typed function per entry in docs/CONTRACT.md. */
 export function createApi(rpc: Rpc) {
@@ -51,9 +56,10 @@ export function createApi(rpc: Rpc) {
     createProfile: (p: NewProfile & { termsVersion: string }) =>
       call<Account>('create_profile', {
         p_display_name: p.displayName, p_avatar: p.avatar, p_birth_month: p.birthMonth, p_terms_version: p.termsVersion,
-        p_enrollment_id: p.enrollmentId ?? null,
+        p_enrollment_id: p.enrollmentId ?? null, ...(p.pairingCode ? { p_pairing_code: digits(p.pairingCode) } : {}),
       }),
-    acceptGuardian: (enrollmentId: string) => act('accept_guardian', { p_enrollment_id: enrollmentId }),
+    acceptGuardian: (enrollmentId: string, pairingCode: string) =>
+      act('accept_guardian', { p_enrollment_id: enrollmentId, p_pairing_code: digits(pairingCode) }),
     discardSignup: () => act('discard_signup'),
     updateProfile: (displayName: string, avatar: AvatarId) =>
       act('update_profile', { p_display_name: displayName, p_avatar: avatar }),
@@ -114,9 +120,11 @@ export function createApi(rpc: Rpc) {
     consentTestApprove: (consentId: string) => act('consent_test_approve', { p_consent_id: consentId }),
     consentStatus: (consentId: string) => call<{ status: ConsentStatus }>('consent_status', { p_consent_id: consentId }),
     childEnroll: (consentId: string, email: string, displayName: string) =>
-      call<{ enrollment_id: string }>('child_enroll', {
+      call<{ enrollment_id: string; pairing_code: string }>('child_enroll', {
         p_consent_id: consentId, p_email: email, p_display_name: displayName,
       }),
+    childNewPairingCode: (enrollmentId: string) =>
+      call<{ pairing_code: string }>('child_new_pairing_code', { p_enrollment_id: enrollmentId }),
     childSetSharing: (childId: string, enabled: boolean) =>
       act('child_set_sharing', { p_child_id: childId, p_enabled: enabled }),
     childDecideRequest: (requestId: string, approve: boolean) =>

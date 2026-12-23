@@ -29,9 +29,11 @@ const [ready] = useFonts(fontMap);                       // from src/ui/theme
   Text on stationery uses `stationery(id).ink`, `inkMuted` or `accent`; text on envelopes uses `envelope(…).ink`.
   All these pairs are at least 4.5:1 in both modes; control outlines, focus and person rings at least 3:1.
 - **Dark mode** is evening light: plum-brown page, cream ink, deep-toned paper. Midnight paper is dark in both modes.
-- **Type:** Fraunces for headings and questions, Nunito Sans for everything else, Caveat (`hand`) only for names and
-  sign-offs. Each weight is its own family, so never set `fontWeight`.
-- **Text size:** everything grows to 200% (`display` 1.5, `title` 1.7, because they start large). From 140%,
+- **Type:** Fraunces for headings and questions, Nunito Sans for everything else, Caveat (`hand`) only for names,
+  sign-offs and the pages of the stamp book. Each weight is its own family, so never set `fontWeight`.
+- **Text size:** reading text grows to 200%; what starts large stops earlier (`maxFontScale`: `display` 1.5, `hand` 1.6,
+  `title` 1.7, `heading`, `question` and `handSmall` 1.8). `Text` and the fields apply it themselves with `scaleText`, never
+  the system: Android 14 scales font size and line height apart and cuts the tails of letters. From 140%,
   `largeText` is true: stack side-by-side layouts. Never fix the height of something that holds text.
 - **State** is never colour alone: a tick, a filled icon, a heavier weight or words go with it.
 - **Touch:** 48 by 48 at least. **One primary button** per screen. Do not nest cards.
@@ -60,7 +62,7 @@ around a FlatList and `insideTabs` on tab screens. `Header` takes `onBack` or `o
 `EnvelopeCard` is the list item: pass `caption` ("A note from"), `name`, a formatted `date`, `opened`, and `status` with
 `statusIcon`. It builds its own spoken label. The status is always the reader's own state, never the other person's.
 
-**Forms.** `TextField`, `TextArea` (`label`, `helper`, `error`, `limit`), `CodeInput` (`onComplete` fires on the last digit,
+**Forms.** `TextField`, `TextArea` (`label`, `helper`, `error`, `limit`; `icon` replaces the visible label, for search only), `CodeInput` (`onComplete` fires on the last digit,
 also after paste), `SwitchRow`, `SegmentedControl`, `Chip` (`role="radio"` for one of many), and the pickers.
 Horizontal pickers bleed 16 px to both sides, so place them directly in a padded `Screen`. `StampPicker` needs `unlocked`.
 

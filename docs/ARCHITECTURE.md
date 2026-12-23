@@ -35,7 +35,12 @@ src/domain           limits, catalogues, errors, types shared with the server co
 - `offline`, `unknown` and `rate_limited` are retried after 5 s, doubling to 15 minutes (rate limit: 1 minute to 1 hour). Ten
   `unknown` in a row, or any other refusal, become "needs attention" with the text kept. Problems of the whole account stop the queue
   and are looked into by the session.
-- Taking back a letter that may have arrived first asks the server. Without an answer the letter stays where it is.
+- Letters to one person leave in the order they were written; other people's letters and items that need attention hold up nothing.
+  "Send now" sends the earlier ones first. A pause longer than the longest possible one comes from a wrong clock and is ignored.
+- Connecting again makes a new connection id, so a letter also keeps the person's user id. Only when the person sends it again, or takes
+  it back, does it move to the new connection. The letter id stays the same.
+- Taking back a letter that may have arrived first asks the server. Without an answer the letter stays where it is. If the server doesn't have it
+  although an earlier try ended without an answer, `maybeArrived` says so. An answer goes below a draft that exists for its question.
 - People under 13 (and accounts whose age is not known yet) never have letters waiting: they are tried once, now.
 - Changes to a letter, a person or preferences are one row each. The server's values stay untouched in `letters` and in the
   snapshot; the view `letters_now` puts unsent changes on top. A refused bookmark falls back to the server's value.
@@ -49,7 +54,12 @@ query. `tests/data/search.test.ts` prints the figures; a device measurement is s
 
 ## Signing in
 - The age question comes first. An answer under 13 stays in secure storage until that birthday, also after signing out.
-- Asking for a code gives the same result for every address. Only connection, rate and address-format problems are shown.
+- Asking for a code gives the same result for every address. Only connection, rate and address-format problems and a failed
+  security check are shown.
+- With `EXPO_PUBLIC_CAPTCHA_SITE_KEY`, `src/data/captcha.ts` gets one Turnstile token for every code request and password sign-in.
+  `CaptchaGate`, mounted around the screens, runs the check in a web view under the public site's address and shows it only when the person
+  has to do something. No token, a refused one, 30 silent seconds and Cancel all end in `check_failed`; nothing is sent without a token.
+  Checking a code needs none. Without the key the web view's code never runs. The web preview cannot do the check.
 - For the address in `EXPO_PUBLIC_REVIEW_EMAIL` the code step accepts that account's password, for store reviewers. Lint refuses
   every other use of passwords in `src`.
 - A guardian is linked only after the person agreed: `useSession().enrollments`, then `createProfile` or `acceptGuardian`.

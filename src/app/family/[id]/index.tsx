@@ -5,6 +5,8 @@ import { StyleSheet, View } from 'react-native';
 import { actions } from '@/data';
 import type { Child, InvitationWithCode, RequestIn } from '@/domain/types';
 import { ChildMissing } from '@/features/family/ChildMissing';
+import { PairingCode } from '@/features/family/PairingCode';
+import { ReleaseDialog } from '@/features/family/Release';
 import { useChild } from '@/features/family/useChild';
 import { InvitationCard } from '@/features/people/InvitationCard';
 import { formatDate } from '@/features/settings/format';
@@ -32,10 +34,13 @@ export default function ChildScreen() {
         <Card variant="sunken" style={styles.words}>
           <Text variant="subheading" accessibilityRole="header">{name} hasn’t joined yet</Text>
           <Text>
-            On their phone, {name} makes an account with the email you entered. If that doesn’t happen within 30 days, we
+            On their phone, {name} makes an account with the email you entered, and types the code below. If that doesn’t happen within 30 days, we
             delete what you entered. Was the email misspelled? Delete this and start again.
           </Text>
         </Card>
+      ) : null}
+      {child.status === 'invited' || child.pairing_code ? (
+        <PairingCode enrollmentId={child.enrollment_id} childName={name} code={child.pairing_code ?? null} />
       ) : null}
       {allowed ? null : (
         <>
@@ -73,7 +78,9 @@ export default function ChildScreen() {
         </Rows>
       </Section>
       <WithdrawDialog id={ref.id} name={name} visible={withdrawing} onClose={() => setWithdrawing(false)} />
-      <ReleaseDialog id={ref.id} name={name} visible={releasing} onClose={() => setReleasing(false)} />
+      <ReleaseDialog
+        id={ref.id} name={name} visible={releasing} canExport onClose={() => setReleasing(false)} onDone={() => router.replace(routes.family)}
+      />
     </Page>
   );
 }
@@ -187,33 +194,6 @@ function ChildInvitation({ childId, name }: { childId: string; name: string }) {
         onPress={() => run(async () => setInvitation(await actions.childCreateInvitation(childId)))}
       />
     </View>
-  );
-}
-
-function ReleaseDialog({ id, name, visible, onClose }: { id: string; name: string; visible: boolean; onClose: () => void }) {
-  const router = useRouter();
-  const toast = useToast();
-  const { run, busy, error, clear } = useTask();
-  const close = () => {
-    clear();
-    onClose();
-  };
-  return (
-    <ConfirmDialog
-      visible={visible} title={`Release ${name}’s account?`}
-      message={`Another parent or guardian can then give permission and look after it, if ${name} agrees. You won’t be able to manage it, get a copy or delete it anymore. If you want a copy, get it first. If nobody gives permission in time, we still delete the account 30 days after you took yours back.`}
-      confirmLabel="Release account" tone="danger" loading={busy} onCancel={close}
-      onConfirm={() =>
-        run(async () => {
-          await actions.childRelease(id);
-          close();
-          toast.show({ message: `Done. Another guardian can look after ${name}’s account now.` });
-          router.replace(routes.family);
-        })
-      }
-    >
-      <Problem message={error} />
-    </ConfirmDialog>
   );
 }
 

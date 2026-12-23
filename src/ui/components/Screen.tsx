@@ -1,7 +1,7 @@
 import type { ReactElement, ReactNode } from 'react';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, View, type RefreshControlProps, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { MAX_CONTENT_WIDTH, TOUCH, useTheme } from '../theme';
+import { MAX_CONTENT_WIDTH, maxFontScale, scaleText, TOUCH, useTheme } from '../theme';
 import { IconButton } from './Button';
 import { Text } from './Text';
 
@@ -73,11 +73,13 @@ export interface HeaderProps {
 }
 
 export function Header({ title, subtitle, onBack, onClose, actions, large = false }: HeaderProps) {
-  const { largeText } = useTheme();
+  const { largeText, fontScale, typography } = useTheme();
+  // Root screens: the first line of the title sits level with the buttons and never moves between tabs.
+  const drop = Math.max(0, (TOUCH - scaleText(typography.title, fontScale, maxFontScale.title).lineHeight) / 2);
   const words = title ? (
-    <View style={[styles.fill, styles.headWords]}>
+    <View style={[styles.fill, styles.headWords, large ? { paddingTop: drop } : null]}>
       <Text variant={large ? 'title' : 'heading'} accessibilityRole="header">{title}</Text>
-      {subtitle ? <Text variant="caption" tone="muted">{subtitle}</Text> : null}
+      {subtitle ? <Text variant="caption" tone="muted" style={large ? styles.tagline : null}>{subtitle}</Text> : null}
     </View>
   ) : <View style={styles.fill} />;
   const lead = onBack ? <IconButton icon="back" label="Back" onPress={onBack} /> : onClose ? <IconButton icon="close" label="Close" onPress={onClose} /> : null;
@@ -90,7 +92,7 @@ export function Header({ title, subtitle, onBack, onClose, actions, large = fals
       </View>
     );
   }
-  return <View style={[styles.headRow, styles.headPad, lead ? null : styles.headPlain]}>{lead}{words}{actions}</View>;
+  return <View style={[styles.headRow, styles.headPad, lead ? null : styles.headPlain, large ? styles.headLarge : null]}>{lead}{words}{actions}</View>;
 }
 
 const styles = StyleSheet.create({
@@ -106,6 +108,8 @@ const styles = StyleSheet.create({
   headRow: { flexDirection: 'row', alignItems: 'center', minHeight: TOUCH + 8 },
   headPad: { paddingHorizontal: 6, paddingVertical: 4, gap: 4 },
   headPlain: { paddingLeft: 16 },
+  headLarge: { alignItems: 'flex-start', paddingVertical: 8 },
+  tagline: { paddingTop: 2 },
   headWords: { minWidth: 0 },
   headUnder: { flexDirection: 'row', paddingHorizontal: 10 },
 });

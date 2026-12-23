@@ -49,6 +49,7 @@ const isRefusal = (error: AuthFailure) =>
 export function codeRequestError(error: AuthFailure): ErrorCode | null {
   if (isOffline(error)) return 'offline';
   if (error.code === 'validation_failed' || error.code === 'email_address_invalid') return 'invalid_input';
+  if (error.code === 'captcha_failed') return 'check_failed';
   // This pause is counted per address and only for addresses with an account.
   if (error.code === 'over_email_send_rate_limit') return null;
   if (error.status === 429) return 'rate_limited';
@@ -59,13 +60,21 @@ export function codeRequestError(error: AuthFailure): ErrorCode | null {
 export function codeVerifyError(error: AuthFailure): ErrorCode {
   if (isOffline(error)) return 'offline';
   if (error.status === 429) return 'rate_limited';
+  if (error.code === 'captcha_failed') return 'check_failed';
   return isRefusal(error) ? 'wrong_code' : 'unknown';
 }
 
 const cleanEmail = (email: string) => email.trim().toLowerCase();
 
-export function createAuth(client: SupabaseClient, storage: KeyValue, reviewEmail = ''): AuthPort {
+export interface AuthOptions {
+  reviewEmail?: string;
+  /** A fresh token for one request; rejects with `check_failed`. Leave out when Auth asks for none. */
+  captcha?: () => Promise<string>;
+}
+
+export function createAuth(client: SupabaseClient, storage: KeyValue, { reviewEmail = '', captcha }: AuthOptions = {}): AuthPort {
   const { auth } = client;
+  const check = async () => (captcha ? { captchaToken: await captcha() } : {});
   // Store reviewers cannot read our mail. For this one address the "code" is the account's password.
   const isReviewer = (email: string) => reviewEmail !== '' && cleanEmail(email) === cleanEmail(reviewEmail);
 
@@ -99,12 +108,13 @@ export function createAuth(client: SupabaseClient, storage: KeyValue, reviewEmai
       const email = cleanEmail(address);
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new AppError('invalid_input');
       if (isReviewer(email)) return;
+      const token = await check();
       const { error } = await auth.signInWithOtp({
         email,
         options:
           request.purpose === 'signUp'
-            ? { shouldCreateUser: true, data: { age_band: request.ageBand } }
-            : { shouldCreateUser: false },
+            ? { shouldCreateUser: true, data: { age_band: request.ageBand }, ...token }
+            : { shouldCreateUser: false, ...token },
       });
       const code = error && codeRequestError(error);
       if (code) throw new AppError(code);
@@ -114,9 +124,11 @@ export function createAuth(client: SupabaseClient, storage: KeyValue, reviewEmai
       const email = cleanEmail(address);
       const token = typed.trim();
       let result;
-      // eslint-disable-next-line no-restricted-syntax -- the only password in the app
-      if (isReviewer(email)) result = await auth.signInWithPassword({ email, password: token });
-      else {
+      if (isReviewer(email)) {
+        const options = await check();
+        // eslint-disable-next-line no-restricted-syntax -- the only password in the app
+        result = await auth.signInWithPassword({ email, password: token, options });
+      } else {
         const digits = token.replace(/\s/g, '');
         if (!/^\d{6}$/.test(digits)) throw new AppError('wrong_code');
         result = await auth.verifyOtp({ email, token: digits, type: 'email' });

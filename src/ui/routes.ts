@@ -25,7 +25,9 @@ export const routes = {
   /** `prompt` is the id of a writing idea. `draft` opens a saved draft and wins over the rest. */
   write: (options: { to?: string; kind?: LetterKind; prompt?: string; draft?: string } = {}) => to('/write', options),
   letter: (letterId: string) => to(`/letter/${id(letterId)}`),
-  answer: (letterId: string) => to(`/answer/${id(letterId)}`),
+  /** `draft` is only needed for a draft beside the usual one, which every question has. */
+  answer: (letterId: string, draft?: string) =>
+    to(`/answer/${id(letterId)}`, { draft: draft === `answer:${letterId}` ? undefined : draft }),
   drafts: to('/drafts'),
   sent: to('/sent'),
   practice: to('/practice'),

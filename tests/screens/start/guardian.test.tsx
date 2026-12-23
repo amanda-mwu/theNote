@@ -16,6 +16,9 @@ const offers: Offer[] = [
   { enrollment_id: 'e-other', guardian_name: 'Mina', display_name: 'Kid', guardian_email_hint: 'xx•••@example.com' },
 ];
 const YEAR = new Date().getFullYear();
+const typeCode = (code: string) => fireEvent.changeText(screen.getByLabelText('Code from your parent, 6 digits'), code);
+const WRONG = /isn’t the right code/;
+const USED_UP = /too many tries\. Ask your parent to make a new code/;
 
 async function show(element: React.ReactElement, state: string, enrollments: Offer[]) {
   const t = makeRuntime();
@@ -41,10 +44,41 @@ describe('making a profile at 12', () => {
     expect(screen.getByText('Mina (mi•••@example.com) set up The Note for you.')).toBeOnTheScreen();
     expect(screen.getByText('Mina (xx•••@example.com) set up The Note for you.')).toBeOnTheScreen();
     await press(/mi•••@example.com/);
+    expect(screen.queryByLabelText('Your name')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
+    await typeCode('482913');
+    await press('Continue');
     expect(screen.getByLabelText('Your name').props.value).toBe('Kit');
     await fillIn(YEAR - 12);
     await press('Agree and continue');
-    await waitFor(() => expect(t.sent('create_profile')).toMatchObject([{ p_enrollment_id: 'e-mina', p_display_name: 'Kit' }]));
+    await waitFor(() => expect(t.sent('create_profile')).toMatchObject([{ p_enrollment_id: 'e-mina', p_pairing_code: '482913', p_display_name: 'Kit' }]));
+  });
+  it('asks again after a wrong code and keeps what was filled in', async () => {
+    const t = await show(<Profile />, 'child_enrolled', offers.slice(0, 1));
+    await press(/mi•••@example.com/);
+    await typeCode('111111');
+    await press('Continue');
+    await fireEvent.changeText(screen.getByLabelText('Your name'), 'Kitty');
+    await fillIn(YEAR - 12);
+    t.server.failNext('create_profile', 'wrong_code');
+    await press('Agree and continue');
+    expect(await screen.findByText(WRONG)).toBeOnTheScreen();
+    await typeCode('482913');
+    expect(screen.queryByText(WRONG)).toBeNull();
+    await press('Continue');
+    await waitFor(() =>
+      expect(t.sent('create_profile').map((a) => [a.p_pairing_code, a.p_display_name])).toEqual([['111111', 'Kitty'], ['482913', 'Kitty']]),
+    );
+  });
+  it('lets them stop at the code without accepting anybody', async () => {
+    const t = await show(<Profile />, 'child_enrolled', offers.slice(0, 1));
+    await press(/mi•••@example.com/);
+    await press('I don’t know this person');
+    expect(screen.getByText('Ask your parent or guardian')).toBeOnTheScreen();
+    expect(screen.queryByLabelText(/6 digits/)).toBeNull();
+    await press('Sign out');
+    await waitFor(() => expect(t.auth.user).toBeNull());
+    expect(t.sent('create_profile')).toEqual([]);
   });
   it('offers a way out for someone they do not know', async () => {
     const t = await show(<Profile />, 'child_enrolled', offers.slice(0, 1));
@@ -70,10 +104,45 @@ it('says plainly that an address is refused', async () => {
   expect(await screen.findByText(/can’t make an account with this address/)).toBeOnTheScreen();
 });
 
-it('opens a resting account only after the person agreed', async () => {
+it('opens a resting account only after the person agreed and typed the code', async () => {
   const t = await show(<Permission />, 'consent_required', offers);
   expect(t.sent('accept_guardian')).toEqual([]);
   await press(/xx•••@example.com/);
-  await waitFor(() => expect(t.sent('accept_guardian')).toEqual([{ p_enrollment_id: 'e-other' }]));
+  expect(t.sent('accept_guardian')).toEqual([]);
+  await typeCode('482913');
+  await press('Open my account');
+  await waitFor(() => expect(t.sent('accept_guardian')).toEqual([{ p_enrollment_id: 'e-other', p_pairing_code: '482913' }]));
   await waitFor(() => expect(t.state().session.state).toBe('ready'));
+});
+
+it('allows five tries on a resting account, then sends them to their parent for a new code', async () => {
+  const t = await show(<Permission />, 'consent_required', offers.slice(0, 1));
+  await press(/mi•••@example.com/);
+  for (let i = 1; i <= 5; i++) {
+    t.server.failNext('accept_guardian', 'wrong_code');
+    await typeCode('111111');
+    await press('Open my account');
+    await waitFor(() => expect(t.sent('accept_guardian')).toHaveLength(i));
+    expect(await screen.findByText(i < 5 ? WRONG : USED_UP)).toBeOnTheScreen();
+    expect(screen.queryByText(i < 5 ? USED_UP : WRONG)).toBeNull();
+  }
+  // With the new code it goes on from here.
+  await typeCode('482913');
+  await press('Open my account');
+  await waitFor(() => expect(t.sent('accept_guardian')).toHaveLength(6));
+});
+
+it('lets somebody with a resting account stop at the code', async () => {
+  const t = await show(<Permission />, 'consent_required', offers.slice(0, 1));
+  await press(/mi•••@example.com/);
+  await press('I don’t know this person');
+  expect(screen.getByText('Ask your parent or guardian')).toBeOnTheScreen();
+  expect(t.sent('accept_guardian')).toEqual([]);
+});
+
+it.each([['nobody waiting', []], ['a guardian waiting', offers]])('offers deleting a resting account with %s', async (_who, waiting) => {
+  await show(<Permission />, 'consent_required', waiting);
+  await press('Delete my account');
+  expect(screen.getByText('Delete your account for good?')).toBeOnTheScreen();
+  expect(screen.getByLabelText('Type DELETE to confirm')).toBeOnTheScreen();
 });

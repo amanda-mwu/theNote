@@ -56,6 +56,42 @@ it('loads further pages', async () => {
   expect(new Set(result.current.items?.map((i) => i.letter.id)).size).toBe(71);
 });
 
+it('drops a further page when the list changed while it was read', async () => {
+  const t = await setup(70);
+  const { result } = await renderHook(() => useMailbox());
+  await waitFor(() => expect(result.current.items).toHaveLength(30));
+  const gone = result.current.items![0]!.letter.id;
+  const scope = t.runtime.scope();
+  const find = scope.find.bind(scope);
+  let release = () => undefined as void;
+  jest.spyOn(scope, 'find').mockImplementation(async (filters, options) => {
+    const page = await find(filters, options);
+    if (options?.after) await new Promise<void>((resolve) => (release = resolve));
+    return page;
+  });
+  await act(async () => {
+    result.current.loadMore();
+    await tick(20);
+    await actions.setLetterState(gone, { archived: true });
+    await tick(20);
+  });
+  const shown = () => result.current.items!.map((i) => i.letter.id);
+  expect(shown()).not.toContain(gone);
+  await act(async () => {
+    release();
+    await tick(20);
+  });
+  expect(shown()).not.toContain(gone);
+  expect(shown()).toHaveLength(30);
+  await act(async () => {
+    result.current.loadMore();
+    await tick(20);
+    release();
+    await tick(20);
+  });
+  expect(new Set(shown()).size).toBe(60);
+});
+
 it('has nothing of the previous account after a switch', async () => {
   const t = await setup();
   const { result } = await renderHook(() => ({ list: useMailbox(), letter: useLetter(question.id), session: useSession() }));
@@ -102,8 +138,47 @@ it('links a guardian only when the person agrees', async () => {
   await t.runtime.start();
   expect(t.state().session).toMatchObject({ state: 'consentRequired', enrollments: [offered] });
   expect(t.server.count('accept_guardian')).toBe(0);
-  await actions.acceptGuardian('e1');
+  t.server.failNext('accept_guardian', 'wrong_code');
+  expect(await codeOf(actions.acceptGuardian('e1', '000000'))).toBe('wrong_code');
+  expect(t.state().session.state).toBe('consentRequired');
+  await actions.acceptGuardian('e1', '123 456');
+  expect(t.server.calls.findLast((c) => c.name === 'accept_guardian')?.args).toEqual({ p_enrollment_id: 'e1', p_pairing_code: '123456' });
   expect(t.state().session).toMatchObject({ state: 'ready', enrollments: [] });
+});
+
+it('sends the pairing code of a child, and none for anyone else', async () => {
+  const t = await setup();
+  const args = () => t.server.calls.findLast((c) => c.name === 'create_profile')?.args;
+  const person = { displayName: 'Kit', avatar: 'fox', birthMonth: '1990-01', termsVersion: 'x' } as const;
+  // The stand-in does not know this function; only what was sent matters.
+  await codeOf(t.runtime.call((api) => api.createProfile({ ...person, enrollmentId: 'e1', pairingCode: '12 34 56' })));
+  expect(args()).toMatchObject({ p_enrollment_id: 'e1', p_pairing_code: '123456' });
+  await codeOf(t.runtime.call((api) => api.createProfile(person)));
+  expect(args()).not.toHaveProperty('p_pairing_code');
+});
+
+it.each([['suspended', 'suspended'], ['consent_required', 'consentRequired']])('lets a guardian who is %s release a child', async (server, state) => {
+  const t = makeRuntime();
+  setAppForTests(t.runtime);
+  const child = { enrollment_id: 'e1', child_id: 'k1', display_name: 'Kit', status: 'consent_revoked', sharing_enabled: false, connections: [], pending: [] } as const;
+  Object.assign(t.server.add(ANA), { state: server, children: [child] });
+  t.auth.user = ana;
+  await t.runtime.start();
+  expect(t.state()).toMatchObject({ scope: null, session: { state, children: [{ child_id: 'k1' }] } });
+  await actions.childRelease('k1');
+  expect(t.server.count('child_release')).toBe(1);
+  expect(t.state().session).toMatchObject({ state, children: [] });
+});
+
+it('lets a guardian who is now a teen release and delete', async () => {
+  const t = makeRuntime();
+  setAppForTests(t.runtime);
+  t.server.add(ANA, 'teen');
+  t.auth.user = ana;
+  await t.runtime.start();
+  await codeOf(actions.childRelease('k1'));
+  await codeOf(actions.childDelete('k1'));
+  expect([t.server.count('child_release'), t.server.count('child_delete')]).toEqual([1, 1]);
 });
 
 it('asks a young person first when an invitation is from an adult', async () => {

@@ -14,7 +14,7 @@ import { readSetting, writeSetting, type ReminderSetting } from '@/data/settings
 import type { Vault } from '@/data/vault';
 import { AppError, type ErrorCode } from '@/domain/errors';
 import { TERMS_VERSION } from '@/domain/limits';
-import type { Account, AgeBand } from '@/domain/types';
+import type { Account, AgeBand, Child } from '@/domain/types';
 
 export type SessionState =
   | 'loading' | 'signedOut' | 'needsProfile' | 'childEnrolled' | 'consentRequired' | 'suspended' | 'ready';
@@ -25,6 +25,8 @@ export interface SessionView {
   email: string | null;
   /** Guardians to choose from, while `childEnrolled` or `consentRequired`; otherwise empty. */
   enrollments: Enrollment[];
+  /** Children of a guardian who is `suspended` or `consentRequired` and may still release them; otherwise empty. */
+  children: Child[];
   /** Set while `loading` cannot finish, for example without a connection on a new device. */
   error: ErrorCode | null;
 }
@@ -56,7 +58,7 @@ export interface RuntimeDeps extends Omit<ScopeDeps, 'online'> {
   markLaunched: () => Promise<void>;
 }
 
-const SIGNED_OUT: SessionView = { state: 'signedOut', userId: null, email: null, enrollments: [], error: null };
+const SIGNED_OUT: SessionView = { state: 'signedOut', userId: null, email: null, enrollments: [], children: [], error: null };
 const IDLE: SyncStatus = { syncing: false, lastSyncedAt: null, error: null };
 const NO_CHANGES: Record<Topic, number> = { letters: 0, account: 0, drafts: 0, outbox: 0, settings: 0 };
 const HIDDEN = { scope: null, account: null, needsTerms: false, sync: IDLE };
@@ -133,7 +135,7 @@ export class Runtime {
   }
 
   private show(patch: Partial<SessionView>) {
-    this.store.setState((s) => ({ session: { ...s.session, enrollments: [], error: null, ...patch } }));
+    this.store.setState((s) => ({ session: { ...s.session, enrollments: [], children: [], error: null, ...patch } }));
   }
 
   // ---- Entering and leaving an account ----
@@ -221,7 +223,7 @@ export class Runtime {
       ...shown(account),
       scope,
       sync: { ...IDLE, lastSyncedAt },
-      session: { ...s.session, state: 'ready', enrollments: [], error: null },
+      session: { ...s.session, state: 'ready', enrollments: [], children: [], error: null },
     }));
     void scope.sync();
   }
@@ -302,14 +304,14 @@ export class Runtime {
       case 'consent_required':
         await this.closeScope();
         if (epoch !== this.epoch) return;
-        this.show({ state: 'consentRequired', enrollments: status.enrollments ?? [] });
+        this.show({ state: 'consentRequired', enrollments: status.enrollments ?? [], children: status.children ?? [] });
         await reminders.cancel().catch(() => undefined);
         return vault.wipe(user.id);
       case 'suspended':
         if (this.open) await writeSetting(this.open.db, 'state', 'suspended');
         await this.closeScope();
         if (epoch !== this.epoch) return;
-        this.show({ state: 'suspended' });
+        this.show({ state: 'suspended', children: status.children ?? [] });
         return reminders.cancel().catch(() => undefined);
       default:
         this.show({ error: 'unknown' });

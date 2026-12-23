@@ -202,10 +202,10 @@ export interface SectionHeaderProps {
 export function SectionHeader({ title, subtitle, action }: SectionHeaderProps) {
   const { largeText } = useTheme();
   return (
-    <View style={largeText ? styles.sectionStack : styles.section}>
+    <View style={[largeText ? styles.sectionStack : styles.section, largeText || subtitle ? styles.sectionApart : null]}>
       <View style={largeText ? null : styles.rowWords}>
         <Text variant="heading">{title}</Text>
-        {subtitle ? <Text variant="caption" tone="muted">{subtitle}</Text> : null}
+        {subtitle ? <Text variant="caption" tone="muted" style={styles.sectionNote}>{subtitle}</Text> : null}
       </View>
       {action ? <Button variant="quiet" size="inline" label={action.label} onPress={action.onPress} style={largeText ? styles.sectionAction : null} /> : null}
     </View>
@@ -215,7 +215,7 @@ export function SectionHeader({ title, subtitle, action }: SectionHeaderProps) {
 const styles = StyleSheet.create({
   shrink: { flexShrink: 1 },
   fill: { flex: 1 },
-  chipTarget: { minHeight: TOUCH, justifyContent: 'center', borderRadius: 24, maxWidth: '100%' },
+  chipTarget: { minHeight: TOUCH, paddingVertical: 4, justifyContent: 'center', borderRadius: 24, maxWidth: '100%' },
   chip: { minHeight: 38, borderRadius: 19, borderWidth: 1.5, paddingHorizontal: 14, paddingVertical: 6, flexDirection: 'row', alignItems: 'center', gap: 6 },
   segments: { padding: 3, gap: 3, borderWidth: 1 },
   segment: { minHeight: TOUCH, borderWidth: 1.5, paddingHorizontal: 8, paddingVertical: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
@@ -228,6 +228,9 @@ const styles = StyleSheet.create({
   track: { width: 52, height: 30, borderRadius: 15, borderWidth: 1.5, justifyContent: 'center', paddingHorizontal: 2.5 },
   thumb: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   sectionStack: { gap: 2 },
+  // One plain line gets this room from its height; anything taller would sit too close to what is above.
+  sectionApart: { paddingTop: 8 },
+  sectionNote: { paddingTop: 2, paddingBottom: 4 },
   sectionAction: { marginLeft: -16 },
   section: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: TOUCH },
 });

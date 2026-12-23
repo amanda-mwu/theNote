@@ -1,4 +1,5 @@
 import type { Api, NewProfile } from '@/data/api';
+import type { DraftContent } from '@/data/drafts';
 import type { SendAnswerInput, SendLetterInput } from '@/data/scope';
 import type { ReminderSetting } from '@/data/settings';
 import { ageBand } from '@/domain/age';
@@ -65,7 +66,10 @@ export const actions = {
 
   // ---- Account ----
 
-  /** A 12-year-old also passes the `enrollment_id` of the guardian they agreed to (`useSession().enrollments`). */
+  /**
+   * A 12-year-old also passes the `enrollment_id` of the guardian they agreed to (`useSession().enrollments`) and
+   * that guardian's pairing code. `wrong_code`: ask again; after five tries the guardian has to make a new one.
+   */
   async createProfile(input: NewProfile): Promise<void> {
     const runtime = app();
     const band = await runtime.ageGate.answer(input.birthMonth);
@@ -76,9 +80,9 @@ export const actions = {
     await runtime.call((api) => api.createProfile({ ...input, termsVersion: TERMS_VERSION }));
     await runtime.refresh();
   },
-  /** While `consentRequired`: the person agrees to one of `useSession().enrollments`. */
-  async acceptGuardian(enrollmentId: string): Promise<void> {
-    await read((api) => api.acceptGuardian(enrollmentId));
+  /** While `consentRequired`: the person agrees to one of `useSession().enrollments`, with that guardian's pairing code. */
+  async acceptGuardian(enrollmentId: string, pairingCode: string): Promise<void> {
+    await read((api) => api.acceptGuardian(enrollmentId, pairingCode));
     await app().refresh();
   },
   async discardSignup(): Promise<void> {
@@ -112,13 +116,19 @@ export const actions = {
   /**
    * `sent` only when the server has the letter. Otherwise `waiting` (goes out by itself) or
    * `attention` (kept with its text in the outbox). A child without a connection gets `offline`
-   * and keeps the draft.
+   * and keeps the draft. `itemId` of the last two is for retryOutboxItem and cancelOutboxItem.
    */
   sendLetter: (input: SendLetterInput) => app().scope().sendLetter(input),
   sendAnswer: (input: SendAnswerInput) => app().scope().sendAnswer(input),
+  /** Letters written earlier to the same person go first. After reconnecting it uses the new connection. */
   retryOutboxItem: (id: string) => app().scope().retry(id),
-  /** Turns an unsent item back into a draft, or reports that it had been sent after all. */
+  /**
+   * Turns an unsent item back into a draft, or reports that it had been sent after all. With `maybeArrived`, say that
+   * the other person may already have it.
+   */
   cancelOutboxItem: (id: string) => app().scope().cancel(id),
+  /** For a draft whose kind, and so its id, changes: the text is always in one of the two. */
+  moveDraft: (from: string, to: string, content: DraftContent) => app().scope().moveDraft(from, to, content),
   deleteDraft: (id: string) => app().scope().deleteDraft(id),
   dismissNewStamp: () => app().scope().dismissNewStamp(),
   /** Pull to refresh. The outcome is in `useSyncStatus`. */
@@ -154,6 +164,8 @@ export const actions = {
   consentStatus: (consentId: string) => read((api) => api.consentStatus(consentId)),
   childEnroll: (consentId: string, email: string, displayName: string) =>
     change((api) => api.childEnroll(consentId, email.trim().toLowerCase(), displayName)),
+  /** The old code stops working. The new one is also in `children[].pairing_code` until the child has joined. */
+  childNewPairingCode: (enrollmentId: string) => change((api) => api.childNewPairingCode(enrollmentId)),
   childSetSharing: (childId: string, enabled: boolean) => change((api) => api.childSetSharing(childId, enabled)),
   childDecideRequest: (requestId: string, approve: boolean) =>
     change((api) => api.childDecideRequest(requestId, approve)),
@@ -162,7 +174,11 @@ export const actions = {
   childCreateInvitation: (childId: string) => change((api) => api.childCreateInvitation(childId)),
   childRevokeConsent: (childId: string) => change((api) => api.childRevokeConsent(childId)),
   /** After consent was withdrawn: lets another guardian take over. This one can then no longer export or delete. */
-  childRelease: (childId: string) => change((api) => api.childRelease(childId)),
+  async childRelease(childId: string): Promise<void> {
+    await change((api) => api.childRelease(childId));
+    // A guardian who is suspended or locked has no open account; their children are in `useSession()`.
+    if (!app().store.getState().scope) await app().refresh();
+  },
   childExport: (childId: string) => read((api) => api.childExport(childId)),
   childDelete: (childId: string) => change((api) => api.childDelete(childId)),
 

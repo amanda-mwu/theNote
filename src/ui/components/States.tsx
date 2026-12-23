@@ -143,5 +143,5 @@ const styles = StyleSheet.create({
   banner: { flexDirection: 'row', alignItems: 'flex-start', gap: 11, paddingLeft: 14, paddingRight: 6 },
   bannerIcon: { paddingVertical: 13 },
   bannerWords: { flex: 1, paddingVertical: 13, gap: 2 },
-  bannerAction: { textDecorationLine: 'underline', paddingTop: 12, paddingBottom: 12, marginBottom: -10 },
+  bannerAction: { textDecorationLine: 'underline', paddingTop: 12, paddingBottom: 12, marginTop: -8, marginBottom: -12 },
 });

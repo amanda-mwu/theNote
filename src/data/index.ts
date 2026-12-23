@@ -6,8 +6,9 @@
  *   signedOut        answerAge → requestSignUpCode, or requestSignInCode; then submitCode
  *   needsProfile     createProfile (signed in, no profile yet)
  *   childEnrolled    the same; the person first agrees to one of `enrollments`, then createProfile with its id
- *   consentRequired  a parent has to agree, or acceptGuardian for one of `enrollments`; nothing is stored here
- *   suspended        submitAppeal only
+ *   consentRequired  a parent has to agree, or acceptGuardian for one of `enrollments`; childRelease for `children`;
+ *                    nothing is stored here
+ *   suspended        submitAppeal, exportMyData, deleteMyAccount, and childRelease for `children`
  *   ready            everything else; with `needsTerms` show the new terms first (acceptTerms)
  *
  * Reading (live, from the encrypted local database, always the open account):
@@ -24,6 +25,7 @@
  * Trying things out: `practiceLetter` and `practiceAnswer` are never stored or sent.
  */
 export { actions } from '@/state/actions';
+export { CaptchaGate } from '@/state/CaptchaGate';
 export {
   personName, useAccount, useAge, useAppStart, useArchive, useDraft, useDrafts, useLetter, useLetterCounts,
   useMailbox, useNewStamp, useOutbox, usePerson, usePreferences, useQuestions, useReminder, useSession, useSyncStatus,

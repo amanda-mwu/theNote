@@ -15,6 +15,9 @@ Nothing here has been run yet: it needs the owner's accounts. Use two hosted pro
    - Rate limits: keep the hosted defaults for verification and sign-in; the high values in `config.toml` are for local tests only.
    - Site URL: `thenote://`. No wildcard redirects.
    - Turn on CAPTCHA protection: Supabase Auth's own endpoints otherwise let a script test which addresses have accounts (`SECURITY.md`).
+     In Cloudflare (free) add a Turnstile widget in Managed mode for the host name of `EXPO_PUBLIC_SITE_URL`. Its **site key** goes into the
+     build as `EXPO_PUBLIC_CAPTCHA_SITE_KEY`, which production builds require. Its **secret key** goes only into Authentication → Attack
+     Protection → Turnstile. Switch that on when every installed version has the site key: older ones can no longer sign in.
    - Never run `supabase config push`: `config.toml` holds local test values.
 5. Schedule the daily clean-up (SQL in `DATABASE.md`, "Retention") and check `cron.job_run_details` the next day.
 6. Alerts: `supabase functions deploy report-alert --no-verify-jwt`; set `ALERT_TOKEN` (long random) and `ALERT_WEBHOOK_URL`; add a database

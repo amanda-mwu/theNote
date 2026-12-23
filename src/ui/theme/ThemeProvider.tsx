@@ -23,7 +23,7 @@ export interface Theme {
   typography: typeof typography;
   /** True when animations must be replaced by a fade or nothing. */
   reducedMotion: boolean;
-  /** The system text size, 1 = default. Use it to restack layouts, never to size text. */
+  /** The system text size, 1 = default. Use it to restack layouts; `Text` applies it to the letters. */
   fontScale: number;
   /** True from 140% text: side-by-side layouts should stack. */
   largeText: boolean;

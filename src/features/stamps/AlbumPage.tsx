@@ -21,7 +21,11 @@ export interface AlbumPageProps {
 /** One sheet of the album: a place for every stamp, with the shape of those still to come. */
 export function AlbumPage({ title, stamps, owned, favorite, onChoose }: AlbumPageProps) {
   const { colors, radii, shadows, largeText, fontScale } = useTheme();
-  const width = fontScale >= 1.8 ? '100%' : largeText ? '50%' : '33.33%';
+  // The largest text sits beside its stamp: one column, but still short enough to look through.
+  const beside = fontScale >= 1.8;
+  const width = beside ? '100%' : largeText ? '50%' : '33.33%';
+  const align = beside ? 'left' : 'center';
+  const cell = [styles.cell, beside ? styles.beside : null, { width } as const];
   return (
     <View
       style={[
@@ -56,15 +60,17 @@ export function AlbumPage({ title, stamps, owned, favorite, onChoose }: AlbumPag
                 >
                   <StampArt id={stamp.id} size={62} locked={!mine} />
                 </View>
-                <Text variant="label" align="center" tone={mine ? 'ink' : 'muted'}>{stamp.name}</Text>
-                {words ? (
-                  <View style={styles.words}>
-                    {chosen ? <Icon name="check" size={15} strokeWidth={2.6} color={colors.primary} /> : null}
-                    <Text variant="caption" align="center" tone={chosen ? 'primary' : 'muted'} style={styles.shrink}>
-                      {words}
-                    </Text>
-                  </View>
-                ) : null}
+                <View style={beside ? styles.right : styles.under}>
+                  <Text variant="label" align={align} tone={mine ? 'ink' : 'muted'}>{stamp.name}</Text>
+                  {words ? (
+                    <View style={styles.words}>
+                      {chosen ? <Icon name="check" size={15} strokeWidth={2.6} color={colors.primary} /> : null}
+                      <Text variant="caption" align={align} tone={chosen ? 'primary' : 'muted'} style={styles.shrink}>
+                        {words}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
               </>
             );
             return mine ? (
@@ -74,13 +80,13 @@ export function AlbumPage({ title, stamps, owned, favorite, onChoose }: AlbumPag
                 onPress={() => {
                   if (!chosen) onChoose(stamp.id);
                 }}
-                style={[styles.cell, { width, borderRadius: radii.sm }]}
+                style={[cell, { borderRadius: radii.sm }]}
                 pressedStyle={{ backgroundColor: colors.surfacePressed }}
               >
                 {inside}
               </Tap>
             ) : (
-              <View key={stamp.id} accessible accessibilityLabel={`${stamp.name}. ${words}`} style={[styles.cell, { width }]}>
+              <View key={stamp.id} accessible accessibilityLabel={`${stamp.name}. ${words}`} style={cell}>
                 {inside}
               </View>
             );
@@ -99,6 +105,9 @@ const styles = StyleSheet.create({
   title: { paddingHorizontal: 8 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 10 },
   cell: { alignItems: 'center', paddingVertical: 6, paddingHorizontal: 4, gap: 3 },
+  beside: { flexDirection: 'row', gap: 14 },
+  under: { alignItems: 'center', gap: 3 },
+  right: { flex: 1, minWidth: 0, gap: 3 },
   place: { padding: 6, borderWidth: 2 },
   words: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   shrink: { flexShrink: 1 },

@@ -2,12 +2,13 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { actions, useAccount, useArchive, useDraft, useDrafts, useOutbox, type SendResult } from '@/data';
+import { actions, useAccount, useArchive, useDraft, useDrafts, type SendResult } from '@/data';
 import { ERROR_TEXT } from '@/domain/errors';
 import type { LetterKind } from '@/domain/limits';
 import { PROMPTS } from '@/domain/prompts';
 import { checkText, cleanText, letterLimit } from '@/domain/text';
 import type { Account } from '@/domain/types';
+import { mayHaveArrived } from '@/features/letters/format';
 import { nameOf } from '@/features/letters/people';
 import { LetterText } from '@/features/letters/LetterText';
 import { Problem, Section } from '@/features/settings/parts';
@@ -74,7 +75,6 @@ function Compose({ account, initial, draftId, fresh = false }: ComposeProps) {
   const [result, setResult] = useState<SendResult>();
   const [missing, setMissing] = useState<string>();
   const { run, busy, error, clear } = useTask();
-  const outbox = useOutbox();
 
   const minor = account.profile.age_band !== 'adult';
   const firstLetter = useArchive('', { direction: 'sent' }).items?.length === 0;
@@ -125,10 +125,15 @@ function Compose({ account, initial, draftId, fresh = false }: ComposeProps) {
 
   const takeBack = () =>
     run(async () => {
-      const item = outbox?.find((o) => o.kind === 'letter' && o.letter.connectionId === person?.id && o.letter.body === cleanText(body));
-      const taken = item && (await actions.cancelOutboxItem(item.id));
-      if (taken?.status === 'draft') router.replace(routes.write({ draft: taken.draftId }));
-      else router.replace(routes.sent);
+      if (!result || result.status === 'sent') return;
+      const taken = await actions.cancelOutboxItem(result.itemId);
+      if (taken.status === 'draft') {
+        if (taken.maybeArrived) toast.show({ message: mayHaveArrived(name) });
+        router.replace(routes.write({ draft: taken.draftId }));
+      } else {
+        toast.show({ message: 'It had already been sent.' });
+        router.replace(routes.sent);
+      }
     }, (code) => {
       toast.show({ message: ERROR_TEXT[code], tone: 'error' });
       return true;

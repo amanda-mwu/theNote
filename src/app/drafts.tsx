@@ -41,7 +41,7 @@ export default function Drafts() {
                   <ListRow
                     icon={draft.kind === 'note' ? 'note' : draft.kind === 'question' ? 'questions' : 'write'}
                     title={title(draft)} subtitle={`${beginning(draft.body)} · ${letterDate(draft.updatedAt)}`} trailing={<View />}
-                    onPress={() => router.push(draft.kind === 'answer' && draft.letterId ? routes.answer(draft.letterId) : routes.write({ draft: draft.id }))}
+                    onPress={() => router.push(draft.kind === 'answer' && draft.letterId ? routes.answer(draft.letterId, draft.id) : routes.write({ draft: draft.id }))}
                   />
                 </View>
                 <IconButton icon="trash" label={`Delete: ${title(draft)}`} onPress={() => setRemoving(draft)} />

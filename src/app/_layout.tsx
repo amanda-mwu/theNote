@@ -8,7 +8,7 @@ import * as SystemUI from 'expo-system-ui';
 import { useEffect, useMemo } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { useAppStart, usePreferences, useSession } from '@/data';
+import { CaptchaGate, useAppStart, usePreferences, useSession } from '@/data';
 import { usePendingInvite } from '@/features/people/pendingInvite';
 import { setStartFlow, useSettledState, useStartFlow } from '@/features/start/flow';
 import { Opening } from '@/features/start/Opening';
@@ -32,7 +32,9 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <ThemeProvider mode={preferences?.theme ?? 'system'} reducedMotion={preferences?.animations === false}>
         <ToastProvider bottomOffset={64}>
-          <Navigation />
+          <CaptchaGate>
+            <Navigation />
+          </CaptchaGate>
         </ToastProvider>
       </ThemeProvider>
     </SafeAreaProvider>

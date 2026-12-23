@@ -9,6 +9,7 @@ import { cleanText, textLength } from '@/domain/text';
 import { AdultsOnly } from '@/features/family/AdultsOnly';
 import { useConsent, type Consent } from '@/features/family/consent';
 import { NOTICE, NOTICE_VERSION } from '@/features/family/notice';
+import { PairingCode } from '@/features/family/PairingCode';
 import { Page, Points, Problem, Rows, SiteRow, WaitingPage } from '@/features/settings/parts';
 import { useTask } from '@/features/settings/useTask';
 import { Banner, Button, Card, EmptyState, Text, TextField } from '@/ui/components';
@@ -16,12 +17,14 @@ import { routes } from '@/ui/routes';
 import { useBack } from '@/ui/useBack';
 
 const TITLE = 'Set up for a child';
+/** `code` is null when this child had joined before: then nothing has to be typed. */
+interface Enrolled { id: string; name: string; email: string; code: string | null }
 
 /** Notice first, then permission, then the child's email. */
 export default function FamilyStartScreen() {
   const account = useAccount();
   const current = useConsent((s) => s.current);
-  const [joined, setJoined] = useState<{ id: string; name: string; email: string }>();
+  const [joined, setJoined] = useState<Enrolled>();
   if (!account) return <WaitingPage title={TITLE} />;
   if (account.profile.age_band !== 'adult') return <AdultsOnly title={TITLE} />;
   if (joined) return <Ready {...joined} />;
@@ -166,7 +169,7 @@ function Permission({ consent }: { consent: Consent }) {
   );
 }
 
-function Enroll({ consentId, onDone }: { consentId: string; onDone: (child: { id: string; name: string; email: string }) => void }) {
+function Enroll({ consentId, onDone }: { consentId: string; onDone: (child: Enrolled) => void }) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [shown, setShown] = useState(false);
@@ -187,8 +190,8 @@ function Enroll({ consentId, onDone }: { consentId: string; onDone: (child: { id
     if (nameProblem || emailProblem) return;
     await run(
       async () => {
-        const { enrollment_id: id } = await actions.childEnroll(consentId, email, cleanText(name));
-        onDone({ id, name: cleanText(name), email: email.trim().toLowerCase() });
+        const { enrollment_id: id, pairing_code: code } = await actions.childEnroll(consentId, email, cleanText(name));
+        onDone({ id, code: code ?? null, name: cleanText(name), email: email.trim().toLowerCase() });
         useConsent.setState({ current: null });
       },
       (code) => {
@@ -223,22 +226,28 @@ function Enroll({ consentId, onDone }: { consentId: string; onDone: (child: { id
   );
 }
 
-function Ready({ id, name, email }: { id: string; name: string; email: string }) {
+function Ready({ id, name, email, code }: Enrolled) {
   const router = useRouter();
   return (
     <Page title={TITLE}>
       <EmptyState
-        illustration="guardian" title={`${name} can join now`}
+        illustration="guardian" title={code ? `${name} can join now` : `${name} can use The Note again`}
+        message={code ? undefined : `They just sign in with ${email}.`}
         action={{ label: `Open ${name}’s page`, onPress: () => router.replace(routes.child(id)) }}
       />
-      <Card variant="sunken" style={styles.steps}>
-        <Text variant="subheading" accessibilityRole="header">On {name}’s phone, within 30 days</Text>
-        <Text>1. Install The Note and choose to make an account.</Text>
-        <Text>2. Enter {name}’s real birth month.</Text>
-        <Text>3. Enter {email} and the code that arrives there.</Text>
-        <Text>4. The app asks {name} whether you’re the one who looks after the account. {name} says yes.</Text>
-        <Text tone="muted">Did {name} already have an account? Then they just sign in and say yes.</Text>
-      </Card>
+      {code ? (
+        <>
+          <PairingCode enrollmentId={id} childName={name} code={code} />
+          <Card variant="sunken" style={styles.steps}>
+            <Text variant="subheading" accessibilityRole="header">On {name}’s phone, within 30 days</Text>
+            <Text>1. Install The Note and choose to make an account.</Text>
+            <Text>2. Enter {name}’s real birth month.</Text>
+            <Text>3. Enter {email} and the code that arrives there.</Text>
+            <Text>4. The app asks {name} whether you’re the one who looks after the account. {name} says yes and types the code above.</Text>
+            <Text tone="muted">Did {name} already have an account? Then they just sign in, say yes and type the code.</Text>
+          </Card>
+        </>
+      ) : null}
       <Text tone="muted">
         A good moment to talk: write only to people you know, never share a code or a secret with a stranger, and tell you if
         something feels wrong.

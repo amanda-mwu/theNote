@@ -2,6 +2,7 @@ import { addNetworkStateListener, getNetworkStateAsync } from 'expo-network';
 import { AppState as SystemState } from 'react-native';
 
 import { createAuth } from '@/data/auth';
+import { captcha } from '@/data/captcha';
 import { createSupabase } from '@/data/client';
 import { assertConfig, config } from '@/data/config';
 import { ageSignal } from '@/data/platform/ageRange';
@@ -18,7 +19,10 @@ function create(): Runtime {
   assertConfig();
   const session = new ChunkedStore(keychain);
   return new Runtime({
-    auth: createAuth(createSupabase(config.supabaseUrl, config.supabaseKey, session), session, config.reviewEmail),
+    auth: createAuth(createSupabase(config.supabaseUrl, config.supabaseKey, session), session, {
+      reviewEmail: config.reviewEmail,
+      ...(config.captchaSiteKey ? { captcha: () => captcha.token() } : {}),
+    }),
     vault: new Vault(keychain, databaseFiles, device.randomKey),
     deviceStore: keychain,
     reminders,

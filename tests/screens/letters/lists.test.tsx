@@ -1,0 +1,124 @@
+/** What the lists give away, about sealed letters and about the other person, and where answers turn up. */
+import { params } from './natives';
+
+import { act, fireEvent, screen } from '@testing-library/react-native';
+
+import Archive from '@/app/(tabs)/archive';
+import Home from '@/app/(tabs)/index';
+import Questions from '@/app/(tabs)/questions';
+import LetterScreen from '@/app/letter/[id]';
+import { NO_FILTERS, toLetterFilters } from '@/features/archive/filters';
+import type { Letter } from '@/domain/types';
+import { setAppForTests } from '@/state/app';
+
+import { ANA, BEN, makeAccount, makeLetter, tick } from '../../data/helpers';
+import { show } from '../people/render';
+import { said } from '../start/render';
+
+const OPENED = '2026-12-05T00:00:00Z';
+const ANSWER = { body: 'By the lake', stationery: 'cloud', answered_at: OPENED } as const;
+const ABOUT_THEM = /opened|\bseen\b|\bread\b|unread|deliver|sealed|no answer|unanswered|ignored/i;
+
+afterEach(() => {
+  for (const key of Object.keys(params)) delete params[key];
+  setAppForTests(null);
+});
+async function open(element: React.ReactElement, ...letters: Letter[]) {
+  const t = await show(element);
+  await act(async () => {
+    for (const letter of letters) t.server.put(ANA, letter);
+    await t.runtime.scope().sync();
+    await tick(30);
+  });
+  return t;
+}
+const settle = () => act(async () => tick(50));
+
+describe('a sealed letter', () => {
+  it.each([['Home', Home], ['Archive', Archive], ['Questions', Questions]])('shows none of its words on %s', async (_name, Page) => {
+    await open(<Page />, makeLetter({ kind: 'question', body: 'Marmalade secrets?' }));
+    expect(said()).toContain('Ben');
+    expect(said()).not.toMatch(/marmalade/i);
+  });
+
+  it('is not found by a word inside it, only by the name', async () => {
+    await open(<Archive />, makeLetter({ body: 'marmalade sealed' }), makeLetter({ body: 'marmalade open', opened_at: OPENED }));
+    await fireEvent.changeText(screen.getByLabelText('Search'), 'marmalade');
+    await settle();
+    expect(said()).toMatch(/marmalade open/);
+    expect(screen.queryByRole('button', { name: /Sealed/ })).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText('Search'), 'ben');
+    await settle();
+    expect(screen.getByRole('button', { name: /Sealed/ })).toBeOnTheScreen();
+  });
+});
+
+describe('a letter one sent', () => {
+  // `opened_at` of an own letter means that oneself looked at the answer. It must not look like news about the reader.
+  const own = (patch: Partial<Letter>) => makeLetter({ mine: true, kind: 'question', body: 'Where to?', ...patch });
+  it.each([
+    ['without an answer', own({})],
+    ['with an answer that was looked at', own({ answer: ANSWER, opened_at: OPENED })],
+    ['kept as a favorite', own({ favorite: true, opened_at: OPENED })],
+  ])('%s says nothing about the reader', async (_name, letter) => {
+    await open(<Archive />, letter);
+    expect(said()).toContain('Where to?');
+    expect(said()).not.toMatch(ABOUT_THEM);
+  });
+});
+
+describe('an answer to one’s question', () => {
+  const asked = (patch: Partial<Letter> = {}) => makeLetter({ mine: true, kind: 'question', body: 'Where to?', answer: ANSWER, ...patch });
+  const news = () => screen.queryByText('An answer from Ben');
+
+  it('is on Home until it was looked at', async () => {
+    const letter = asked();
+    const t = await open(<Home />, letter);
+    expect(news()).toBeOnTheScreen();
+    await act(async () => {
+      t.server.put(ANA, { ...letter, opened_at: OPENED });
+      await t.runtime.scope().sync();
+      await tick(30);
+    });
+    expect(news()).toBeNull();
+  });
+
+  it('counts as looked at once its page was open', async () => {
+    const letter = asked();
+    params.id = letter.id;
+    const t = await open(<LetterScreen />, letter);
+    await settle();
+    expect(t.server.mailboxes.get(ANA)!.letters.get(letter.id)!.opened_at).toBeTruthy();
+  });
+
+  it('is announced also when the question had been put away before', async () => {
+    await open(<Home />, asked({ archived: true }));
+    expect(news()).toBeOnTheScreen();
+  });
+});
+
+it('letters from quiet people stay in their own section on Home', async () => {
+  const [ben] = makeAccount(ANA).connections;
+  const t = await show(<Home />, { account: { connections: [{ ...ben!, muted: true }] } });
+  await act(async () => {
+    t.server.put(ANA, makeLetter());
+    await t.runtime.scope().sync();
+    await tick(30);
+  });
+  expect(screen.queryByRole('button', { name: /Sealed/ })).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: /Quiet people/ }));
+  await settle();
+  expect(screen.getByRole('button', { name: /Sealed/ })).toBeOnTheScreen();
+});
+
+describe('archive filters', () => {
+  it('cover exactly the chosen year, person and kind', () => {
+    const filters = toLetterFilters('questions', { ...NO_FILTERS, person: BEN, period: '2026', answered: 'no', putAway: true, direction: 'sent' });
+    expect(filters).toEqual({
+      kind: 'question', personId: BEN, direction: 'sent', answered: false, archived: true,
+      from: new Date(2026, 0, 1).toISOString(), before: new Date(2027, 0, 1).toISOString(),
+    });
+    expect(toLetterFilters('notes', { ...NO_FILTERS, answered: 'no' })).toEqual({ kind: 'note' });
+    expect(toLetterFilters('favorites', NO_FILTERS)).toEqual({ favorite: true });
+  });
+});

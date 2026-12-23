@@ -2,8 +2,8 @@ import { useEffect, useState, type ComponentProps, type ReactNode } from 'react'
 import { AccessibilityInfo, Platform, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 import type { StationeryId } from '../../domain/catalog';
 import { LIMITS } from '../../domain/limits';
-import { Icon } from '../../art';
-import { DEFAULT_MAX_FONT_SCALE, useTheme } from '../theme';
+import { Icon, type IconName } from '../../art';
+import { maxFontScale, scaleText, useTheme } from '../theme';
 import { Text } from './Text';
 
 /** Same rule as the server: trimmed, NFC, counted in code points. */
@@ -47,6 +47,8 @@ export function CharacterCount({ value, limit, color }: { value: string; limit: 
 
 export interface TextFieldProps extends Omit<TextInputProps, 'style'> {
   label: string;
+  /** In front, for a field everybody knows, such as a search. The label is then only spoken. */
+  icon?: IconName | undefined;
   helper?: string | undefined;
   /** Shown in place of the helper and announced. */
   error?: string | undefined;
@@ -57,13 +59,14 @@ export interface TextFieldProps extends Omit<TextInputProps, 'style'> {
   ref?: ComponentProps<typeof TextInput>['ref'];
 }
 
-export function TextField({ label, helper, error, trailing, limit, multiline, onFocus, onBlur, editable = true, ref, ...input }: TextFieldProps) {
-  const { colors, radii, typography } = useTheme();
+export function TextField({ label, icon, helper, error, trailing, limit, multiline, onFocus, onBlur, editable = true, ref, ...input }: TextFieldProps) {
+  const { colors, radii, typography, fontScale } = useTheme();
   const [focused, setFocused] = useState(false);
+  const body = scaleText(typography.body, fontScale);
   useAnnounce(error);
   return (
     <View style={styles.field}>
-      <Text variant="label" accessible={false}>{label}</Text>
+      {icon ? null : <Text variant="label" accessible={false}>{label}</Text>}
       <View
         style={[
           styles.box,
@@ -76,30 +79,33 @@ export function TextField({ label, helper, error, trailing, limit, multiline, on
           },
         ]}
       >
+        {icon ? <View style={styles.lead}><Icon name={icon} size={21} color={colors.inkMuted} /></View> : null}
         <TextInput
           ref={ref}
           accessibilityLabel={label}
           accessibilityHint={error ?? helper}
           placeholderTextColor={colors.inkFaint}
           selectionColor={colors.primary}
-          maxFontSizeMultiplier={DEFAULT_MAX_FONT_SCALE}
           {...input}
+          allowFontScaling={false}
           editable={editable}
           multiline={multiline}
           onFocus={(e) => { setFocused(true); onFocus?.(e); }}
           onBlur={(e) => { setFocused(false); onBlur?.(e); }}
           style={[
-            typography.body, styles.input, noOutline,
-            { color: colors.ink, lineHeight: multiline ? typography.body.lineHeight : undefined },
+            body, styles.input, noOutline, icon ? styles.afterIcon : null,
+            { color: colors.ink, lineHeight: multiline ? body.lineHeight : undefined },
             multiline ? styles.area : null,
           ]}
         />
         {trailing}
       </View>
-      <View style={styles.under}>
-        <View style={styles.noteText}><FieldNote helper={helper} error={error} /></View>
-        {limit !== undefined ? <CharacterCount value={input.value ?? ''} limit={limit} /> : null}
-      </View>
+      {helper || error || limit !== undefined ? (
+        <View style={styles.under}>
+          <View style={styles.noteText}><FieldNote helper={helper} error={error} /></View>
+          {limit !== undefined ? <CharacterCount value={input.value ?? ''} limit={limit} /> : null}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -126,11 +132,11 @@ export function LetterInput({ stationery, label, variant = 'letter', ref, ...inp
       accessibilityLabel={label}
       placeholderTextColor={s.inkMuted}
       selectionColor={s.accent}
-      maxFontSizeMultiplier={DEFAULT_MAX_FONT_SCALE}
       scrollEnabled={false}
       {...input}
+      allowFontScaling={false}
       multiline
-      style={[t.typography[variant], styles.letter, noOutline, { color: s.ink }]}
+      style={[scaleText(t.typography[variant], t.fontScale, maxFontScale[variant]), styles.letter, noOutline, { color: s.ink }]}
     />
   );
 }
@@ -142,6 +148,8 @@ const styles = StyleSheet.create({
   field: { gap: 7 },
   box: { flexDirection: 'row', alignItems: 'center', minHeight: 54 },
   input: { flex: 1, minWidth: 0, paddingHorizontal: 15, paddingVertical: 13, minHeight: 50 },
+  lead: { paddingLeft: 14 },
+  afterIcon: { paddingLeft: 10 },
   area: { minHeight: 128, textAlignVertical: 'top' },
   under: { flexDirection: 'row', gap: 12, justifyContent: 'space-between' },
   helper: { paddingHorizontal: 2 },

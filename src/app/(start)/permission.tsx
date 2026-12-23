@@ -1,18 +1,38 @@
 import { useState } from 'react';
 
 import { actions, useSession } from '@/data';
+import { GuardianCode } from '@/features/family/GuardianCode';
+import { ReleaseSection } from '@/features/family/Release';
+import { DeleteFlow } from '@/features/settings/DataFlows';
 import { Rows, SiteRow } from '@/features/settings/parts';
+import { useTask } from '@/features/settings/useTask';
 import { Appeal } from '@/features/start/Appeal';
 import { Guardians } from '@/features/start/Guardians';
-import { Button, EmptyState, Header, Screen, SectionHeader, Text } from '@/ui/components';
+import { Button, EmptyState, Header, ListRow, Screen, SectionHeader, Text } from '@/ui/components';
+import { useHardwareBack } from '@/ui/useHardwareBack';
 import { useRun } from '@/ui/useRun';
 
 /** A guardian has not agreed (any more), or the app store says this person is under 13. */
 export default function Permission() {
-  const { email, enrollments } = useSession();
+  const { email, enrollments, children } = useSession();
   const { run, busy } = useRun();
   const [mistake, setMistake] = useState(false);
   const [checked, setChecked] = useState(false);
+  const [chosen, setChosen] = useState<string>();
+  const [wrong, setWrong] = useState(0);
+  const [deleting, setDeleting] = useState(false);
+  const accepting = useTask();
+  const guardian = enrollments.find((e) => e.enrollment_id === chosen);
+  const back = () => {
+    accepting.clear();
+    setChosen(undefined);
+    setDeleting(false);
+  };
+  useHardwareBack(() => {
+    const inside = guardian !== undefined || deleting;
+    if (inside) back();
+    return inside;
+  });
   const offered = enrollments.length > 0;
   const signOut = () => void run(actions.signOut);
   const check = () =>
@@ -20,6 +40,29 @@ export default function Permission() {
       await actions.refreshSession();
       setChecked(true); // after a yes this screen is gone
     });
+  if (deleting) {
+    return <Screen header={<Header title="Delete my account" onBack={back} />}><DeleteFlow /></Screen>;
+  }
+  if (guardian) {
+    return (
+      <Screen header={<Header title="Is it really them?" onBack={back} />}>
+        <GuardianCode
+          key={wrong} guardian={guardian} wrong={wrong} busy={busy || accepting.busy} error={accepting.error} confirmLabel="Open my account"
+          onStop={signOut}
+          onSubmit={(code) =>
+            void accepting.run(
+              () => actions.acceptGuardian(guardian.enrollment_id, code),
+              (problem) => {
+                if (problem !== 'wrong_code') return false;
+                setWrong((tries) => tries + 1);
+                return true;
+              },
+            )
+          }
+        />
+      </Screen>
+    );
+  }
   return (
     <Screen header={offered ? <Header title="Who looks after you?" /> : undefined}>
       {offered ? (
@@ -27,7 +70,10 @@ export default function Permission() {
           <Text tone="muted">Your account opens again once you’ve said who your parent or guardian is.</Text>
           <Guardians
             offers={enrollments} busy={busy} onStop={signOut}
-            onAccept={(offer) => void run(() => actions.acceptGuardian(offer.enrollment_id))}
+            onAccept={(offer) => {
+              setWrong(0);
+              setChosen(offer.enrollment_id);
+            }}
           />
         </>
       ) : (
@@ -51,9 +97,11 @@ export default function Permission() {
       ) : (
         <Button variant="quiet" label="I think this is a mistake" onPress={() => setMistake(true)} />
       )}
+      <ReleaseSection items={children} />
       <Rows>
         <SiteRow page="support" title="Help and contact" icon="help" />
         <SiteRow page="privacy" title="Privacy policy" icon="lock" />
+        <ListRow title="Delete my account" icon="trash" tone="danger" onPress={() => setDeleting(true)} />
       </Rows>
       <Text variant="caption" tone="muted" align="center">Signed in as {email}</Text>
     </Screen>

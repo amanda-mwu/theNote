@@ -93,8 +93,8 @@ async function signUp(ageBand: AgeBand = 'adult', email = newAddress(), prepare:
 }
 type Phone = Awaited<ReturnType<typeof signUp>>;
 
-async function createProfile(p: Phone, displayName: string, birthMonth: string, enrollmentId?: string) {
-  await p.runtime.call((api) => api.createProfile({ displayName, avatar: 'fox', birthMonth, enrollmentId, termsVersion: TERMS_VERSION }));
+async function createProfile(p: Phone, displayName: string, birthMonth: string, enrollmentId?: string, pairingCode?: string) {
+  await p.runtime.call((api) => api.createProfile({ displayName, avatar: 'fox', birthMonth, enrollmentId, pairingCode, termsVersion: TERMS_VERSION }));
   await p.runtime.refresh();
   await until(() => p.state().session.state === 'ready', `${displayName} ready`);
 }
@@ -148,7 +148,7 @@ async function grantConsent(guardian: Phone) {
   it('delivers a letter exactly once when the reply is lost', async () => {
     ana.network.dropReplies = 1;
     const input = { kind: 'note', connectionId, body: 'Hello — déjà vu 👋🏽', style: STYLE } as const;
-    expect(await ana.runtime.scope().sendLetter(input)).toEqual({ status: 'waiting' });
+    expect(await ana.runtime.scope().sendLetter(input)).toEqual({ status: 'waiting', itemId: expect.any(String) });
     // Straight to a second attempt: a sync would find the letter first and never repeat the id.
     const [item] = await ana.runtime.scope().outbox.list();
     expect(await ana.runtime.scope().retry(item!.id)).toMatchObject({ status: 'sent', letter: { id: item!.id } });
@@ -185,7 +185,7 @@ async function grantConsent(guardian: Phone) {
     expect([account.preferences.theme, account.connections[0]!.nickname]).toEqual(['dark', 'Bé']);
     expect(await codeOf(ana.runtime.call((api) => api.redeemInvitation('2222222222')))).toBe('invalid_code');
     const stamped = await scope.sendLetter({ kind: 'note', connectionId, body: 'x', style: { ...STYLE, stamp: 'golden' } });
-    expect(stamped).toEqual({ status: 'attention', error: 'stamp_locked' });
+    expect(stamped).toEqual({ status: 'attention', itemId: expect.any(String), error: 'stamp_locked' });
     const [item] = await scope.outbox.list();
     expect(await scope.cancel(item!.id)).toMatchObject({ status: 'draft' });
   });
@@ -193,7 +193,7 @@ async function grantConsent(guardian: Phone) {
   it('keeps a letter with its text when the connection ended while it waited', async () => {
     ana.runtime.setOnline(false);
     const input = { kind: 'note', connectionId, body: 'too late', style: STYLE } as const;
-    expect(await ana.runtime.scope().sendLetter(input)).toEqual({ status: 'waiting' });
+    expect(await ana.runtime.scope().sendLetter(input)).toEqual({ status: 'waiting', itemId: expect.any(String) });
     await ben.runtime.call((api) => api.blockUser(ana.state().account!.profile.id));
     ana.runtime.setOnline(true);
     await ana.runtime.scope().sync({ fresh: true });
@@ -251,10 +251,16 @@ async function grantConsent(guardian: Phone) {
     await lee.runtime.refresh();
     await until(() => lee.state().session.state === 'consentRequired' && lee.files.files.size === 0, 'locked by age');
     const consentId = await grantConsent(gia);
-    const { enrollment_id } = await gia.runtime.call((api) => api.childEnroll(consentId, lee.email, 'Lee'));
+    const { enrollment_id, pairing_code } = await gia.runtime.call((api) => api.childEnroll(consentId, lee.email, 'Lee'));
     await lee.runtime.refresh();
     expect(lee.state().session).toMatchObject({ state: 'consentRequired', enrollments: [{ enrollment_id, guardian_name: 'Gia' }] });
-    await lee.runtime.call((api) => api.acceptGuardian(enrollment_id));
+    expect(JSON.stringify(lee.state().session)).not.toContain(pairing_code);
+    const wrong = pairing_code === '000000' ? '111111' : '000000';
+    for (let i = 0; i < 5; i++) expect(await codeOf(lee.runtime.call((api) => api.acceptGuardian(enrollment_id, wrong)))).toBe('wrong_code');
+    // Five misses use the code up, the right one included.
+    expect(await codeOf(lee.runtime.call((api) => api.acceptGuardian(enrollment_id, pairing_code)))).toBe('wrong_code');
+    const fresh = await gia.runtime.call((api) => api.childNewPairingCode(enrollment_id));
+    await lee.runtime.call((api) => api.acceptGuardian(enrollment_id, fresh.pairing_code));
     await lee.runtime.refresh();
     expect(lee.state()).toMatchObject({ session: { state: 'ready', enrollments: [] }, account: { profile: { age_band: 'child' }, guardian: { display_name: 'Gia' } } });
   });
@@ -270,17 +276,21 @@ async function grantConsent(guardian: Phone) {
     // The child sees who enrolled them and nothing is linked before they agree.
     const email = newAddress();
     const consentId = await grantConsent(gia);
-    const { enrollment_id } = await gia.runtime.call((api) => api.childEnroll(consentId, email, 'Kim'));
+    const { enrollment_id, pairing_code } = await gia.runtime.call((api) => api.childEnroll(consentId, email, 'Kim'));
+    expect(pairing_code).toMatch(/^\d{6}$/);
     const kim = await signUp('child', email);
     expect(kim.state().session).toMatchObject({
       state: 'childEnrolled', enrollments: [{ enrollment_id, guardian_name: 'Gia', guardian_email_hint: expect.stringMatching(/^li•+@example\.com$/), display_name: 'Kim' }],
     });
-    expect(await children()).toMatchObject([{ status: 'invited', child_id: null }]);
-    const create = (birthMonth: string, enrollmentId?: string) =>
-      codeOf(kim.runtime.call((api) => api.createProfile({ displayName: 'Kim', avatar: 'fox', birthMonth, enrollmentId, termsVersion: TERMS_VERSION })));
+    expect(await children()).toMatchObject([{ status: 'invited', child_id: null, pairing_code }]);
+    const create = (birthMonth: string, enrollmentId?: string, pairingCode?: string) =>
+      codeOf(kim.runtime.call((api) => api.createProfile({ displayName: 'Kim', avatar: 'fox', birthMonth, enrollmentId, pairingCode, termsVersion: TERMS_VERSION })));
     expect(await create(born(12))).toBe('guardian_required');
     expect(await create(born(15))).toBe('guardian_required');
-    await createProfile(kim, 'Kim', born(12), enrollment_id);
+    expect(await create(born(12), enrollment_id)).toBe('wrong_code');
+    expect(await create(born(12), enrollment_id, pairing_code === '000000' ? '111111' : '000000')).toBe('wrong_code');
+    await createProfile(kim, 'Kim', born(12), enrollment_id, pairing_code);
+    expect((await children())[0]!.pairing_code ?? null).toBeNull();
     expect(kim.state().account).toMatchObject({ profile: { age_band: 'child', note_id: null }, guardian: { display_name: 'Gia' } });
     const childId = kim.state().account!.profile.id;
 
@@ -315,6 +325,24 @@ async function grantConsent(guardian: Phone) {
     await gia.runtime.call((api) => api.childDelete(childId));
     await kim.runtime.scope().sync({ fresh: true });
     await until(() => kim.state().session.state === 'signedOut' && kim.files.files.size === 0, 'child deleted');
+  });
+
+  it('lets a suspended guardian release the child', async () => {
+    const gia = await newPerson('Gia');
+    const email = newAddress();
+    const { enrollment_id, pairing_code } = await gia.runtime.call(async (api) => api.childEnroll(await grantConsent(gia), email, 'Kim'));
+    const kim = await signUp('child', email);
+    await createProfile(kim, 'Kim', born(12), enrollment_id, pairing_code);
+    const childId = kim.state().account!.profile.id;
+    await gia.runtime.call((api) => api.childRevokeConsent(childId));
+    const db = new Client('postgresql://postgres:postgres@127.0.0.1:55322/postgres');
+    await db.connect();
+    await db.query(`update private.profiles set status = 'suspended' where id = $1`, [gia.state().session.userId]).finally(() => db.end());
+    await gia.runtime.refresh();
+    expect(gia.state()).toMatchObject({ scope: null, session: { state: 'suspended', children: [{ child_id: childId, status: 'consent_revoked' }] } });
+    await gia.runtime.call((api) => api.childRelease(childId));
+    await gia.runtime.refresh();
+    expect(gia.state().session).toMatchObject({ state: 'suspended', children: [] });
   });
 
   it('exports, then deletes the account; the letters disappear from the other phone', async () => {

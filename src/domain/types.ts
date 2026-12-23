@@ -67,6 +67,8 @@ export interface Child {
   display_name: string;
   status: 'invited' | 'active' | 'consent_revoked';
   sharing_enabled: boolean;
+  /** Six digits the guardian tells the child in person. Null once the child has joined, or after five wrong tries. */
+  pairing_code?: string | null;
   connections: { id: string; display_name: string; avatar: AvatarId }[];
   pending: RequestIn[];
 }

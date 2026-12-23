@@ -5,7 +5,9 @@ import { actions, draftSlot, useAccount, useDraft, useLetter, useOutbox, usePers
 import type { StationeryId } from '@/domain/catalog';
 import { ERROR_TEXT, type ErrorCode } from '@/domain/errors';
 import { LIMITS } from '@/domain/limits';
-import { checkText } from '@/domain/text';
+import { checkText, cleanText } from '@/domain/text';
+import { mayHaveArrived } from '@/features/letters/format';
+import { KeptWords, type KeptReason } from '@/features/letters/KeptWords';
 import { LetterText } from '@/features/letters/LetterText';
 import { nameOf } from '@/features/letters/people';
 import { Problem, Section } from '@/features/settings/parts';
@@ -20,29 +22,51 @@ import { useHardwareBack } from '@/ui/useHardwareBack';
 import { useHaptic } from '@/ui/useRun';
 
 export default function Answer() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, draft } = useLocalSearchParams<{ id: string; draft?: string }>();
+  const slot = draft ?? draftSlot('answer', id);
   const letter = useLetter(id);
-  const { saved } = useDraft(draftSlot('answer', id));
+  const { saved } = useDraft(slot);
   const waiting = useOutbox();
   const back = useBack();
-  const [ready, setReady] = useState(false);
+  const favorite = useAccount()?.preferences.stationery ?? 'meadow';
+  // Kept from here on: the question may disappear while someone is still writing.
+  const [question, setQuestion] = useState<LocalLetter>();
   const loaded = letter !== undefined && saved !== undefined && waiting !== undefined;
   // Checked once on entering: while the answer is being sent this screen has to stay.
   const possible = letter?.kind === 'question' && !letter.mine && !letter.answer && !letter.answerStatus;
-  if (loaded && possible && !ready) setReady(true);
-  if (loaded && !possible && !ready) return <Redirect href={routes.letter(id)} />;
-  if (!ready || !letter) return <Screen header={<Header onBack={back} />}><Skeleton height={220} radius={6} /></Screen>;
-  return <WriteAnswer letter={letter} initial={{ body: saved?.body ?? '', stationery: saved?.style.stationery }} />;
+  if (loaded && possible && !question) setQuestion(letter);
+  if (question) {
+    return (
+      <WriteAnswer
+        letter={question} now={letter} firstSlot={slot} initial={{ body: saved?.body ?? '', stationery: saved?.style.stationery }}
+      />
+    );
+  }
+  if (!loaded || possible) return <Screen header={<Header onBack={back} />}><Skeleton height={220} radius={6} /></Screen>;
+  if (!saved?.body) return <Redirect href={routes.letter(id)} />;
+  return (
+    <KeptWords
+      draftId={slot} body={saved.body} stationery={saved.style.stationery ?? favorite} personId={letter?.other_id} letterId={letter?.id}
+      reason={!letter ? 'gone' : letter.answer ? 'answered' : 'waiting'}
+    />
+  );
 }
 
-interface WriteAnswerProps { letter: LocalLetter; initial: { body: string; stationery: StationeryId | undefined } }
+interface WriteAnswerProps {
+  /** The question as it was on entering. */
+  letter: LocalLetter;
+  /** The question at this moment; null once it was removed. */
+  now: LocalLetter | null | undefined;
+  firstSlot: string;
+  initial: { body: string; stationery: StationeryId | undefined };
+}
 
-function WriteAnswer({ letter, initial }: WriteAnswerProps) {
+function WriteAnswer({ letter, now, firstSlot, initial }: WriteAnswerProps) {
   const back = useBack();
   const toast = useToast();
   const haptic = useHaptic();
   const theme = useTheme();
-  const slot = draftSlot('answer', letter.id);
+  const [slot, setSlot] = useState(firstSlot);
   const { save } = useDraft(slot);
   const name = nameOf(usePerson(letter.other_id));
   const favorite = useAccount()?.preferences.stationery ?? 'meadow';
@@ -77,13 +101,21 @@ function WriteAnswer({ letter, initial }: WriteAnswerProps) {
         const result = await actions.sendAnswer({ letterId: letter.id, body, stationery, draftId: slot });
         if (result.status === 'attention') {
           // Refused: take it back as a draft at once, so it can be changed right here.
-          await actions.cancelOutboxItem(slot).catch(() => undefined);
-          setProblem(result.error);
-          return;
+          const taken = await actions.cancelOutboxItem(draftSlot('answer', letter.id)).catch(() => undefined);
+          if (taken?.status !== 'already_sent') {
+            if (taken?.status === 'draft') {
+              setSlot(taken.draftId);
+              if (taken.maybeArrived) toast.show({ message: mayHaveArrived(name) });
+            }
+            setProblem(result.error);
+            return;
+          }
         }
-        if (result.status === 'sent') haptic('success');
+        // An earlier try that seemed to fail can have arrived after all.
+        const sent = result.status !== 'waiting';
+        if (sent) haptic('success');
         toast.show(
-          result.status === 'sent'
+          sent
             ? { message: `Tucked away for ${name}.`, tone: 'success' }
             : { message: 'Saved, not sent yet. It goes out by itself when we can reach our server.' },
         );
@@ -92,6 +124,14 @@ function WriteAnswer({ letter, initial }: WriteAnswerProps) {
       () => store(body, picked), // it never left this screen
     );
   };
+
+  // The own answer that just arrived is not a reason to stop.
+  const elsewhere = now?.answer && now.answer.body !== cleanText(body);
+  const reason: KeptReason | null = busy ? null : now === null ? 'gone' : elsewhere ? 'answered' : null;
+  if (reason && body.trim() !== '') {
+    return <KeptWords draftId={slot} body={body} stationery={stationery} personId={letter.other_id} letterId={now?.id} reason={reason} />;
+  }
+  if (reason) return <Redirect href={routes.letter(letter.id)} />;
 
   return (
     <Screen

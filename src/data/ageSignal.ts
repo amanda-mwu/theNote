@@ -21,10 +21,10 @@ export const AGE_GATES = { threshold1: 13, threshold2: 18 } as const;
  * one of them is read as "below that gate". Ranges between gates span at least two years, so a shorter
  * one (12 to 13) can only be inclusive.
  */
-export function maxAgeOf(os: string, lower: number | null, upper: number | null): number | null {
-  if (upper === null) return null;
+export function maxAgeOf(os: string, lower: number | null | undefined, upper: number | null | undefined): number | null {
+  if (upper == null) return null;
   const isGate = os === 'ios' && (upper === AGE_GATES.threshold1 || upper === AGE_GATES.threshold2);
-  return isGate && (lower === null || upper - lower >= 2) ? upper - 1 : upper;
+  return isGate && (lower == null || upper - lower >= 2) ? upper - 1 : upper;
 }
 
 const KEY = 'thenote.agesignal';

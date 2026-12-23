@@ -12,6 +12,7 @@ import { databaseFiles } from '@/data/platform/files';
 import { practiceAnswer, practiceLetter } from '@/data/practice';
 import { ChunkedStore } from '@/data/secureStore';
 import { toErrorCode } from '@/data/serverErrors';
+import { AppError } from '@/domain/errors';
 import { UnreadableDatabaseError, Vault, WipeError } from '@/data/vault';
 
 import { ANA, BEN, MemoryFiles, MemoryStore, STYLE, codeOf } from './helpers';
@@ -65,6 +66,9 @@ describe('age range of the store', () => {
     ['android', 0, 13, 13, 'teen'],
     ['android', 11, 13, 13, 'teen'],
     ['ios', null, null, null, null],
+    // A bound the native side leaves out must not read as "has a lower bound".
+    ['ios', undefined, 13, 12, 'child'],
+    ['ios', undefined, undefined, null, null],
   ] as const)('%s %s to %s means at most %s', (os, lower, upper, maxAge, expected) => {
     expect(maxAgeOf(os, lower, upper)).toBe(maxAge);
     expect(band(maxAgeOf(os, lower, upper))).toBe(expected);
@@ -224,7 +228,7 @@ describe('long values in secure storage', () => {
 });
 
 describe('signing in with a code', () => {
-  const setup = (otpError: object | null = null, reviewEmail = '') => {
+  const setup = (otpError: object | null = null, reviewEmail = '', captcha?: () => Promise<string>) => {
     const auth = {
       signInWithOtp: jest.fn(async () => ({ data: {}, error: otpError })),
       verifyOtp: jest.fn(async () => ({ data: { user: { id: ANA, email: 'a@b.co' } }, error: null })),
@@ -233,7 +237,7 @@ describe('signing in with a code', () => {
     };
     const storage = new MemoryStore();
     const rpc = jest.fn();
-    return { auth, storage, rpc, port: createAuth({ auth, rpc } as unknown as SupabaseClient, storage, reviewEmail) };
+    return { auth, storage, rpc, port: createAuth({ auth, rpc } as unknown as SupabaseClient, storage, { reviewEmail, captcha }) };
   };
 
   it('never says whether an address has an account', async () => {
@@ -266,13 +270,37 @@ describe('signing in with a code', () => {
     await port.requestCode('review@b.co', { purpose: 'signIn' });
     expect(auth.signInWithOtp).not.toHaveBeenCalled();
     await port.verifyCode('review@b.co', 'long password');
-    expect(auth.signInWithPassword).toHaveBeenCalledWith({ email: 'review@b.co', password: 'long password' });
+    expect(auth.signInWithPassword).toHaveBeenCalledWith({ email: 'review@b.co', password: 'long password', options: {} });
     await port.verifyCode('a@b.co', '123 456');
     expect(auth.verifyOtp).toHaveBeenCalledWith({ email: 'a@b.co', token: '123456', type: 'email' });
     expect(await codeOf(port.verifyCode('a@b.co', 'long password'))).toBe('wrong_code');
     const off = setup();
     expect(await codeOf(off.port.verifyCode('', 'password'))).toBe('wrong_code');
     expect(off.auth.signInWithPassword).not.toHaveBeenCalled();
+  });
+  it('gets a new check for every code and password request', async () => {
+    let n = 0;
+    const { auth, port } = setup(null, 'review@b.co', async () => `token${++n}`);
+    await port.requestCode('a@b.co', { purpose: 'signIn' });
+    await port.requestCode('a@b.co', { purpose: 'signUp', ageBand: 'teen' });
+    await port.requestCode('review@b.co', { purpose: 'signIn' });
+    await port.verifyCode('review@b.co', 'long password');
+    expect(auth.signInWithOtp.mock.calls).toEqual([
+      [{ email: 'a@b.co', options: { shouldCreateUser: false, captchaToken: 'token1' } }],
+      [{ email: 'a@b.co', options: { shouldCreateUser: true, data: { age_band: 'teen' }, captchaToken: 'token2' } }],
+    ]);
+    expect(auth.signInWithPassword).toHaveBeenCalledWith({ email: 'review@b.co', password: 'long password', options: { captchaToken: 'token3' } });
+  });
+  it('never reports a failed or refused check as "code sent"', async () => {
+    const failed = setup(null, 'review@b.co', async () => Promise.reject(new AppError('check_failed')));
+    expect(await codeOf(failed.port.requestCode('a@b.co', { purpose: 'signIn' }))).toBe('check_failed');
+    expect(await codeOf(failed.port.verifyCode('review@b.co', 'long password'))).toBe('check_failed');
+    expect(failed.auth.signInWithOtp).not.toHaveBeenCalled();
+    expect(failed.auth.signInWithPassword).not.toHaveBeenCalled();
+    // Also when this build has no site key but the server asks for a check.
+    const refused = { status: 400, code: 'captcha_failed' };
+    expect(await codeOf(setup(refused).port.requestCode('a@b.co', { purpose: 'signIn' }))).toBe('check_failed');
+    expect(codeVerifyError(refused)).toBe('check_failed');
   });
   it('stays signed in when a token cannot be renewed offline', async () => {
     const { port, storage } = setup();
@@ -312,6 +340,7 @@ describe('public values', () => {
   const good = {
     EXPO_PUBLIC_SUPABASE_URL: 'https://abc.supabase.co', EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_x',
     EXPO_PUBLIC_SUPPORT_EMAIL: 'help@thenote.app', EXPO_PUBLIC_SITE_URL: 'https://thenote.app/',
+    EXPO_PUBLIC_CAPTCHA_SITE_KEY: '0x4AAAAAAADnPIDROrmt1Wwj',
   };
   const jwt = (role: string) => `h.${btoa(JSON.stringify({ role }))}.s`;
   it('accepts real ones, and local ones only in development', () => {
@@ -319,7 +348,10 @@ describe('public values', () => {
     expect(publicConfigProblems({ ...good, EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: jwt('anon') }, true)).toEqual([]);
     const local = { EXPO_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:55321', EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_x' };
     expect(publicConfigProblems(local, false)).toEqual([]);
-    expect(publicConfigProblems(local, true)).toHaveLength(3);
+    expect(publicConfigProblems(local, true)).toHaveLength(4);
+    const tested = { ...local, EXPO_PUBLIC_CAPTCHA_SITE_KEY: '1x00000000000000000000AA' };
+    expect(publicConfigProblems({ ...tested, EXPO_PUBLIC_SITE_URL: 'http://localhost' }, false)).toEqual([]);
+    expect(publicConfigProblems(tested, false)).toHaveLength(1); // the check needs the site's address
   });
   it.each([
     { EXPO_PUBLIC_SUPABASE_URL: undefined },
@@ -336,6 +368,9 @@ describe('public values', () => {
     { EXPO_PUBLIC_SUPPORT_EMAIL: 'support@example.com' },
     { EXPO_PUBLIC_SITE_URL: undefined },
     { EXPO_PUBLIC_SITE_URL: 'https://thenote.example' },
+    { EXPO_PUBLIC_CAPTCHA_SITE_KEY: undefined },
+    { EXPO_PUBLIC_CAPTCHA_SITE_KEY: '1x00000000000000000000AA' },
+    { EXPO_PUBLIC_CAPTCHA_SITE_KEY: '0x0000000000000000000000000000000AA' },
   ])('refuses %j for production', (change) => {
     expect(publicConfigProblems({ ...good, ...change }, true)).toHaveLength(1);
   });
