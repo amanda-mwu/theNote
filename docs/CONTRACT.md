@@ -74,7 +74,7 @@ People
 - `request_by_note_id(p_note_id) → {ok:true}`: adults only; the same reply whatever the target.
 - `create_invitation() → {id, code, expires_at}`: 10 characters from the Note ID alphabet, one use, 7 days. `revoke_invitation(p_id)`
 - `redeem_invitation(p_code) → {ok:true}`: creates a request the inviter must accept. Bad, used and expired codes all give `invalid_code`.
-- `accept_request(p_id)`, `decline_request(p_id)`, `cancel_request(p_id)`. When either side is a `child`, acceptance only takes
+- `accept_request(p_id) → {ok, needs_guardian}`, `decline_request(p_id)`, `cancel_request(p_id)`. When either side is a `child`, acceptance only takes
   effect after that child's guardian approves.
 - `remove_connection(p_id)`, `set_connection_prefs(p_id, p_patch jsonb)` keys `nickname, label, label_custom, color, favorite, muted, stationery`.
 - `block_user(p_user_id)`, `unblock_user(p_user_id)` (does not reconnect).
@@ -125,3 +125,14 @@ Report snapshots and audit rows survive without a link to the profile for the do
 - `purge_expired()` periods: reports and appeals 180 days after closing; audit 2 years; unused invitations 30 days after expiry; auth user without a
   profile 24 hours; rate counters 7 days; unfinished enrolment 30 days; child data after consent withdrawn 30 days; child account without sign-in
   12 months; consent record 3 years.
+
+## Settled after the database work (2026-12-23)
+- `export_my_data` and `delete_my_account` also work while `suspended` (fresh code still required). A person can always take their data and leave.
+- `child_export` and `child_delete` need the guardian's fresh code, like the same actions on one's own account.
+- `sync_account` also returns `notices:[{id, kind:'warning', created_at}]`: warnings from a moderator not yet acknowledged; `dismiss_notice(p_id)`.
+  The moderator's note is never shown.
+- An account locked by an age signal alone (never a guardian enrolment) may call `submit_appeal`; purge leaves it alone while an appeal is open.
+  An appeal decided in the person's favour restores the band they had before the signal, and later signals no longer lower that account.
+- `block_user` and `report` accept the id of an incoming request instead of a user id.
+- Letters may have an `other_id` without a connection (the person deleted their account). The app shows "Someone who left".
+- The alert webhook is attached to `private.report_alerts` (id and reason only), never to the reports table.

@@ -125,7 +125,9 @@ export const actions = {
   revokeInvitation: (id: string) => change((api) => api.revokeInvitation(id)),
   redeemInvitation: (code: string) =>
     change((api) => api.redeemInvitation(code.toUpperCase().replace(/[^0-9A-Z]/g, ''))),
+  /** `needs_guardian`: the connection starts once the child's guardian agrees. */
   acceptRequest: (id: string) => change((api) => api.acceptRequest(id)),
+  dismissNotice: (id: string) => change((api) => api.dismissNotice(id)),
   declineRequest: (id: string) => change((api) => api.declineRequest(id)),
   cancelRequest: (id: string) => change((api) => api.cancelRequest(id)),
   removeConnection: (id: string) => change((api) => api.removeConnection(id)),

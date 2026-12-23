@@ -1,0 +1,238 @@
+-- Export, account deletion, moderation and retention.
+
+create function public.export_my_data() returns jsonb
+language plpgsql volatile security definer set search_path = '' as $$
+declare v_uid uuid := private.require_caller();
+begin
+  perform private.require_recent_code();
+  perform private.rate_hit(v_uid, 'export');
+  return jsonb_build_object(
+    'exported_at', private.iso(now()),
+    'account', private.account_json(v_uid),
+    'terms_accepted_at', (select private.iso(terms_accepted_at) from private.profiles where id = v_uid),
+    'giving_days', (select coalesce(jsonb_agg(day order by day), '[]') from private.giving_days where user_id = v_uid),
+    'reports_made', (
+      select coalesce(jsonb_agg(jsonb_build_object('id', id, 'created_at', private.iso(created_at), 'reason', reason,
+        'details', details) order by created_at), '[]') from private.reports where reporter_id = v_uid),
+    'letters', (
+      select coalesce(jsonb_agg(private.letter_json(m, l, a) order by l.sent_at), '[]')
+      from private.mailbox m join private.letters l on l.id = m.letter_id left join private.answers a on a.letter_id = l.id
+      where m.owner_id = v_uid and not m.removed));
+end $$;
+
+-- Deletion -------------------------------------------------------------------------------------
+
+-- Removes one account and everything it wrote. The delete triggers tell the other mailboxes.
+create function private.delete_account(p_user uuid) returns void
+language plpgsql volatile set search_path = '' as $$
+begin
+  perform private.lock_with_related(array[p_user]);
+  perform private.withdraw_consent(null, p_user);
+  delete from private.answers where author_id = p_user;
+  delete from private.letters where sender_id = p_user;
+  -- Letters to this person that their writer had already deleted have no reader left.
+  delete from private.letters l where recipient_id = p_user
+    and not exists (select 1 from private.mailbox m where m.letter_id = l.id and m.owner_id <> p_user and not m.removed);
+  -- Sessions, profile and everything that belongs to it go with the auth user.
+  delete from auth.users where id = p_user;
+end $$;
+
+create function public.delete_my_account() returns jsonb
+language plpgsql volatile security definer set search_path = '' as $$
+declare v_uid uuid := private.require_caller();
+begin
+  perform private.require_recent_code();
+  perform private.delete_account(v_uid);
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- Moderation (service_role only) ----------------------------------------------------------------
+
+create function private.log_action(p_moderator text, p_action text, p_report uuid default null, p_appeal uuid default null,
+  p_note text default null) returns void
+language plpgsql volatile set search_path = '' as $$
+begin
+  if coalesce(btrim(p_moderator), '') = '' then raise exception 'invalid_input'; end if;
+  insert into private.audit (moderator, action, report_id, appeal_id, note)
+  values (btrim(p_moderator), p_action, p_report, p_appeal, nullif(left(btrim(p_note), 2000), ''));
+end $$;
+
+-- A list without content; reading a report goes through mod_view_report, which is logged.
+create function public.mod_list_reports(p_status text default 'open') returns jsonb
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  if p_status is null or p_status not in ('open', 'escalated', 'closed') then raise exception 'invalid_input'; end if;
+  return (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'created_at', private.iso(created_at), 'reason', reason,
+      'status', status, 'has_letter', snapshot is not null, 'held', held_at is not null)
+      order by reason <> 'child_safety', created_at), '[]')
+    from private.reports where status = p_status);
+end $$;
+
+create function public.mod_view_report(p_id uuid, p_moderator text) returns jsonb
+language plpgsql volatile security definer set search_path = '' as $$
+declare r private.reports;
+begin
+  select * into r from private.reports where id = p_id;
+  if r.id is null then raise exception 'not_found'; end if;
+  perform private.log_action(p_moderator, 'view', r.id);
+  return jsonb_build_object('id', r.id, 'created_at', private.iso(r.created_at), 'reason', r.reason, 'details', r.details,
+    'status', r.status, 'held_at', private.iso(r.held_at), 'letter', r.snapshot,
+    'reporter', (select jsonb_build_object('id', p.id, 'display_name', p.display_name, 'age_band', private.band_now(p))
+                 from private.profiles p where p.id = r.reporter_id),
+    'reported', (select jsonb_build_object('id', p.id, 'display_name', p.display_name, 'age_band', private.band_now(p),
+                 'status', p.status, 'reports', (select count(*) from private.reports x where x.reported_id = p.id))
+                 from private.profiles p where p.id = r.reported_id),
+    'history', (select jsonb_agg(jsonb_build_object('at', private.iso(a.at), 'moderator', a.moderator, 'action', a.action,
+                'note', a.note) order by a.id) from private.audit a where a.report_id = r.id));
+end $$;
+
+create function public.mod_act(p_report_id uuid, p_moderator text, p_action text, p_note text default null) returns jsonb
+language plpgsql volatile security definer set search_path = '' as $$
+declare r private.reports;
+begin
+  if p_action is null or p_action not in ('dismiss', 'warn', 'remove_letter', 'suspend', 'escalate') then
+    raise exception 'invalid_input';
+  end if;
+  select * into r from private.reports where id = p_report_id;
+  if r.id is null then raise exception 'not_found'; end if;
+  -- People before the report, as everywhere: account deletion locks in that order too.
+  perform private.lock_with_related(array_remove(array[r.reporter_id, r.reported_id], null));
+  select * into r from private.reports where id = p_report_id for update;
+  if r.status = 'closed' then raise exception 'not_allowed'; end if;
+
+  if p_action = 'remove_letter' then
+    if r.letter_id is null then raise exception 'invalid_input'; end if;
+    -- What the reported person wrote: their letter, or only their answer to the reporter's question.
+    delete from private.letters where id = r.letter_id and sender_id = r.reported_id;
+    delete from private.answers where letter_id = r.letter_id and author_id = r.reported_id;
+  elsif p_action = 'suspend' then
+    update private.profiles set status = 'suspended' where id = r.reported_id;
+    if not found then raise exception 'not_found'; end if;
+    perform private.withdraw_consent(null, r.reported_id);
+  end if;
+
+  update private.reports set status = case when p_action = 'escalate' then 'escalated' else 'closed' end,
+    closed_at = case when p_action <> 'escalate' then now() end where id = r.id;
+  perform private.log_action(p_moderator, p_action, r.id, null, p_note);
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- A held report survives purge and account deletion, together with the ids of the people in it.
+create function public.mod_set_legal_hold(p_report_id uuid, p_moderator text, p_hold boolean) returns jsonb
+language plpgsql volatile security definer set search_path = '' as $$
+declare r private.reports;
+begin
+  if p_hold is null then raise exception 'invalid_input'; end if;
+  select * into r from private.reports where id = p_report_id for update;
+  if r.id is null then raise exception 'not_found'; end if;
+  if p_hold and r.held_at is null then
+    update private.reports set held_at = now(), held_reporter_id = reporter_id, held_reported_id = reported_id where id = r.id;
+  elsif not p_hold and r.held_at is not null then
+    -- The law asks for at least one year.
+    if r.held_at > now() - interval '1 year' then raise exception 'not_allowed'; end if;
+    update private.reports set held_at = null, held_reporter_id = null, held_reported_id = null where id = r.id;
+  end if;
+  perform private.log_action(p_moderator, case when p_hold then 'hold' else 'release_hold' end, r.id);
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- An appeal has no separate view, so reading the list is what gets logged.
+create function public.mod_list_appeals() returns jsonb
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  perform private.log_action('service_role', 'list_appeals');
+  return (select coalesce(jsonb_agg(jsonb_build_object('id', a.id, 'created_at', private.iso(a.created_at), 'text', a.body,
+      'user', jsonb_build_object('id', p.id, 'display_name', p.display_name, 'age_band', private.band_now(p)))
+      order by a.created_at), '[]')
+    from private.appeals a join private.profiles p on p.id = a.user_id where a.status = 'open');
+end $$;
+
+-- p_uphold = true: the suspension stands. false: it is lifted.
+create function public.mod_decide_appeal(p_id uuid, p_moderator text, p_uphold boolean) returns jsonb
+language plpgsql volatile security definer set search_path = '' as $$
+declare v_user uuid;
+begin
+  if p_uphold is null then raise exception 'invalid_input'; end if;
+  select user_id into v_user from private.appeals where id = p_id and status = 'open';
+  perform private.lock_people(v_user);
+  update private.appeals set status = case when p_uphold then 'suspension_upheld' else 'suspension_lifted' end, decided_at = now()
+  where id = p_id and status = 'open';
+  if not found then raise exception 'not_found'; end if;
+  if not p_uphold then update private.profiles set status = 'active' where id = v_user; end if;
+  perform private.log_action(p_moderator, case when p_uphold then 'uphold_suspension' else 'lift_suspension' end, null, p_id);
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- Retention --------------------------------------------------------------------------------------
+
+-- Run daily. The periods are promised in docs/PRIVACY.md; change both together.
+create function public.purge_expired() returns jsonb
+language plpgsql volatile security definer set search_path = '' as $$
+declare v jsonb := '{}'::jsonb; v_ids uuid[]; v_id uuid; n integer;
+begin
+  if not pg_try_advisory_xact_lock(hashtextextended('purge_expired', 0)) then return '{"running": true}'::jsonb; end if;
+
+  -- Children without valid consent: note the day it was first seen, for ways of losing consent that did not.
+  update private.profiles p set consent_lost_at = now()
+  where p.age_band = 'child' and p.consent_lost_at is null and private.band_now(p) = 'child'
+    and not private.child_has_consent(p.id);
+  select array_agg(p.id) into v_ids from private.profiles p join auth.users u on u.id = p.id
+  where p.age_band = 'child' and private.band_now(p) = 'child' and (
+    (p.consent_lost_at < now() - interval '30 days' and not private.child_has_consent(p.id))
+    or greatest(p.created_at, u.last_sign_in_at,
+        (select max(coalesce(s.refreshed_at at time zone 'UTC', s.updated_at, s.created_at)) from auth.sessions s where s.user_id = p.id)
+      ) < now() - interval '12 months');
+  if v_ids is not null then
+    perform private.lock_with_related(v_ids);
+    foreach v_id in array v_ids loop perform private.delete_account(v_id); end loop;
+  end if;
+  v := v || jsonb_build_object('child_accounts', coalesce(cardinality(v_ids), 0));
+
+  -- Sign-ups that never became a profile. Locked first and checked again, because one may be finishing now.
+  select array_agg(id) into v_ids from (
+    select u.id from auth.users u
+    where greatest(u.created_at, u.last_sign_in_at) < now() - interval '24 hours'
+      and not exists (select 1 from private.profiles p where p.id = u.id)
+    for update of u skip locked) x;
+  delete from auth.users u where u.id = any (v_ids) and not exists (select 1 from private.profiles p where p.id = u.id);
+  get diagnostics n = row_count; v := v || jsonb_build_object('signups', n);
+
+  delete from private.enrollments where child_id is null and created_at < now() - interval '30 days';
+  get diagnostics n = row_count; v := v || jsonb_build_object('enrollments', n);
+  delete from private.consents c where not exists (select 1 from private.enrollments e where e.consent_id = c.id)
+    and ((c.status = 'pending' and c.created_at < now() - interval '30 days')
+      or (c.status <> 'pending' and greatest(c.decided_at, c.revoked_at, c.ended_at) < now() - interval '3 years'));
+  get diagnostics n = row_count; v := v || jsonb_build_object('consents', n);
+
+  delete from private.requests where expires_at < now();
+  get diagnostics n = row_count; v := v || jsonb_build_object('requests', n);
+  delete from private.invitations where expires_at < now() - interval '30 days';
+  get diagnostics n = row_count; v := v || jsonb_build_object('invitations', n);
+  delete from private.rate_events where at < now() - interval '7 days';
+  get diagnostics n = row_count; v := v || jsonb_build_object('rate_events', n);
+
+  -- Safety net for letters nobody can see any more, for example after an account was removed by hand.
+  delete from private.letters l where not exists (select 1 from private.mailbox m where m.letter_id = l.id and not m.removed);
+  get diagnostics n = row_count; v := v || jsonb_build_object('letters', n);
+  -- Ended connections, with their nicknames, once neither person has letters from the other.
+  delete from private.connections c where c.ended_at < now() - interval '30 days' and not exists (
+    select 1 from private.mailbox m where not m.removed
+      and ((m.owner_id = c.user_a and m.other_id = c.user_b) or (m.owner_id = c.user_b and m.other_id = c.user_a)));
+  get diagnostics n = row_count; v := v || jsonb_build_object('connections', n);
+
+  delete from private.audit a where a.at < now() - interval '2 years'
+    and not exists (select 1 from private.reports r where r.id = a.report_id and r.held_at is not null);
+  get diagnostics n = row_count; v := v || jsonb_build_object('audit', n);
+  delete from private.reports where closed_at < now() - interval '180 days' and held_at is null;
+  get diagnostics n = row_count; v := v || jsonb_build_object('reports', n);
+  delete from private.appeals where decided_at < now() - interval '180 days';
+  get diagnostics n = row_count; v := v || jsonb_build_object('appeals', n);
+  return v;
+end $$;
+
+grant execute on function public.export_my_data(), public.delete_my_account() to authenticated;
+grant execute on function public.mod_list_reports(text), public.mod_view_report(uuid, text), public.mod_act(uuid, text, text, text),
+  public.mod_set_legal_hold(uuid, text, boolean), public.mod_list_appeals(), public.mod_decide_appeal(uuid, text, boolean),
+  public.purge_expired() to service_role;
+
+notify pgrst, 'reload schema';

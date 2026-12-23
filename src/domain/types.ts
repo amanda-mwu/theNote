@@ -83,6 +83,7 @@ export interface Account {
   guardian: { display_name: string; sharing_enabled: boolean } | null;
   children: Child[];
   reports: { id: string; created_at: string; status: string }[];
+  notices: { id: string; kind: 'warning'; created_at: string }[];
 }
 
 export interface LetterStyle {

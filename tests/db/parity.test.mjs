@@ -1,0 +1,97 @@
+// src/domain is the source of truth for limits, catalogues, codes and errors; the database must agree with it.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import ts from 'typescript';
+import { fails, sql, value } from './helpers.mjs';
+
+const read = (name) => readFileSync(new URL(`../../src/domain/${name}.ts`, import.meta.url), 'utf8');
+/** Loads a file of src/domain; `parts` replaces its relative imports. */
+async function load(name, parts = {}) {
+  let { outputText } = ts.transpileModule(read(name), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
+  for (const [from, url] of Object.entries(parts)) outputText = outputText.replaceAll(`'./${from}'`, `'${url}'`);
+  const url = `data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`;
+  return { url, ...(await import(url)) };
+}
+const [catalog, errors, limits] = await Promise.all(['catalog', 'errors', 'limits'].map((n) => load(n)));
+const [age, text] = await Promise.all(['age', 'text'].map((n) => load(n, { limits: limits.url })));
+const labels = async (type) =>
+  (await sql('select enumlabel as l from pg_enum where enumtypid = $1::regtype order by enumsortorder', [`private.${type}`])).map((r) => r.l);
+
+test('catalogues', async () => {
+  const pairs = { stationery: catalog.STATIONERY, envelope: catalog.ENVELOPES, seal: catalog.SEALS, stamp: catalog.STAMPS, avatar: catalog.AVATARS,
+    label: catalog.LABELS, person_color: catalog.PERSON_COLORS, report_reason: catalog.REPORT_REASONS };
+  for (const [type, list] of Object.entries(pairs)) {
+    assert.ok(list.length > 3);
+    assert.deepEqual(await labels(type), list.map((x) => x.id ?? x), type);
+  }
+  assert.deepEqual(await sql('select stamp::text as id, giving_days as "givingDays" from private.stamps order by giving_days, stamp'),
+    catalog.STAMPS.map(({ id, givingDays }) => ({ id, givingDays })));
+});
+
+test('themes, letter kinds, age bands and account states', async () => {
+  const union = (file, pattern) => [...read(file).match(pattern)[1].matchAll(/'(\w+)'/g)].map((m) => m[1]);
+  assert.deepEqual(await labels('theme'), union('types', /theme: ([^;]+);/));
+  assert.deepEqual(await labels('age_band'), union('types', /type AgeBand = ([^;]+);/));
+  assert.deepEqual(await labels('letter_kind'), union('limits', /type LetterKind = ([^;]+);/));
+  const body = await value(`select prosrc from pg_proc where oid = 'private.account_state(uuid)'::regprocedure`);
+  for (const state of union('types', /type AccountState = ([^;]+);/)) assert.ok(body.includes(`'${state}'`), state);
+});
+
+test('limits, terms version and minimum age', async () => {
+  const { minimumAge, countVisibleAt, ...lengths } = limits.LIMITS;
+  assert.ok(countVisibleAt);
+  for (const [name, max] of Object.entries(lengths)) assert.equal(await value('select private.max_length($1)', [name]), max, name);
+  assert.equal(await value('select terms_version from private.settings'), limits.TERMS_VERSION);
+  const band = (birth) => value('select band from private.band_for($1, $2)', [birth, '2026-06-01']);
+  assert.equal(await band(`${2026 - minimumAge}-05`), 'child');
+  await fails('age_ineligible', band(`${2026 - minimumAge}-06`));
+});
+
+test('without the seed a database is in production', async () => {
+  assert.equal(await value(`select column_default from information_schema.columns
+    where table_schema = 'private' and table_name = 'settings' and column_name = 'environment'`), `'production'::text`);
+});
+
+test('codes use the same alphabet and shape', async () => {
+  const codes = (await sql('select private.random_code($1) as c from generate_series(1, 2000)', [catalog.INVITE_CODE_LENGTH])).map((r) => r.c);
+  assert.deepEqual([...new Set(codes.join(''))].sort().join(''), [...catalog.CODE_ALPHABET].sort().join(''));
+  assert.ok(codes.every((c) => c.length === catalog.INVITE_CODE_LENGTH));
+  assert.equal(new Set(codes).size, codes.length);
+  assert.match(await value('select private.new_note_id()'), catalog.NOTE_ID_PATTERN);
+  const check = await value(
+    `select string_agg(pg_get_constraintdef(oid), ' ') from pg_constraint where conrelid = 'private.profiles'::regclass and contype = 'c'`);
+  assert.ok(check.includes(catalog.NOTE_ID_PATTERN.source));
+});
+
+test('every error the functions raise is known to the app, and every known one is used', async () => {
+  const bodies = await value(
+    `select string_agg(prosrc, ' ') from pg_proc where pronamespace in ('public'::regnamespace, 'private'::regnamespace)`);
+  const raised = new Set([...bodies.matchAll(/(?:raise exception |soft_error\()'([a-z_]+)'/g)].map((m) => m[1]));
+  // Raised through a variable in private.require_caller.
+  for (const code of ['no_profile', 'suspended', 'consent_required']) raised.add(code);
+  assert.deepEqual([...raised].sort(), [...errors.SERVER_ERRORS].sort());
+});
+
+test('the app and the database agree on ages, month by month', async () => {
+  const today = new Date('2026-12-23T12:00:00Z');
+  const years = [1900, 1901, 1902, ...Array.from({ length: 29 }, (_, i) => 1999 + i)];
+  for (const year of years) {
+    for (let m = 1; m <= 12; m += 1) {
+      const month = `${year}-${String(m).padStart(2, '0')}`;
+      const server = await value('select band from private.band_for($1, $2)', [month, '2026-12-23'])
+        .catch((e) => ({ age_ineligible: 'too_young', invalid_input: null })[e.message]);
+      assert.equal(server, age.ageBand(month, today), month);
+    }
+  }
+});
+
+test('the app and the database clean and count text alike', async () => {
+  const samples = ['', ' ', 'a', ' a b ', '\ta\n', '\u00a0x\u3000', '\ufeffx\u2028', 'e\u0301', '\u{1F469}\u200d\u{1F680}', '\u1100\u1161',
+    '\u000bx\u000c', '\u0085x', '\u180ex', '\u2000\u200ax\u2009', 'abcde ', 'abcdef', 'e\u0301'.repeat(5), '\u{1F98A}'.repeat(5), '\u{1F98A}'.repeat(6)];
+  for (const s of samples) {
+    const local = text.checkText(s, 5) ?? text.cleanText(s);
+    const server = await value('select private.clean_text($1, 5)', [s]).catch((e) => e.message);
+    assert.equal(server, local, JSON.stringify(s));
+  }
+});

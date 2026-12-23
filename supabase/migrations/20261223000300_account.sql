@@ -1,0 +1,257 @@
+-- Account: status, profile, preferences, sessions and the account snapshot.
+
+-- What a person may know about others: names behind connections, requests and family. It decides itself
+-- what stays hidden (a declined or blocked request looks pending), because row-level security cannot.
+create function private.people_view(p_user uuid) returns jsonb
+language plpgsql volatile security definer set search_path = '' as $$
+declare v_caller uuid := private.require_user(); me private.profiles;
+begin
+  if v_caller <> p_user and not exists (
+    select 1 from private.enrollments where child_id = p_user and guardian_id = v_caller and ended_at is null
+  ) then raise exception 'not_allowed'; end if;
+  select * into me from private.profiles where id = p_user;
+
+  return jsonb_build_object(
+    'connections', (
+      select coalesce(jsonb_agg(jsonb_build_object(
+        'id', c.id, 'user_id', o.id, 'display_name', o.display_name, 'avatar', o.avatar,
+        'active', c.ended_at is null, 'created_at', private.iso(c.created_at),
+        'nickname', s.nickname, 'label', s.label, 'label_custom', s.label_custom, 'color', s.color,
+        'favorite', coalesce(s.favorite, false), 'muted', coalesce(s.muted, false), 'stationery', s.stationery
+      ) order by c.created_at, c.id), '[]')
+      from private.connections c
+      join private.profiles o on o.id = case when c.user_a = p_user then c.user_b else c.user_a end
+      left join private.connection_prefs s on s.connection_id = c.id and s.owner_id = p_user
+      where p_user in (c.user_a, c.user_b) and (c.ended_at is null or exists (
+        select 1 from private.mailbox m where m.owner_id = p_user and m.other_id = o.id and not m.removed))),
+    'requests_in', (
+      select coalesce(jsonb_agg(jsonb_build_object(
+        'id', r.id, 'display_name', o.display_name, 'avatar', o.avatar, 'created_at', private.iso(r.created_at),
+        'other_is_adult', case when me.age_band <> 'adult' then private.band_now(o) = 'adult' end
+      ) order by r.created_at, r.id), '[]')
+      from private.requests r join private.profiles o on o.id = r.from_id
+      where r.to_id = p_user and r.accepted_at is null and r.declined_at is null and r.cancelled_at is null
+        and r.connected_at is null and r.expires_at > now()),
+    'requests_out', (
+      select coalesce(jsonb_agg(jsonb_build_object(
+        'id', r.id, 'hint', r.hint, 'created_at', private.iso(r.created_at), 'expires_at', private.iso(r.expires_at)
+      ) order by r.created_at, r.id), '[]')
+      from private.requests r
+      where r.from_id = p_user and r.cancelled_at is null and r.connected_at is null and r.expires_at > now()),
+    'blocked', (
+      select coalesce(jsonb_agg(jsonb_build_object(
+        'user_id', o.id, 'display_name', o.display_name, 'avatar', o.avatar, 'blocked_at', private.iso(b.created_at)
+      ) order by b.created_at, o.id), '[]')
+      from private.blocks b join private.profiles o on o.id = b.blocked_id where b.blocker_id = p_user),
+    'guardian', (
+      select jsonb_build_object('display_name', g.display_name, 'sharing_enabled', e.sharing_enabled)
+      from private.enrollments e join private.profiles g on g.id = e.guardian_id
+      where e.child_id = p_user and e.ended_at is null),
+    'children', (
+      select coalesce(jsonb_agg(jsonb_build_object(
+        'enrollment_id', e.id, 'child_id', e.child_id, 'display_name', coalesce(k.display_name, e.display_name),
+        'status', case when not private.consent_counts(e.consent_id) then 'consent_revoked'
+                       when e.child_id is null then 'invited' else 'active' end,
+        'sharing_enabled', e.sharing_enabled,
+        'connections', (
+          select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'display_name', o.display_name, 'avatar', o.avatar)
+                 order by c.created_at, c.id), '[]')
+          from private.connections c
+          join private.profiles o on o.id = case when c.user_a = k.id then c.user_b else c.user_a end
+          where k.id in (c.user_a, c.user_b) and c.ended_at is null),
+        'pending', (
+          select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'display_name', o.display_name, 'avatar', o.avatar,
+                 'created_at', private.iso(r.created_at), 'other_is_adult', private.band_now(o) = 'adult')
+                 order by r.created_at, r.id), '[]')
+          from private.requests r
+          join private.profiles o on o.id = case when r.from_id = k.id then r.to_id else r.from_id end
+          where ((r.from_id = k.id and r.from_guardian_at is null) or (r.to_id = k.id and r.to_guardian_at is null))
+            and r.declined_at is null and r.cancelled_at is null and r.connected_at is null and r.expires_at > now())
+      ) order by e.created_at, e.id), '[]')
+      from private.enrollments e left join private.profiles k on k.id = e.child_id
+      where e.guardian_id = p_user and e.ended_at is null
+        and (k.id is null or private.band_now(k) = 'child')));
+end $$;
+
+-- Runs with the rights of whoever calls it: row-level security applies to a signed-in person.
+create function private.account_json(p_user uuid) returns jsonb
+language sql volatile set search_path = '' as $$
+  select jsonb_build_object(
+    'profile', (
+      select jsonb_build_object('id', p.id, 'display_name', p.display_name, 'avatar', p.avatar, 'age_band', p.age_band,
+        'status', p.status, 'note_id', p.note_id, 'note_id_lookup', p.note_id_lookup,
+        'terms_version', p.terms_version, 'created_at', private.iso(p.created_at))
+      from private.profiles p where p.id = p_user),
+    'preferences', (select to_jsonb(f) - 'user_id' from private.preferences f where f.user_id = p_user),
+    'invitations', (
+      select coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'created_at', private.iso(i.created_at),
+        'expires_at', private.iso(i.expires_at)) order by i.created_at, i.id), '[]')
+      from private.invitations i
+      where i.inviter_id = p_user and i.used_at is null and i.revoked_at is null and i.expires_at > now()),
+    'stamps', jsonb_build_object(
+      'giving_days', (select count(*) from private.giving_days g where g.user_id = p_user),
+      'unlocked', (
+        select coalesce(jsonb_agg(jsonb_build_object('stamp', s.stamp, 'unlocked_at', private.iso(s.unlocked_at))
+               order by s.stamp), '[]')
+        from private.unlocked_stamps s where s.user_id = p_user)),
+    'reports', (
+      select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'created_at', private.iso(r.created_at),
+        'status', case r.status when 'closed' then 'closed' else 'open' end) order by r.created_at, r.id), '[]')
+      from private.reports r where r.reporter_id = p_user)
+  ) || private.people_view(p_user)
+$$;
+grant execute on function private.people_view(uuid), private.account_json(uuid) to authenticated;
+
+create function public.sync_account() returns jsonb
+language plpgsql volatile security invoker set search_path = '' as $$
+begin
+  return private.account_json(private.require_caller());
+end $$;
+
+create function public.my_status() returns jsonb
+language plpgsql volatile security definer set search_path = '' as $$
+declare v_uid uuid := private.require_user(); v_state text := private.account_state(v_uid); e private.enrollments;
+begin
+  if v_state = 'child_enrolled' then e := private.waiting_enrollment(v_uid); end if;
+  return jsonb_build_object('state', v_state, 'display_name', e.display_name);
+end $$;
+
+create function public.create_profile(p_display_name text, p_avatar text, p_birth_month text, p_terms_version text)
+returns jsonb language plpgsql volatile security definer set search_path = '' as $$
+declare
+  v_uid uuid := private.require_user();
+  v_name text; v_age record; e private.enrollments;
+begin
+  if exists (select 1 from private.profiles where id = v_uid) then raise exception 'profile_exists'; end if;
+  if p_terms_version is distinct from (select terms_version from private.settings) then raise exception 'invalid_input'; end if;
+  v_name := private.clean_line(p_display_name, private.max_length('displayName'));
+  perform private.check_content(v_name);
+  perform private.check_choice(p_avatar, 'private.avatar');
+  v_age := private.band_for(p_birth_month, private.utc_day(now()));
+
+  if v_age.band = 'child' then
+    e := private.waiting_enrollment(v_uid);
+    -- Locking the guardian keeps a consent that is being withdrawn right now from slipping through.
+    perform private.lock_people(e.guardian_id);
+    e := private.waiting_enrollment(v_uid);
+    if e.id is null then raise exception 'guardian_required'; end if;
+  end if;
+
+  insert into private.profiles (id, display_name, avatar, age_band, band_changes_on, note_id, note_id_lookup, terms_version)
+  values (v_uid, v_name, p_avatar::private.avatar, v_age.band, v_age.changes_on,
+    case when v_age.band = 'adult' then private.new_note_id() end, v_age.band = 'adult', p_terms_version)
+  on conflict (id) do nothing;
+  if not found then raise exception 'profile_exists'; end if;
+
+  insert into private.preferences (user_id) values (v_uid);
+  insert into private.mailbox_counters (owner_id) values (v_uid);
+  insert into private.unlocked_stamps (user_id, stamp) select v_uid, stamp from private.stamps where giving_days = 0;
+  if v_age.band = 'child' then update private.enrollments set child_id = v_uid where id = e.id; end if;
+  return public.sync_account();
+end $$;
+
+create function public.discard_signup() returns jsonb
+language plpgsql volatile security definer set search_path = '' as $$
+declare v_uid uuid := private.require_user();
+begin
+  -- Waits for a profile that is being created at this moment, which holds a key lock on this row.
+  perform 1 from auth.users where id = v_uid for update;
+  if exists (select 1 from private.profiles where id = v_uid) then raise exception 'profile_exists'; end if;
+  delete from auth.users where id = v_uid;
+  return jsonb_build_object('ok', true);
+end $$;
+
+create function public.accept_terms(p_terms_version text) returns jsonb
+language plpgsql volatile security definer set search_path = '' as $$
+declare v_uid uuid := private.require_caller();
+begin
+  if p_terms_version is distinct from (select terms_version from private.settings) then raise exception 'invalid_input'; end if;
+  update private.profiles set terms_version = p_terms_version, terms_accepted_at = now()
+  where id = v_uid and terms_version <> p_terms_version;
+  return jsonb_build_object('ok', true);
+end $$;
+
+create function public.update_profile(p_display_name text, p_avatar text) returns jsonb
+language plpgsql volatile security definer set search_path = '' as $$
+declare v_uid uuid := private.require_caller(); v_name text;
+begin
+  v_name := private.clean_line(p_display_name, private.max_length('displayName'));
+  perform private.check_content(v_name);
+  perform private.check_choice(p_avatar, 'private.avatar');
+  update private.profiles set display_name = v_name, avatar = p_avatar::private.avatar where id = v_uid;
+  return jsonb_build_object('ok', true);
+end $$;
+
+create function public.rotate_note_id() returns jsonb
+language plpgsql volatile security definer set search_path = '' as $$
+declare v_uid uuid := private.require_adult(); v text;
+begin
+  update private.profiles set note_id = private.new_note_id() where id = v_uid returning note_id into v;
+  return jsonb_build_object('note_id', v);
+end $$;
+
+create function public.set_note_id_lookup(p_enabled boolean) returns jsonb
+language plpgsql volatile security definer set search_path = '' as $$
+declare v_uid uuid := private.require_adult();
+begin
+  if p_enabled is null then raise exception 'invalid_input'; end if;
+  update private.profiles set note_id_lookup = p_enabled where id = v_uid;
+  return jsonb_build_object('ok', true);
+end $$;
+
+create function public.set_preferences(p_patch jsonb) returns jsonb
+language plpgsql volatile security definer set search_path = '' as $$
+declare v_uid uuid := private.require_caller(); v jsonb;
+begin
+  perform private.check_patch(p_patch, '{"theme":"private.theme","stationery":"private.stationery",
+    "envelope":"private.envelope","stamp":"private.stamp","seal":"private.seal",
+    "animations":"boolean","haptics":"boolean","celebrations":"boolean"}');
+  if p_patch ? 'stamp' and not exists (select 1 from private.unlocked_stamps
+      where user_id = v_uid and stamp = (p_patch ->> 'stamp')::private.stamp) then
+    raise exception 'stamp_locked';
+  end if;
+  update private.preferences f set
+    theme = coalesce((p_patch ->> 'theme')::private.theme, f.theme),
+    stationery = coalesce((p_patch ->> 'stationery')::private.stationery, f.stationery),
+    envelope = coalesce((p_patch ->> 'envelope')::private.envelope, f.envelope),
+    stamp = coalesce((p_patch ->> 'stamp')::private.stamp, f.stamp),
+    seal = coalesce((p_patch ->> 'seal')::private.seal, f.seal),
+    animations = coalesce((p_patch ->> 'animations')::boolean, f.animations),
+    haptics = coalesce((p_patch ->> 'haptics')::boolean, f.haptics),
+    celebrations = coalesce((p_patch ->> 'celebrations')::boolean, f.celebrations)
+  where f.user_id = v_uid returning to_jsonb(f) - 'user_id' into v;
+  return v;
+end $$;
+
+create function public.list_sessions() returns jsonb
+language plpgsql volatile security definer set search_path = '' as $$
+declare v_uid uuid := private.require_caller(); v_current uuid := (auth.jwt() ->> 'session_id')::uuid;
+begin
+  return (select coalesce(jsonb_agg(jsonb_build_object(
+      'id', s.id, 'created_at', private.iso(s.created_at),
+      'last_used_at', private.iso(coalesce(s.refreshed_at at time zone 'UTC', s.updated_at, s.created_at)),
+      'user_agent', s.user_agent, 'current', s.id = v_current) order by s.id = v_current desc, s.created_at desc), '[]')
+    from auth.sessions s where s.user_id = v_uid and (s.not_after is null or s.not_after > now()));
+end $$;
+
+create function public.revoke_session(p_session_id uuid) returns jsonb
+language plpgsql volatile security definer set search_path = '' as $$
+declare v_uid uuid := private.require_caller();
+begin
+  delete from auth.sessions where id = p_session_id and user_id = v_uid;
+  if not found then raise exception 'not_found'; end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+create function public.revoke_other_sessions() returns jsonb
+language plpgsql volatile security definer set search_path = '' as $$
+declare v_uid uuid := private.require_caller();
+begin
+  delete from auth.sessions where user_id = v_uid and id <> (auth.jwt() ->> 'session_id')::uuid;
+  return jsonb_build_object('ok', true);
+end $$;
+
+grant execute on function public.sync_account(), public.my_status(), public.create_profile(text, text, text, text),
+  public.discard_signup(), public.accept_terms(text), public.update_profile(text, text), public.rotate_note_id(), public.set_note_id_lookup(boolean),
+  public.set_preferences(jsonb), public.list_sessions(), public.revoke_session(uuid), public.revoke_other_sessions()
+  to authenticated;
