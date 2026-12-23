@@ -1,0 +1,48 @@
+export const PROMPT_CATEGORIES = [
+  { id: 'appreciation', name: 'Appreciation' },
+  { id: 'memories', name: 'Memories' },
+  { id: 'everyday', name: 'Everyday life' },
+  { id: 'imagination', name: 'Imagination' },
+  { id: 'knowing', name: 'Getting to know you' },
+  { id: 'family', name: 'Family' },
+  { id: 'friendship', name: 'Friendship' },
+  { id: 'reflection', name: 'Quiet thoughts' },
+] as const;
+
+export type PromptCategory = (typeof PROMPT_CATEGORIES)[number]['id'];
+
+/** Optional ideas for questions. Suitable for ages 12 and up; none assume romance. */
+export const PROMPTS: { id: string; category: PromptCategory; text: string }[] = [
+  { id: 'a1', category: 'appreciation', text: 'What is something small someone did for you that you still think about?' },
+  { id: 'a2', category: 'appreciation', text: 'When did you last feel really looked after?' },
+  { id: 'a3', category: 'appreciation', text: 'What is something you’re good at that people don’t mention enough?' },
+  { id: 'a4', category: 'appreciation', text: 'Is there a way I could be kinder to you that I might not have noticed?' },
+  { id: 'm1', category: 'memories', text: 'What is a memory of us you would like to revisit?' },
+  { id: 'm2', category: 'memories', text: 'What smell or song takes you straight back somewhere?' },
+  { id: 'm3', category: 'memories', text: 'What did an ordinary Saturday look like when you were little?' },
+  { id: 'm4', category: 'memories', text: 'Which day would you live again, exactly as it was?' },
+  { id: 'e1', category: 'everyday', text: 'What is one little thing that made you smile today?' },
+  { id: 'e2', category: 'everyday', text: 'What is your favourite part of the day lately?' },
+  { id: 'e3', category: 'everyday', text: 'What have you been eating, reading or listening to on repeat?' },
+  { id: 'e4', category: 'everyday', text: 'What is something you are looking forward to?' },
+  { id: 'i1', category: 'imagination', text: 'If we had a free afternoon, what would we do?' },
+  { id: 'i2', category: 'imagination', text: 'If you opened a tiny shop, what would it sell?' },
+  { id: 'i3', category: 'imagination', text: 'Which made-up place would you visit for a weekend?' },
+  { id: 'i4', category: 'imagination', text: 'If your week were a weather report, what would it say?' },
+  { id: 'k1', category: 'knowing', text: 'What is something you wish people understood about you?' },
+  { id: 'k2', category: 'knowing', text: 'What always helps when you’ve had a hard day?' },
+  { id: 'k3', category: 'knowing', text: 'What have you changed your mind about?' },
+  { id: 'k4', category: 'knowing', text: 'What could you talk about for an hour without getting bored?' },
+  { id: 'f1', category: 'family', text: 'Which family story should never be forgotten?' },
+  { id: 'f2', category: 'family', text: 'What is something you learned from someone in our family?' },
+  { id: 'f3', category: 'family', text: 'What were you like when you were my age?' },
+  { id: 'f4', category: 'family', text: 'What tradition would you keep, and which one would you invent?' },
+  { id: 'r1', category: 'friendship', text: 'What did you first think of me?' },
+  { id: 'r2', category: 'friendship', text: 'What makes a friendship feel easy to you?' },
+  { id: 'r3', category: 'friendship', text: 'What is an adventure we still owe each other?' },
+  { id: 'r4', category: 'friendship', text: 'What is our best inside joke, and where did it come from?' },
+  { id: 'q1', category: 'reflection', text: 'What are you proud of that you haven’t told anyone?' },
+  { id: 'q2', category: 'reflection', text: 'What has been on your mind that you’d like some company with?' },
+  { id: 'q3', category: 'reflection', text: 'What would you tell yourself from a year ago?' },
+  { id: 'q4', category: 'reflection', text: 'What does a good life look like to you right now?' },
+];

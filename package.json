@@ -10,7 +10,12 @@
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings 0",
-    "test": "jest"
+    "test": "jest",
+    "test:db": "node --test \"tests/db/*.test.*\"",
+    "check:config": "expo config --type public --json > node_modules/.cache/expo-config.json && expo-doctor",
+    "moderation": "node scripts/moderation.mjs",
+    "assets": "node scripts/build-assets.mjs",
+    "check": "npm run typecheck && npm run lint && npm test"
   },
   "dependencies": {
     "@expo-google-fonts/caveat": "^0.4.2",
