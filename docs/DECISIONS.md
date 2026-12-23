@@ -1,0 +1,17 @@
+# Decisions
+
+| # | Decision | Why |
+|---|---|---|
+| 1 | Expo SDK 58 with Expo Router, one package at the repository root | Current stable release, native builds on both systems, simplest layout |
+| 2 | Supabase, with every write in a database function | Permission, reward and duplicate rules sit in one transaction and cannot be skipped by a modified app |
+| 3 | Notes and questions share one `letters` table with a `kind`; the answer is a separate row keyed by the question | Same rules and styling; the key makes a second answer impossible |
+| 4 | The client-made letter id is the idempotency key | No separate operations table to keep in step |
+| 5 | Per-person mailbox rows hold opened, favourite, archived, later | A sender has no row to read, so private state cannot leak |
+| 6 | Unknown, declined and blocked requests all look pending | Prevents account discovery and spares feelings |
+| 7 | Note IDs (`NOTE-7K3P9M`) for adults only; minors connect by invitation code | No unsolicited adult contact with minors |
+| 8 | Age 12 needs a guardian who enrols the child's email after verified consent | No child data is collected before consent |
+| 9 | Birth month only, then only the age band and next change date are kept | Data minimisation |
+| 10 | Deleting an account removes everything that person wrote, for both people | Clear, and strongest for privacy; stated before confirming |
+| 11 | Drafts stay on the device; no push notifications, only an optional local daily reminder | Less data collected, no pressure |
+| 12 | Archive search normalises text and scans the encrypted local database | Works for every language including those without spaces; performance is measured at 10,000 items |
+| 13 | QR codes carry an invitation link; the phone's own camera reads them | No camera permission needed |

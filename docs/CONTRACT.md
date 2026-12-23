@@ -1,0 +1,110 @@
+# Shared contract (server ⇄ app)
+
+The single agreement between `supabase/` and `src/`. Change it here first.
+Constants live in `src/domain/`; a parity test compares them with the database.
+
+## Rules that shape everything
+- The app never writes tables. All writes go through `public` functions (`SECURITY DEFINER`, fixed `search_path`).
+  Reads use `SECURITY INVOKER` functions over tables protected by row-level security. Everything else is denied.
+- Every function resolves the caller with one helper that fails closed unless: there is a user id, the token's
+  `session_id` still exists in `auth.sessions`, and (except where noted) the profile is `active`.
+- Errors: `raise exception '<code>'`, sqlstate `P0001`. Codes: `src/domain/errors.ts`. Messages never contain content.
+- A sender can never learn whether a letter was opened, saved, drafted, archived, deleted or reported,
+  nor that a request was declined, or that they were blocked (it looks the same as a removed connection).
+- Text is trimmed at the ends, NFC normalised and counted in Unicode code points on both sides.
+- Timestamps are ISO 8601 UTC. Ids of letters are UUIDs made by the client; they are the idempotency keys.
+
+## Ages
+Input is birth month `YYYY-MM`; the exact birthday is never asked for or stored. A person counts as having a birthday
+on the first day of the month after their birth month. Only `age_band` and `band_changes_on` are stored.
+
+| Band | Ages | Connect by Note ID | Connect by invitation | Extra |
+|---|---|---|---|---|
+| (none) | under 12 | – | – | `age_ineligible`, no account |
+| `child` | 12 | no Note ID, cannot look up | guardian approves every connection | guardian enrolment and current consent required |
+| `teen` | 13–17 | no Note ID, cannot look up | yes; sees `other_is_adult` before accepting | |
+| `adult` | 18+ | yes, can turn lookup off | yes | |
+
+`child` becomes `teen` and `teen` becomes `adult` automatically when `band_changes_on` passes (checked in `sync_account`).
+
+## Functions callable by a signed-in user
+
+Account
+- `my_status() → {state}`; works without a profile. `state`: `needs_profile | child_enrolled | active | consent_required | suspended`.
+  `child_enrolled` means a guardian enrolled this verified email; also returns `display_name` suggestion.
+- `create_profile(p_display_name, p_avatar, p_birth_month, p_terms_version) → account`
+- `discard_signup()`: deletes the auth user only when it has no profile.
+- `update_profile(p_display_name, p_avatar)`; `rotate_note_id() → {note_id}`; `set_note_id_lookup(p_enabled)`
+- `set_preferences(p_patch jsonb)`: keys `theme, stationery, envelope, stamp, seal, animations, haptics, celebrations`.
+- `list_sessions() → [{id, created_at, last_used_at, user_agent, current}]`; `revoke_session(p_session_id)`; `revoke_other_sessions()`
+- `export_my_data() → jsonb`; `delete_my_account()`: both need a sign-in code verified within 10 minutes (token `amr`), else `reauth_required`.
+
+Sync
+- `sync_account() → account`: full snapshot, small:
+  `{profile:{id, display_name, avatar, age_band, status, note_id, note_id_lookup, created_at}, preferences:{…},
+    connections:[Connection], requests_in:[RequestIn], requests_out:[RequestOut], invitations:[Invitation],
+    blocked:[{user_id, display_name, avatar, blocked_at}],
+    stamps:{giving_days, unlocked:[{stamp, unlocked_at}]}, guardian:null|{display_name, sharing_enabled},
+    children:[Child], reports:[{id, created_at, status}]}`
+- `sync_letters(p_cursor text, p_limit int=200) → {letters:[Letter], removed:[uuid], cursor, has_more}`:
+  incremental, gap-free under concurrent commits; `null` cursor means from the beginning. Opaque cursor.
+
+Types
+- Connection `{id, user_id, display_name, avatar, active, created_at, nickname, label, label_custom, color, favorite, muted, stationery}`.
+  Ended connections stay (`active:false`) while the caller still has letters with that person.
+- RequestIn `{id, display_name, avatar, created_at, other_is_adult}` (`other_is_adult` is non-null only for minors).
+- RequestOut `{id, hint, created_at, expires_at}`: `hint` is the text the caller typed or "Invitation". Declined, blocked,
+  unknown and ineligible targets all look like a pending request until it expires (30 days).
+- Invitation `{id, created_at, expires_at}` (the code itself is only returned once, on creation; only a hash is stored).
+- Letter `{id, kind:'note'|'question', mine, other_id, body, stationery, envelope, stamp, seal, sent_at,
+   answer:null|{body, stationery, answered_at}, opened_at, favorite, archived, later}`. State fields are the caller's own.
+- Child `{enrollment_id, child_id|null, display_name, status:'invited'|'active'|'consent_revoked', sharing_enabled,
+   connections:[{id, display_name, avatar}], pending:[{id, display_name, avatar, created_at, other_is_adult}]}`
+
+Letters
+- `send_letter(p_id, p_kind, p_connection_id, p_body, p_stationery, p_envelope, p_stamp, p_seal) → {letter, new_stamp|null}`.
+  Same id and same caller again returns the stored letter and `new_stamp:null`; a different caller gets `invalid_input`.
+  Requires an active connection now, no block, a stamp the sender owns. A note or question counts for one giving day per UTC date.
+- `send_answer(p_letter_id, p_body, p_stationery) → {letter}`. Only the recipient of a question, only while connected, exactly one
+  answer. Same body again returns it; a different body returns `already_answered`.
+- `set_letter_state(p_letter_id, p_patch jsonb)`: `opened, favorite, archived, later, deleted`. `opened` and `deleted` only go to true.
+  When both people have deleted their copy the letter is purged.
+
+People
+- `request_by_note_id(p_note_id) → {ok:true}`: adults only; the same reply whatever the target.
+- `create_invitation() → {id, code, expires_at}`: 10 characters from the Note ID alphabet, one use, 7 days. `revoke_invitation(p_id)`
+- `redeem_invitation(p_code) → {ok:true}`: creates a request the inviter must accept. Bad, used and expired codes all give `invalid_code`.
+- `accept_request(p_id)`, `decline_request(p_id)`, `cancel_request(p_id)`. When either side is a `child`, acceptance only takes
+  effect after that child's guardian approves.
+- `remove_connection(p_id)`, `set_connection_prefs(p_id, p_patch jsonb)` keys `nickname, label, label_custom, color, favorite, muted, stationery`.
+- `block_user(p_user_id)`, `unblock_user(p_user_id)` (does not reconnect).
+- `report(p_user_id, p_letter_id|null, p_reason, p_details) → {id}`: snapshots only the reported letter.
+- `submit_appeal(p_text)`: allowed while suspended.
+
+Family (caller must be an adult; the child must be theirs)
+- `consent_start() → {consent_id, mode:'test'|'live'|'unavailable', url|null}`; `consent_test_approve(p_consent_id)` works only when
+  the database environment is `development`.
+- `consent_status(p_consent_id) → {status:'pending'|'granted'|'declined'|'revoked'}`
+- `child_enroll(p_consent_id, p_email, p_display_name) → {enrollment_id}`: only a hash of the email is kept.
+- `child_set_sharing(p_child_id, p_enabled)`, `child_decide_request(p_request_id, p_approve)`,
+  `child_remove_connection(p_child_id, p_connection_id)`, `child_create_invitation(p_child_id) → invitation with code`
+- `child_revoke_consent(p_child_id)` (child immediately loses access and connections), `child_export(p_child_id)`, `child_delete(p_child_id)`
+
+A `child` profile whose consent is not currently granted is `consent_required` and can call nothing except `my_status`, `report`
+and `discard_signup`. In `production` only consent recorded by a live provider counts. The environment defaults to `production`.
+
+## Service-only functions (`service_role`)
+- `consent_record(p_consent_id, p_provider, p_provider_ref, p_granted)`: called by the consent webhook. Refuses provider `test`.
+- `mod_list_reports(p_status)`, `mod_view_report(p_id, p_moderator)`, `mod_act(p_report_id, p_moderator, p_action, p_note)` with actions
+  `dismiss, warn, remove_letter, suspend, escalate`; `mod_list_appeals()`, `mod_decide_appeal(p_id, p_moderator, p_uphold)`. Every view and action is audited.
+- `purge_expired()`: retention job.
+
+## Limits per user
+Letters 60/hour and 200/day, answers 60/hour, Note ID requests 10/day, code redemptions 10/hour, invitations 10/day,
+reports 20/day, exports 5/day. Exceeding one gives `rate_limited`. Failed attempts count too (a raised error must not undo the count for
+redemptions; return the failure in a way that keeps the counter).
+
+## Deletion
+Deleting an account removes the profile, sessions, connections, preferences, stamps, and every letter and answer that person wrote, from
+both mailboxes (the other person receives them in `removed`). Answers others wrote to that person's questions go with the question.
+Report snapshots and audit rows survive without a link to the profile for the documented retention period.
