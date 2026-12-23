@@ -15,7 +15,8 @@
     "check:config": "expo config --type public --json > node_modules/.cache/expo-config.json && expo-doctor",
     "moderation": "node scripts/moderation.mjs",
     "assets": "node scripts/build-assets.mjs",
-    "check": "npm run typecheck && npm run lint && npm test"
+    "check": "npm run typecheck && npm run lint && npm test",
+    "build:android:test": "node scripts/build-android.mjs"
   },
   "dependencies": {
     "@expo-google-fonts/caveat": "^0.4.2",

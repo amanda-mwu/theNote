@@ -136,3 +136,22 @@ Report snapshots and audit rows survive without a link to the profile for the do
 - `block_user` and `report` accept the id of an incoming request instead of a user id.
 - Letters may have an `other_id` without a connection (the person deleted their account). The app shows "Someone who left".
 - The alert webhook is attached to `private.report_alerts` (id and reason only), never to the reports table.
+
+## Security review rules (2026-12-23)
+- **No passwords.** A trigger on `auth.users` blanks `encrypted_password` on insert and update, except for users whose `raw_app_meta_data.review`
+  is true (settable only by an administrator). For that account a password sign-in within 10 minutes counts as a fresh code.
+- **Nobody becomes a guardian without the account holder agreeing.** `my_status` returns `enrollments:[{enrollment_id, guardian_name, display_name}]`
+  (every open one with valid consent) for `child_enrolled`, and for `consent_required`. Nothing is linked automatically.
+  - New child: `create_profile(…, p_enrollment_id uuid default null)`; required for the `child` band.
+  - Locked account: `accept_guardian(p_enrollment_id)`, allowed while `consent_required`.
+- An address with an open enrolment cannot create a `teen` or `adult` profile (`guardian_required`); support resolves mistakes.
+- `redeem_invitation → {ok, request_id, other_is_adult}`; `other_is_adult` is non-null only when the caller is a minor, so the app can explain and offer to cancel.
+- Name and picture shown to the other person are frozen when a connection ends or a block is made, on both sides.
+- Sending or answering to a suspended person gives `not_connected`.
+- Account deletion and `purge_expired` also clear `auth.audit_log_entries` (by person; everything older than 30 days).
+- A keyed hash of a suspended person's address is kept for 2 years and sign-up with it is refused with the usual neutral text. Reports with a legal hold keep the address.
+- `set_connection_prefs`, `remove_connection` and `block_user` answer the same whether or not the other person still keeps letters.
+- `consent_start` is limited to 10 a day. `mod_list_appeals(p_moderator)` is audited. Appeals of deleted accounts are purged.
+- Exports include the email address, sessions and appeals.
+- NUL characters and lone surrogates are removed from all text on both sides.
+- `seed.sql` refuses to run when any account outside `@example.com` exists.

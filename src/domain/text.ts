@@ -1,7 +1,10 @@
 import { LIMITS, type LetterKind } from './limits';
 
+// NUL and halves of broken emoji cannot be stored.
+const UNSTORABLE = /\u0000|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+
 /** Same rules as the database: trim the ends, NFC, count Unicode code points. */
-export const cleanText = (text: string) => text.normalize('NFC').trim();
+export const cleanText = (text: string) => text.replace(UNSTORABLE, '').normalize('NFC').trim();
 export const textLength = (text: string) => [...cleanText(text)].length;
 
 export type TextProblem = 'empty_text' | 'too_long' | null;

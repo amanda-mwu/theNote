@@ -30,6 +30,10 @@ describe('text rules', () => {
     expect(textLength('cafe\u0301')).toBe(4);
     expect(textLength('🌷안녕')).toBe(3);
   });
+  it('drops what cannot be stored and keeps whole emoji', () => {
+    expect(cleanText('a\u0000b\uD83Cc\uDF37d 🌷')).toBe('abcd 🌷');
+    expect(checkText('\u0000', 10)).toBe('empty_text');
+  });
   it('rejects empty and long text at the exact limit', () => {
     expect(checkText(' \n ', 10)).toBe('empty_text');
     expect(checkText('🌷'.repeat(LIMITS.question), LIMITS.question)).toBeNull();

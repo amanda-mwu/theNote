@@ -21,7 +21,8 @@ Official requirements checked on 2026-12-23; sources are in `CHILD_SAFETY.md` an
 - TestFlight: `npx eas-cli submit --platform ios`, then add internal testers in App Store Connect.
 
 ## For the reviewers
-Reviewers cannot read emailed codes. Create one account with a password in the dashboard, set `EXPO_PUBLIC_REVIEW_EMAIL` to its address,
+Reviewers cannot read emailed codes. Create one account with a password in the dashboard, mark it with
+`update auth.users set raw_app_meta_data = raw_app_meta_data || '{"review": true}' where email = '…'` and then set the password (passwords are blanked for everyone else), set `EXPO_PUBLIC_REVIEW_EMAIL` to its address,
 connect it to a second made-up account with a few letters, and give the password only in the store's review form. Walkthrough: `STORE_LISTING.md`.
 
 ## Versions

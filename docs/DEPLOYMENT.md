@@ -7,12 +7,14 @@ Nothing here has been run yet: it needs the owner's accounts. Use two hosted pro
 2. `supabase login`, `supabase link --project-ref <ref>`, `supabase db push`. **Never** add `--include-seed`: the seed switches on test consent.
 3. Check: `select environment from private.settings` returns `production`.
 4. Dashboard › Authentication:
-   - Email provider on, confirmations on, code length 6, expiry 600 seconds. Paste `supabase/templates/code.html` into the magic link,
-     confirm sign-up and change email templates.
+   - Email provider on, confirmations on, code length 6, expiry 600 seconds. Paste `supabase/templates/code.html` into **every**
+     email template, so that no mail ever contains a sign-in link.
    - Hooks › Before user created: `app.before_user_created`.
    - Custom SMTP (Supabase's own sender is for testing only). Set the sending domain's SPF, DKIM and DMARC. Raise the hourly email limit to fit.
    - Rate limits: keep the hosted defaults for verification and sign-in; the high values in `config.toml` are for local tests only.
-   - Site URL and redirect: `thenote://`.
+   - Site URL: `thenote://`. No wildcard redirects.
+   - Turn on CAPTCHA protection: Supabase Auth's own endpoints otherwise let a script test which addresses have accounts (`SECURITY.md`).
+   - Never run `supabase config push`: `config.toml` holds local test values.
 5. Schedule the daily clean-up (SQL in `DATABASE.md`, "Retention") and check `cron.job_run_details` the next day.
 6. Alerts: `supabase functions deploy report-alert --no-verify-jwt`; set `ALERT_TOKEN` (long random) and `ALERT_WEBHOOK_URL`; add a database
    webhook on inserts into `private.report_alerts` with the header `Authorization: Bearer <ALERT_TOKEN>`. File a test report and see it arrive.
@@ -20,7 +22,8 @@ Nothing here has been run yet: it needs the owner's accounts. Use two hosted pro
 
 ## 2. Parental consent (needed only to open age 12)
 1. Choose a provider whose method allows disclosure of a child's information. Email plus and text plus do not (`CHILD_SAFETY.md`).
-2. Write its adapter in `supabase/functions/consent-webhook`, set `CONSENT_PROVIDER` and `CONSENT_WEBHOOK_SECRET`, deploy, and put the
+2. Write its adapter in `supabase/functions/consent-webhook`, set `CONSENT_PROVIDER` and `CONSENT_WEBHOOK_SECRET`, deploy with
+   `--no-verify-jwt` (the function checks the provider's signature itself), and put the
    provider and its start address in `private.settings`.
 3. Until then the app shows guardians that this is not available yet, and the server accepts no 12-year-old.
 

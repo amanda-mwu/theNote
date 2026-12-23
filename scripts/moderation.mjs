@@ -21,7 +21,7 @@ const calls = {
   view: () => id && ['mod_view_report', { p_id: id, p_moderator: MODERATOR_ID }],
   act: () => id && action &&
     ['mod_act', { p_report_id: id, p_moderator: MODERATOR_ID, p_action: action, p_note: note }],
-  appeals: () => ['mod_list_appeals', {}],
+  appeals: () => ['mod_list_appeals', { p_moderator: MODERATOR_ID }],
   decide: () => id && ['uphold', 'overturn'].includes(action) &&
     ['mod_decide_appeal', { p_id: id, p_moderator: MODERATOR_ID, p_uphold: action === 'uphold' }],
 };
