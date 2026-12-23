@@ -1,0 +1,14 @@
+# The store pictures of the account of Mina: 6, and 5 after switching the phone to dark mode at the end.
+appId: ${APP_ID}
+tags: [tour]
+---
+- launchApp: { clearState: true, clearKeychain: true }
+- extendedWaitUntil: { visible: "I have an account", timeout: 20000 }
+- runFlow: { file: ../helpers/sign-in.yaml, env: { EMAIL: "mina@example.com" } }
+- tapOn: "People.*"
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: { path: "shots/store-6-people" }
+- tapOn: "Home.*"
+- tapOn: "Stamp book"
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: { path: "shots/store-5-stamps" }

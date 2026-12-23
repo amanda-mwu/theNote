@@ -21,7 +21,12 @@ if (process.argv[2] === 'remove') {
     from ids, (values ($1::uuid, $2::uuid), ($2::uuid, $1::uuid)) o (me, other)`, [a.id, b.id, words]);
   await sql(`update private.mailbox_counters set last_seq = ${COUNT} where owner_id = any($1)`, [[a.id, b.id]]);
   const email = `many-${randomUUID().slice(0, 8)}@example.com`;
-  await sql('update auth.users set email = $2 where id = $1', [a.id, email]);
+  // What Auth itself fills in at sign-up and needs before it sends a code.
+  await sql(`update auth.users set email = $2, encrypted_password = '', confirmation_token = '', recovery_token = '', email_change = '',
+    email_change_token_new = '', email_change_token_current = '', reauthentication_token = '',
+    raw_app_meta_data = '{"provider":"email","providers":["email"]}', raw_user_meta_data = '{}' where id = $1`, [a.id, email]);
+  await sql(`insert into auth.identities (provider_id, user_id, identity_data, provider, created_at, updated_at)
+    values ($1::text, $1::uuid, jsonb_build_object('sub', $1::text, 'email', $2::text, 'email_verified', true), 'email', now(), now())`, [a.id, email]);
   console.log(email);
 }
 process.exit(0);

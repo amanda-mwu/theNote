@@ -4,7 +4,6 @@ tags: [speed]
 ---
 - launchApp: { clearState: true, clearKeychain: true }
 - extendedWaitUntil: { visible: "I have an account", timeout: 20000 }
-- evalScript: ${output.start = Date.now()}
 - runFlow: { file: ../helpers/sign-in.yaml, env: { EMAIL: "${NAME}" } }
 - tapOn: "Archive.*"
 - extendedWaitUntil: { visible: ".*Letter 9999\\..*", timeout: 60000 }

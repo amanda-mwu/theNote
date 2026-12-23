@@ -99,6 +99,9 @@ Made-up people and letters only.
 | 5 | Stamp collection, dark mode | Collect stamps, never streaks |
 | 6 | People and safety options | Only people you know |
 
+The Android pictures are in `assets/store/android` (1080 × 2160, taken on a virtual phone with `.maestro/extra/store.yaml` and `store-mina.yaml`).
+**The iPhone pictures are missing**: Apple wants them from an iPhone, so they need the first iPhone build.
+
 Confirm sizes in each console. Google Play also asks for a feature graphic: an envelope on ivory with the name.
 
 ## Review walkthrough

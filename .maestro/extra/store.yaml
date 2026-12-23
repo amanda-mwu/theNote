@@ -1,0 +1,29 @@
+# Pictures for the store listing, in the order of docs/STORE_LISTING.md. Needs freshly seeded people.
+appId: ${APP_ID}
+tags: [tour]
+---
+- launchApp: { clearState: true, clearKeychain: true }
+- extendedWaitUntil: { visible: "I have an account", timeout: 20000 }
+- runFlow: { file: ../helpers/sign-in.yaml, env: { EMAIL: "theo@example.com" } }
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: { path: "shots/store-1-mailbox" }
+- tapOn: "Write.*"
+- tapOn: "Who is it for\\?.*"
+- tapOn: "Mina.*"
+- tapOn: "Your note"
+- inputText: "There is soup in the fridge, and your scarf is by the door. Take your time today."
+- hideKeyboard
+- scroll
+- waitForAnimationToEnd: { timeout: 1000 }
+- takeScreenshot: { path: "shots/store-2-write" }
+- back
+- tapOn: "Home.*"
+- tapOn: "A note from.*Mina.*"
+- tapOn: "Note from Mina.*Sealed\\."
+- extendedWaitUntil: { visible: ".*first train ride.*", timeout: 8000 }
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: { path: "shots/store-3-letter" }
+- tapOn: "Back"
+- tapOn: "A question from.*Mina.*"
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: { path: "shots/store-4-question" }
