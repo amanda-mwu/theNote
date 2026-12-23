@@ -151,7 +151,7 @@ Definitions: [Google](https://support.google.com/googleplay/android-developer/an
 | Personal info | Name, email, user IDs, other info (age group): collected, required |
 | Messages: other in-app messages | Collected, required |
 | App activity: other user-generated content | Nicknames, labels, reports: collected, optional |
-| Shared with third parties | No. Letters go to the person chosen (user-initiated); hosts are service providers |
+| Shared with third parties | No. Letters go to the person chosen (user-initiated); hosts are service providers. **Owner to confirm for Cloudflare Turnstile**, which also uses its check for its own service; the IP address and device signals may have to be declared in both stores |
 | Purposes | App functionality; account management; security |
 
 ## Age rating: Apple (draft)
