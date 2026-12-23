@@ -3,7 +3,7 @@
  * consent: change the version whenever a word changes. A lawyer has to approve the text before
  * accounts for 12-year-olds are opened.
  */
-export const NOTICE_VERSION = '2026-12-1';
+export const NOTICE_VERSION = '2026-12-2';
 
 export const NOTICE: readonly { title: string; text: string }[] = [
   {
@@ -28,6 +28,6 @@ export const NOTICE: readonly { title: string; text: string }[] = [
   },
   {
     title: 'If you say no, or change your mind',
-    text: 'If you don’t finish within 30 days, we delete what you entered. If you take back permission, your child loses access at once and we delete their information within 30 days. We keep a small record of your permission for up to 3 years. At 13, your controls end and the account becomes a teen account.',
+    text: 'If you don’t finish within 30 days, we delete what you entered. If you take back permission, your child loses access at once. We wait 30 days in case you change your mind, then delete their information. For 12 months we keep a scrambled form of their email address, only so that nobody can use it to get around the age rules. We keep a small record of your permission for up to 3 years. At 13, your controls end and the account becomes a teen account.',
   },
 ];

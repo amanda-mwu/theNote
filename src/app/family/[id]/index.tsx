@@ -207,7 +207,7 @@ function WithdrawDialog({ id, name, visible, onClose }: { id: string; name: stri
   return (
     <ConfirmDialog
       visible={visible} title="Take back your permission?"
-      message={`${name} loses access at once, and all their connections end. We delete their information within 30 days, unless you give permission again before then.`}
+      message={`${name} loses access at once, and all their connections end. We delete their information after 30 days, unless you give permission again before then.`}
       confirmLabel="Take back permission" tone="danger" loading={busy} onCancel={close}
       onConfirm={() =>
         run(async () => {

@@ -69,7 +69,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         collected('Name'),
         collected('UserID'),
         collected('EmailsOrTextMessages'),
-        collected('OtherUserContent'), // reports, appeals and preferences
+        collected('OtherUserContent'), // nicknames, labels and preferences
+        collected('CustomerSupport'), // reports and appeals
         collected('OtherDataTypes'), // age band; device signals of the sign-in check
       ],
       NSPrivacyAccessedAPITypes: [

@@ -5,8 +5,11 @@
 import { createClient } from '@supabase/supabase-js';
 
 const usage = `Usage:
-  npm run moderation -- list [open|reviewing|escalated|closed]
+  npm run moderation -- list [open|escalated|closed]
   npm run moderation -- view <report id>
+  npm run moderation -- hold <report id>       keep it: nothing of it is deleted until the hold is lifted.
+      Child abuse material: hold FIRST. "suspend" closes a report, and closed reports are deleted.
+  npm run moderation -- lift-hold <report id>  refused in the first year
   npm run moderation -- act <report id> <dismiss|warn|remove_letter|suspend|escalate> "<note>"
   npm run moderation -- appeals
   npm run moderation -- decide <appeal id> <uphold|overturn>
@@ -19,6 +22,8 @@ const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, MODERATOR_ID } = process.env;
 const calls = {
   list: () => ['mod_list_reports', { p_status: id ?? 'open' }],
   view: () => id && ['mod_view_report', { p_id: id, p_moderator: MODERATOR_ID }],
+  hold: () => id && ['mod_set_legal_hold', { p_report_id: id, p_moderator: MODERATOR_ID, p_hold: true }],
+  'lift-hold': () => id && ['mod_set_legal_hold', { p_report_id: id, p_moderator: MODERATOR_ID, p_hold: false }],
   act: () => id && action &&
     ['mod_act', { p_report_id: id, p_moderator: MODERATOR_ID, p_action: action, p_note: note }],
   appeals: () => ['mod_list_appeals', { p_moderator: MODERATOR_ID }],
