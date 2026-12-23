@@ -54,7 +54,7 @@ encrypted database that Expo Go doesn't have.
 
 ## See it
 
-Every screen in light and dark: open [docs/gallery/index.html](docs/gallery/index.html) in a browser.
+All main screens and journeys in light and dark: open [docs/gallery/index.html](docs/gallery/index.html) in a browser.
 
 ## Go on with the work
 

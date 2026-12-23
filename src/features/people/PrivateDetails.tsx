@@ -53,7 +53,7 @@ export function PrivateDetails({ person }: { person: Connection }) {
       </Section>
 
       {person.active ? (
-        <Section title="Paper for your letters to them" subtitle="Chosen for you when you start writing. You can still change it.">
+        <Section title="Paper for your letters to them" subtitle="Chosen when you start writing. You can change it.">
           <View style={styles.chips}>
             <Chip role="radio" label="My usual paper" selected={person.stationery === null} onPress={() => change({ stationery: null })} />
           </View>

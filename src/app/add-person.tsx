@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { EnvelopeArt } from '@/art';
 import { actions, useAccount } from '@/data';
 import type { InvitationWithCode } from '@/domain/types';
 import { readInviteCode, readNoteId } from '@/features/people/codes';
@@ -55,6 +56,7 @@ export default function AddPersonScreen() {
 
 function Invite({ invitation, onMade }: { invitation: InvitationWithCode | undefined; onMade: (i: InvitationWithCode) => void }) {
   const { run, busy, error } = useTask();
+  const account = useAccount();
   const make = () => run(async () => onMade(await actions.createInvitation()));
   return (
     <View style={styles.part}>
@@ -62,6 +64,11 @@ function Invite({ invitation, onMade }: { invitation: InvitationWithCode | undef
         <InvitationCard invitation={invitation} />
       ) : (
         <>
+          {account ? (
+            <View style={styles.envelope} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              <EnvelopeArt side="front" width={190} name="For you" {...account.preferences} />
+            </View>
+          ) : null}
           <Text variant="heading">Invite one person you know</Text>
           <Points
             items={[
@@ -150,4 +157,4 @@ function EnterNoteId() {
   );
 }
 
-const styles = StyleSheet.create({ part: { gap: 16 } });
+const styles = StyleSheet.create({ part: { gap: 16 }, envelope: { alignItems: 'center' } });

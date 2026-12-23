@@ -12,7 +12,7 @@ import { cp, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { CONTAINER, FOLDER, afterRestoreSql, asPerson, backup, checkBackup, connect, differences, docker, imagesFor, leftSince, needDocker, phoneOf,
+import { CONTAINER, FOLDER, afterRestoreSql, asPerson, backup, checkBackup, confirmRestored, connect, differences, docker, imagesFor, leftSince, needDocker, phoneOf,
   readManifest, restore, saveIds, sessions } from './backup.mjs';
 
 let migrationFiles = resolve(import.meta.dirname, '../supabase/migrations');
@@ -382,6 +382,42 @@ select 1 / 0;
   return 'nothing left of the failed one; corrected, then reversed with a new one';
 }
 
+/** The server got another migration since the backup: refused with advice, and on request loaded with all data compared. */
+async function newerServer(copy, dir, path) {
+  const db = await connect(COPY, 'supabase_admin');
+  try {
+    await db.run('truncate auth.users, auth.flow_state, private.deletions cascade');
+    await writeFile(join(dir, 'supabase/migrations/20991231000300_newer.sql'), `alter table private.age_locked_addresses add column mood text default 'new';
+create table private.newer (id integer primary key);
+insert into private.newer values (1);
+insert into private.rate_limits (action, per, max) values ('newer', '1 day', 5);
+create table private.newer_link (stamp private.stamp primary key references private.stamps (stamp));
+insert into private.newer_link values ('heart');
+`);
+    assert.equal(push(copy, dir), null);
+    const target = { container: COPY, path };
+    // A filled new table that refers to one the backup replaces: only the safe way is left.
+    for (const newer of [false, true]) {
+      await assert.rejects(restore({ ...target, newer }), /^Error: Nothing was loaded[^]*cannot be used here[^]*private\.newer_link, which refers to private\.stamps/);
+    }
+    await db.run('drop table private.newer_link');
+    await assert.rejects(restore(target), (e) => /^Nothing was loaded/.test(e.message) && e.message.includes('20991231000300') && e.message.includes('private.newer')
+      && /Rather not here: private\.rate_limits already holds[^]*fill these new columns: private\.age_locked_addresses\.mood/.test(e.message));
+    assert.equal((await db.one('select count(*) as n from auth.users')).n, 0);
+    assert.deepEqual(await restore({ ...target, newer: true }), { rows: ['private.rate_limits (1)'], columns: ['private.age_locked_addresses.mood'] });
+    assert.match(await confirmRestored({ ...target, newer: true }), /All data of the backup is here and the same[^]*private\.age_locked_addresses\.mood/);
+    assert.equal((await db.one('select count(*) as n from private.newer')).n, 1, 'what the new migration put there is gone');
+    // Accepting new objects accepts no changed data, and without accepting the comparison stays strict.
+    await assert.rejects(confirmRestored(target), /not the same/);
+    await db.run(`update private.letters set body = body || '.' where id = (select min(id::text)::uuid from private.letters)`);
+    await assert.rejects(confirmRestored({ ...target, newer: true }), /table private\.letters: contents differ/);
+    await db.run(`update private.letters set body = left(body, -1) where id = (select min(id::text)::uuid from private.letters)`);
+    await db.run(`update private.age_locked_addresses set created_at = created_at - interval '1 day'`);
+    await assert.rejects(confirmRestored({ ...target, newer: true }), /table private\.age_locked_addresses: contents differ/);
+  } finally { await db.end(); }
+  return 'refused with advice; on request loaded and compared, and what the newer files lost is named';
+}
+
 /** Ada left after the backup. Restoring brings her back; the deletion is repeated and has to end like the original. */
 async function replay(db, p, manifest, idsFile) {
   const ids = JSON.parse(await readFile(idsFile, 'utf8'));
@@ -493,6 +529,7 @@ async function main() {
       await step('the steps after a restore', async () => { await psql(afterRestoreSql(left)); return ids ? `${left.length} deletion(s) repeated` : 'without an id list, so no deletions repeated'; });
     }
     await step('sign-in', () => signIn(db, copy, p?.mina.id ?? null));
+    if (exercise) await step('a server newer than the backup', () => newerServer(copy, dir, path));
     if (exercise) {
       const kinds = Object.entries(manifest.tables).filter(([, t]) => t.rows).map(([name, t]) => `${name.replace('private.', '')} ${t.rows}`);
       console.log(`\nRows restored and compared: ${kinds.join(', ')}`);

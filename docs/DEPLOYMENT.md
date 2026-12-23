@@ -26,7 +26,8 @@ The CAPTCHA key in part 2 needs that host name. Publish the final texts only whe
      build as `EXPO_PUBLIC_CAPTCHA_SITE_KEY`, which production builds require. Its **secret key** goes only into Authentication → Attack
      Protection → Turnstile. Switch that on when every installed version has the site key: older ones can no longer sign in.
    - Never run `supabase config push`: `config.toml` holds local test values.
-5. Schedule the daily clean-up (SQL in `DATABASE.md`, "Retention") and check `cron.job_run_details` the next day.
+5. Schedule the daily clean-up (SQL in `DATABASE.md`, "Retention") and check `cron.job_run_details` the next day, then once a week: a failed run
+   undoes that day's clean-up, and the periods in the privacy policy depend on it.
 6. Alerts: `supabase functions deploy report-alert --no-verify-jwt`; set `ALERT_TOKEN` (long random) and `ALERT_WEBHOOK_URL`; add a database
    webhook on inserts into `private.report_alerts` with the header `Authorization: Bearer <ALERT_TOKEN>`. File a test report and see it arrive.
 7. Moderation: set up the trusted computer as in `MODERATION.md` and run `npm run moderation -- list`. It must show the test report from

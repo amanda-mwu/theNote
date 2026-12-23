@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { before, test } from 'node:test';
 import {
   acceptGuardian, account, adult, answer, ask, born, child, connect, createProfile, emails, fails, grantedConsent, letterArgs, localApi, pairingCode, purge, question,
-  race, rpc, send, setState, signUp, sql, teen, TERMS, transaction, uuid, value, withCode,
+  race, rpc, send, setState, signUp, sql, teen, TERMS, transaction, untilBlocked, uuid, value, withCode,
 } from './helpers.mjs';
 
 const MAIL = process.env.TEST_MAIL_URL ?? 'http://127.0.0.1:55324';
@@ -1354,6 +1354,17 @@ test('changing the address and leaving is no way around the age lock either', as
       await fails(refusal, comeBack({ email }, 30));
       await removeAgain(email);
     }
+    // Moving on from it once more, or leaving with it, starts the 12 months again.
+    const since = (email) => value('select extract(day from now() - created_at)::int from private.age_locked_addresses where email_hash = private.email_hash($1)', [email]);
+    const again = await adult('Again');
+    await rpc(again, 'apply_age_signal', { p_max_age: 12 });
+    for (const [email, leave] of [[used[1], () => move(again)], [used[2], () => rpc(withCode(again), 'delete_my_account')]]) {
+      await sql(`update private.age_locked_addresses set created_at = now() - interval '100 days' where email_hash = private.email_hash($1)`, [email]);
+      assert.equal(await since(email), 100);
+      await sql('update auth.users set email = $2 where id = $1', [again.id, email]);
+      await leave();
+      assert.equal(await since(email), 0);
+    }
     if (band === 'teen') assert.equal((await comeBack({ email: used[0] }, 15)).profile.age_band, 'teen');
     assert.equal(await value(`select count(*)::int from private.age_locked_addresses a where to_jsonb(a)::text ilike '%' || $1 || '%'`, [used[0]]), 0);
     // Twelve months, no more and no less.
@@ -1363,7 +1374,7 @@ test('changing the address and leaving is no way around the age lock either', as
     await purge();
     await removeAgain(used[0]);
     assert.equal((await comeBack({ email: used[0] }, 30)).profile.age_band, 'adult');
-    await fails(refusal, comeBack({ email: used[1] }, 30));
+    await fails('guardian_required', comeBack({ email: used[1] }, 30)); // the later child's lock is the stricter one
   }
 });
 
@@ -1458,4 +1469,117 @@ test('an address that changes while the account is being deleted is locked as we
     withCode(who), (t) => t.rpc('delete_my_account'));
   assert.equal(error, undefined);
   assert.deepEqual((await locksOf([who.email, next])).map((l) => l.max_band), ['teen', 'teen']);
+});
+
+const changeAddress = (who, next) => async (t) => { await t.admin(); await t.query('update auth.users set email = $2 where id = $1', [who.id, next]); };
+
+test('an address that changes while an appeal is accepted, or a birthday settled, leaves no lock behind', async () => {
+  for (const how of ['appeal', 'birthday']) {
+    const who = await adult('Settled');
+    await rpc(who, 'apply_age_signal', { p_max_age: how === 'appeal' ? 12 : 15 });
+    let first;
+    if (how === 'appeal') {
+      const { id } = await rpc(who, 'submit_appeal', { p_text: 'I am an adult' });
+      first = ['service_role', (t) => t.rpc('mod_decide_appeal', { p_id: id, p_moderator: 'maya', p_uphold: false })];
+    } else {
+      await sql('update private.profiles set band_changes_on = private.utc_day(now()) where id = $1', [who.id]);
+      first = [who, (t) => t.rpc('sync_account')];
+    }
+    const next = address();
+    const { error } = await race(...first, 'service_role', changeAddress(who, next));
+    assert.equal(error, undefined);
+    assert.equal(await value('select email from auth.users where id = $1', [who.id]), next);
+    assert.deepEqual(await locksOf([who.email, next]), [], how);
+    if (how === 'appeal') await sql(`delete from private.audit where appeal_id in (select id from private.appeals where user_id = $1)`, [who.id]);
+  }
+});
+
+test('changing the address and whatever else changes the account wait for each other, never in a circle', async () => {
+  const guardian = await adult('Guardian');
+  const birthday = (who) => sql('update private.profiles set band_changes_on = private.utc_day(now()) where id = $1', [who.id]);
+  const childSafety = (id) => (t) => t.rpc('report', { p_user_id: id, p_letter_id: null, p_reason: 'child_safety', p_details: '' });
+  // Who changes the address, who acts, and how.
+  const ways = {
+    'report child_safety': async () => {
+      const [by, who] = [await adult('By'), await adult('About')];
+      await connect(by, who);
+      return [who, by, childSafety(who.id)];
+    },
+    'report child_safety about a request': async () => {
+      const [by, who] = [await adult('By'), await adult('About')];
+      return [who, by, childSafety(await ask(who, by))];
+    },
+    'report child_safety on the birthday of whoever reports': async () => {
+      const [by, who] = [await teen('By'), await teen('About')];
+      await connect(by, who);
+      await birthday(by);
+      return [who, by, childSafety(who.id)];
+    },
+    'delete_my_account on a birthday': async () => { const who = await teen('One'); await birthday(who); return [who, withCode(who), (t) => t.rpc('delete_my_account')]; },
+    'apply_age_signal on a birthday': async () => { const who = await teen('One'); await birthday(who); return [who, who, (t) => t.rpc('apply_age_signal', { p_max_age: 15 })]; },
+    // A guardian whom the store called 17 a year ago.
+    "child_delete on the guardian's birthday": async () => {
+      const young = await adult('Guardian');
+      const who = await child(young);
+      await rpc(young, 'apply_age_signal', { p_max_age: 17 });
+      await birthday(young);
+      return [who, withCode(young), (t) => t.rpc('child_delete', { p_child_id: who.id })];
+    },
+    'purge_expired, unused for a year and consent lost unnoticed': async () => {
+      const who = await child(guardian);
+      await revoke(guardian, who.id);
+      await sql(`update private.profiles set consent_lost_at = null, created_at = now() - interval '13 months' where id = $1`, [who.id]);
+      await sql('delete from auth.sessions where user_id = $1', [who.id]);
+      await sql('update auth.users set last_sign_in_at = null where id = $1', [who.id]);
+      return [who, 'service_role', (t) => t.rpc('purge_expired')];
+    },
+    delete_my_account: async () => { const who = await adult('One'); return [who, withCode(who), (t) => t.rpc('delete_my_account')]; },
+    apply_age_signal: async () => { const who = await adult('One'); return [who, who, (t) => t.rpc('apply_age_signal', { p_max_age: 15 })]; },
+    purge_expired: async () => {
+      const who = await child(guardian);
+      await revoke(guardian, who.id);
+      await sql(`update private.profiles set consent_lost_at = now() - interval '31 days' where id = $1`, [who.id]);
+      return [who, 'service_role', (t) => t.rpc('purge_expired')];
+    },
+  };
+  const circles = [];
+  for (const [name, prepare] of Object.entries(ways)) {
+    const [who, actor, act] = await prepare();
+    const [holder, a, b] = [await transaction(), await transaction(), await transaction()];
+    try {
+      // Both wait for the profile, the other action first in line. Then they are let go.
+      await holder.query('select 1 from private.profiles where id = $1 for no key update', [who.id]);
+      await a.as(actor);
+      const one = act(a).then(() => null, (e) => e.message);
+      await untilBlocked(a.client);
+      const two = changeAddress(who, address())(b).then(() => null, (e) => e.message);
+      await untilBlocked(b.client);
+      await holder.commit();
+      const first = await one;
+      await (first ? a.rollback() : a.commit());
+      const second = await two;
+      if (!second) await b.commit();
+      if (first || second) circles.push(`${name}: ${first ?? second}`);
+    } finally { await Promise.all([holder, a, b].map((t) => t.rollback())); }
+  }
+  assert.deepEqual(circles, []);
+});
+
+test('settling a birthday does not lock friends out of order', async () => {
+  const pair = [await teen('One'), await teen('Two')].sort((x, y) => (x.id < y.id ? -1 : 1));
+  const [friend, who] = pair;
+  const connection = await connect(friend, who);
+  await sql('update private.profiles set band_changes_on = private.utc_day(now()) where id = $1', [who.id]);
+  const [holder, a, b] = [await transaction(), await transaction(), await transaction()];
+  try {
+    await holder.query('select 1 from private.profiles where id = $1 for no key update', [friend.id]);
+    await a.as(friend);
+    await b.as(who);
+    const one = a.rpc('send_letter', letterArgs(connection)).then(() => a.commit(), (e) => a.rollback().then(() => e.message));
+    await untilBlocked(a.client);
+    const two = b.rpc('send_letter', letterArgs(connection)).then(() => b.commit(), (e) => b.rollback().then(() => e.message));
+    await untilBlocked(b.client);
+    await holder.commit();
+    assert.deepEqual([await one, await two].filter((x) => typeof x === 'string'), []);
+  } finally { await Promise.all([holder, a, b].map((t) => t.rollback())); }
 });

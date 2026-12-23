@@ -96,7 +96,7 @@ tags: [gallery]
 - runFlow: { file: gallery-page.yaml, env: { PAGE: "sent", SEEN: "Sent", SHOT: "sent-list" } }
 - runFlow: { file: gallery-page.yaml, env: { PAGE: "archive", SEEN: "Archive", SHOT: "archive" } }
 - tapOn: "Search"
-- inputText: "tea"
+- inputText: "soup"
 - hideKeyboard
 - waitForAnimationToEnd: { timeout: 2000 }
 - takeScreenshot: { path: "shots/${NAME}-archive-search" }
@@ -113,7 +113,10 @@ tags: [gallery]
 - openLink: "thenote://people"
 - scrollUntilVisible: { element: "Accept", direction: UP }
 - waitForAnimationToEnd: { timeout: 1500 }
+- tapOn: "More about the request from Sam"
+- waitForAnimationToEnd: { timeout: 1500 }
 - takeScreenshot: { path: "shots/${NAME}-request" }
+- back
 - runFlow: { file: gallery-page.yaml, env: { PAGE: "stamps", SEEN: ".*giving days? so far", SHOT: "stamps" } }
 - runFlow: { file: gallery-page.yaml, env: { PAGE: "personalize", SEEN: "Paper", SHOT: "personalize" } }
 - runFlow: { file: gallery-page.yaml, env: { PAGE: "settings", SEEN: "Personalize.*", SHOT: "settings" } }

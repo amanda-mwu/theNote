@@ -105,7 +105,7 @@ export interface BannerProps {
 
 export function Banner({ message, title, tone = 'info', icon, action, onDismiss }: BannerProps) {
   const { colors, radii } = useTheme();
-  useAnnounce(tone === 'danger' ? message : undefined);
+  useAnnounce(tone === 'danger' ? [title, message].filter(Boolean).join('. ') : undefined);
   const look = {
     info: { bg: colors.infoSoft, ink: colors.onInfoSoft, icon: 'info' },
     success: { bg: colors.successSoft, ink: colors.onSuccessSoft, icon: 'check' },

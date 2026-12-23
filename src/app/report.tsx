@@ -107,7 +107,7 @@ export default function ReportScreen() {
       }
     >
       <View style={styles.group}>
-        <Text variant="title">{params.letter ? `Report a letter with ${name}` : `Report ${name}`}</Text>
+        <Text variant="title">{params.letter ? 'Report this letter' : `Report ${name}`}</Text>
         <Text tone="muted">
           {params.letter
             ? 'We’ll get a copy of this letter, and its answer if there is one. No other letters are included.'

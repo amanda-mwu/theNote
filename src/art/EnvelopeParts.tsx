@@ -177,7 +177,7 @@ export const EnvelopeFace = memo(function EnvelopeFace({ width, stationery, enve
         {envelope === 'airmail' ? <Stripes c={c} sides={[TOP, LEFT, RIGHT, BOTTOM]} /> : null}
         {envelope === 'scallop' ? <Rect x={9} y={9} width={282} height={182} rx={6} fill="none" stroke={c.line} strokeWidth={1.8} strokeDasharray="0.1 6" strokeLinecap="round" /> : null}
         <Path d="M42 140H172M42 160H132" stroke={c.line} strokeWidth={1.8} strokeLinecap="round" />
-        <Postmark color={c.ink} />
+        {stamp ? <Postmark color={c.ink} /> : null}
       </Sheet>
       {stamp ? (
         <View style={{ position: 'absolute', top: height * 0.1, right: width * 0.07, transform: [{ rotate: '3deg' }] }}>

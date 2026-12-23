@@ -45,6 +45,14 @@ node scripts/restore-check.mjs --exercise
    signing key for that. If the whole folder `.pilot` was lost, Android refuses until the old app is removed, and unsent letters on that phone go with it.
 4. `node scripts/backup.mjs restore <backup folder> --container <name>`. All of it is loaded, or nothing. Then it is compared with the manifest.
    The old server is not needed for this.
+   It stops before loading anything when the server has other migrations than the backup:
+   - **The server has newer ones.** Safest: move the files it names out of `supabase/migrations`, start an empty server, restore, move them back and apply them (the
+     pilot does that at the next start, after a backup of its own). Or repeat the command
+     with `--accept-newer`, **only if the files add no rows to existing tables, fill no columns and change no existing rows**: what they did to existing data is
+     not done to the restored data. The backup's data is still compared completely. Rows that are gone and new columns that hold only a default, or nothing, are listed
+     as a warning, and the command ends with code 2; if the files put something there, erase the server and take the safe way. A file that changes existing rows cannot
+     be noticed. When the files filled a new table that refers to an older one, only the safe way works, and the command says so before loading anything.
+   - **The server lacks some.** Use the version of this project that the backup was made with, or a later one.
 5. **Delete again who had left**, and sign everybody out:
    `node scripts/backup.mjs after-restore <backup folder> <ids file> > after.sql`, read it, and run it as `postgres` with `psql -v ON_ERROR_STOP=1`.
    Without an id list, leave it out: everybody is still signed out, but whoever left after the backup is back.

@@ -93,9 +93,22 @@ Its password then signs in, and for 10 minutes counts as a fresh code. Only the 
 `update auth.users set raw_app_meta_data = raw_app_meta_data - 'review' where email = '<address>';`
 
 ## Locks
-Always in this order: rate limit (per person and action) or address (both advisory) → people (`profiles` rows by id, `private.lock_people`) → request,
-invitation, letter or report → mailbox counters by owner. After waiting, functions read again before they decide.
-Whatever changes several people (deletion, consent, suspension) uses `private.lock_with_related`.
+Always in this order, so that nobody waits in a circle:
+1. the address (advisory, `lock_address`)
+2. sign-in records (`auth.users`) by id, where they are needed
+3. people (`profiles` rows by id, `private.lock_people`)
+4. request, invitation, letter or report
+5. mailbox counters by owner
+
+The auth service sets the order of 2 and 3: a change of address, or removing a user, holds the sign-in record and only then reaches the profile.
+So **nothing may ask for a sign-in record once it holds a profile**. Inserting a row that refers to a person counts as holding that profile; reading a
+sign-in record without a lock is always fine. After waiting, functions read again before they decide.
+
+- Whatever changes several people (deletion, consent, suspension, age) uses `private.lock_with_related`, which takes 2 and 3.
+- A birthday is settled at the start of whatever the person does that day (`update_band`), so it takes everybody the rest of the call may need at once.
+- A `child_safety` report takes the sign-in records before anything else, also before the reporter's own birthday.
+- The daily clean-up skips whoever is busy when it notes a lost consent, and sign-ups that are being finished.
+- The rate limit (advisory, per person and action) belongs to one person only. It is counted after 3; `send_letter` and `send_answer` take it before 3.
 
 ## Sync
 Each mailbox has a counter. Every change to a mailbox row takes the next position, and the counter row stays locked until commit, so

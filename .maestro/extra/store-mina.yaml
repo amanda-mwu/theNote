@@ -1,4 +1,4 @@
-# The store pictures of the account of Mina: 6, and 5 after switching the phone to dark mode at the end.
+# The store pictures of the account of Mina: 6 in light, 5 in dark.
 appId: ${APP_ID}
 tags: [tour]
 ---
@@ -8,7 +8,10 @@ tags: [tour]
 - tapOn: "People.*"
 - waitForAnimationToEnd: { timeout: 2000 }
 - takeScreenshot: { path: "shots/store-6-people" }
-- tapOn: "Home.*"
-- tapOn: "Stamp book"
+# The app follows its own setting, so the phone itself stays light.
+- openLink: "thenote://settings/appearance"
+- tapOn: "Dark"
+- waitForAnimationToEnd: { timeout: 2000 }
+- openLink: "thenote://stamps"
 - waitForAnimationToEnd: { timeout: 2000 }
 - takeScreenshot: { path: "shots/store-5-stamps" }

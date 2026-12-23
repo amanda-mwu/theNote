@@ -55,3 +55,12 @@ it.each([
   expect(say).toHaveBeenCalledTimes(1);
   expect(say).toHaveBeenCalledWith(expect.stringContaining(words));
 });
+
+it('says nothing before the envelope is sealed', async () => {
+  const say = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
+  const end = holdAnimations();
+  await send({ status: 'sent', newStamp: null });
+  expect(say).not.toHaveBeenCalled();
+  await act(async () => end());
+  expect(say).toHaveBeenCalledTimes(1);
+});

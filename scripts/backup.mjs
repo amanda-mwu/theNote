@@ -17,8 +17,10 @@ const usage = `Usage: node scripts/backup.mjs <command> [--container <name>] [--
   check <folder>                     is it complete and undamaged?
   ids                                small list of account ids, and of those that were deleted
   after-restore <folder> [ids file]  prints the SQL to run once after restoring that backup
-  restore <folder> --container <name>
-                                     loads it into a server that has our migrations and no accounts; refuses any other`;
+  restore <folder> --container <name> [--accept-newer]
+                                     loads it into a server that has our migrations and no accounts; refuses any other. --accept-newer: also into one
+                                     with migrations from after the backup. Only if those add no rows to existing tables, fill no columns and
+                                     change no existing rows. Ends with code 2 when it finds something they lost`;
 
 export const FOLDER = resolve(import.meta.dirname, '../backups');
 export const CONTAINER = 'supabase_db_the-note';
@@ -123,14 +125,21 @@ async function needRunning(container) {
 
 // What is in a database ------------------------------------------------------------------------
 
-/** Rows and a content hash for every table. Independent of row and column order. The auth service looks after its own version table. */
-async function tableSums(db) {
+/**
+ * Rows and a content hash for every table. Independent of row and column order. The auth service looks after its own version table.
+ * With the catalogue of a backup, only the columns that the backup knows.
+ */
+async function tableSums(db, known) {
   const tables = await db.rows(`select format('%I.%I', nspname, relname) as name from pg_class c join pg_namespace n on n.oid = relnamespace
     where relkind = 'r' and nspname in ('private', 'auth') and (nspname, relname) <> ('auth', 'schema_migrations') order by 1`);
   const sums = {};
+  const added = !known ? [] : (await db.rows(`select format('%I.%I', nspname, relname) as "table", attname as "column", concat('column ', nspname, '.', relname, '.', attname) as entry
+    from pg_attribute join pg_class c on c.oid = attrelid join pg_namespace n on n.oid = relnamespace
+    where relkind = 'r' and nspname in ('private', 'auth') and attnum > 0 and not attisdropped`)).filter((c) => !(c.entry in known));
   for (const { name } of tables) {
+    const without = literal(added.filter((c) => c.table === name).map((c) => c.column));
     sums[name] = await db.one(`select count(*) as rows, encode(sha256(convert_to(coalesce(string_agg(h, '' order by h), ''), 'UTF8')), 'hex') as hash
-      from (select encode(sha256(convert_to(to_jsonb(t)::text, 'UTF8')), 'hex') collate "C" as h from ${name} t) x`);
+      from (select encode(sha256(convert_to((to_jsonb(t) - ${without}::text[])::text, 'UTF8')), 'hex') collate "C" as h from ${name} t) x`);
   }
   return sums;
 }
@@ -216,21 +225,92 @@ const accounts = async (db) => ({
   deleted: (await db.rows('select id from private.deletions order by id')).map((r) => r.id),
 });
 
-/** What differs between a database and the manifest of a backup. */
-export async function differences(db, manifest) {
-  const [tables, objects] = [await tableSums(db), await catalogue(db)];
-  const found = [];
+/** What differs between a database and the manifest of a backup: rows in `data`, definitions and rights in `rules`. */
+async function compare(db, manifest, newer) {
+  const [tables, objects] = [await tableSums(db, newer && manifest.catalogue), await catalogue(db)];
+  const [data, rules] = [[], []];
   for (const name of new Set([...Object.keys(manifest.tables), ...Object.keys(tables)])) {
     const [a, b] = [manifest.tables[name], tables[name]];
-    if (!a || !b) found.push(`table ${name}: ${a ? 'missing' : 'not in the backup'}`);
-    else if (a.rows !== b.rows) found.push(`table ${name}: ${b.rows} rows instead of ${a.rows}`);
-    else if (a.hash !== b.hash) found.push(`table ${name}: contents differ`);
+    if (!a && newer) continue; // the catalogue names it
+    if (!a || !b) data.push(`table ${name}: ${a ? 'missing' : 'not in the backup'}`);
+    else if (a.rows !== b.rows) data.push(`table ${name}: ${b.rows} rows instead of ${a.rows}`);
+    else if (a.hash !== b.hash) data.push(`table ${name}: contents differ`);
   }
   for (const name of new Set([...Object.keys(manifest.catalogue), ...Object.keys(objects)])) {
     const [a, b] = [manifest.catalogue[name], objects[name]];
-    if (a !== b) found.push(`${name}: ${!b ? 'missing' : !a ? 'not in the backup' : 'differs'}`);
+    if (a !== b) rules.push(`${name}: ${!b ? 'missing' : !a ? 'not in the backup' : 'differs'}`);
+  }
+  return { data, rules, tables };
+}
+export async function differences(db, manifest) {
+  const { data, rules } = await compare(db, manifest);
+  return [...data, ...rules];
+}
+
+/**
+ * What a server's newer migrations did that loading this backup undoes, as far as it can be seen. `rows`: tables from before the backup that hold
+ * other rows than it. `columns`: added to tables that the backup fills. `links`: tables they made and filled that refer to one the backup replaces.
+ */
+async function atRisk(db, manifest, tables) {
+  const old = Object.keys(manifest.tables).filter((name) => name.startsWith('private.'));
+  return {
+    // The hashing key makes the settings of every server different.
+    rows: old.filter((name) => name !== 'private.settings' && tables[name]?.rows && tables[name].hash !== manifest.tables[name].hash),
+    columns: (await db.rows(`select format('private.%I', relname) as "table", relname || '.' || attname as "column" from pg_attribute join pg_class c on c.oid = attrelid
+      where relnamespace = 'private'::regnamespace and relkind = 'r' and attnum > 0 and not attisdropped and attgenerated = '' order by 1, attnum`))
+      .filter((c) => manifest.tables[c.table]?.rows && !(`column private.${c.column}` in manifest.catalogue)).map((c) => `private.${c.column}`),
+    links: (await db.rows(`select distinct conrelid::regclass::text as "from", confrelid::regclass::text as "to" from pg_constraint where contype = 'f' order by 1, 2`))
+      .filter((l) => !(l.from in manifest.tables) && tables[l.from]?.rows && l.to in manifest.tables),
+  };
+}
+
+/** Hashes of the rows in the backup's tables, without the hashing key and without columns that the backup does not know. */
+async function rowHashes(db, manifest, names) {
+  const found = {};
+  for (const name of names) {
+    const start = `column ${name}.`;
+    const known = Object.keys(manifest.catalogue).filter((k) => k.startsWith(start)).map((k) => k.slice(start.length)).filter((k) => k !== 'pepper');
+    found[name] = (await db.rows(`select encode(sha256(convert_to((select jsonb_object_agg(key, value) from jsonb_each(to_jsonb(t))
+      where key = any (${literal(known)}::text[]))::text, 'UTF8')), 'hex') as h from ${name} t`)).map((r) => r.h);
   }
   return found;
+}
+
+/** Null when the server's migrations are the backup's, or nobody knows. Otherwise what to do, for someone who has just lost a server. */
+export function otherRules(manifest, have, changes = [], { rows = [], columns = [], links = [] } = {}) {
+  if (!manifest.migrations || !have) return null;
+  const [missing, newer] = [manifest.migrations.filter((v) => !have.includes(v)), have.filter((v) => !manifest.migrations.includes(v))];
+  if (missing.length) {
+    return `Nothing was loaded; the backup is fine. This server is too old for it: it lacks these files from supabase/migrations:
+  ${missing.join('\n  ')}
+Start the empty server with the version of this project that the backup was made with (${manifest.made_at}), or a later one. Then repeat this command.`;
+  }
+  if (!newer.length) return null;
+  const names = changes.map((c) => c.split(':')[0]);
+  const second = links.length
+    ? `2. --accept-newer cannot be used here: these files filled ${links.map((l) => `${l.from}, which refers to ${l.to}`).join('; ')}, and the backup replaces that.`
+    : `2. Only if you know that these files add no rows to existing tables, fill no columns and change no existing rows: repeat this command with --accept-newer.
+   What they did to existing data is not done to the backup's.${rows.length ? `
+   Rather not here: ${rows.join(', ')} already hold${rows.length > 1 ? '' : 's'} other rows than in the backup, and would lose them.` : ''}${columns.length ? `
+   Look in the files whether they fill these new columns: ${columns.join(', ')}.` : ''}`;
+  return `Nothing was loaded; the backup is fine. This server is newer than the backup. It also has these files from supabase/migrations:
+  ${newer.join('\n  ')}
+${links.length ? 'Take the first way' : 'Choose one'}:
+1. The safe way. Move these files somewhere else, start an empty server without them, and repeat this command. Then put the files back and apply them
+   as usual; the pilot does that by itself at the next start.
+${second}
+They changed: ${names.slice(0, 12).join(', ') || 'nothing that can be seen'}${names.length > 12 ? ` and ${names.length - 12} more` : ''}.`;
+}
+
+/** What to tell someone who used --accept-newer; empty when nothing was found. */
+export function lostText({ rows, columns }) {
+  if (!rows.length && !columns.length) return '';
+  return `
+WARNING: the newer files are not complete on this server any more.
+${rows.length ? `- Rows they had added or changed are gone; the backup's took their place: ${rows.join(', ')}
+` : ''}${columns.length ? `- New columns that hold only their default, or nothing, in the restored rows: ${columns.join(', ')}
+` : ''}If the files put something there, let nobody in: erase this server and take the safe way (docs/RECOVERY.md, Restoring, step 4).
+Otherwise run the SQL of \`after-restore\` before anyone uses it.`;
 }
 
 // Backup ---------------------------------------------------------------------------------------
@@ -376,21 +456,35 @@ export async function checkBackup(path, container) {
 /**
  * Loads the data into a server that has our migrations and no accounts, in one transaction: all of it or nothing.
  * What the migrations put there (settings with a new hashing key, stamps, limits) is replaced by the backup's.
+ * A server with migrations from after the backup is refused, unless `newer`; tables that they made and filled then stay as they are, and
+ * what else they did and is gone is returned: `rows` (table and how many) and `columns`.
  */
-export async function restore({ container, path }) {
+export async function restore({ container, path, newer = false }) {
   if (!container) throw new Error('Name the container to restore into.');
   await needRunning(container);
   const problems = await checkBackup(path, container);
   if (problems.length) throw new Error(problems.join('\n'));
   const db = await connect(container);
-  let tables;
+  let tables; let risk; let own; let manifest;
   try {
     const ready = await db.one(`select to_regclass('private.profiles') is not null as private, to_regclass('auth.users') is not null as auth`);
     if (!ready.private || !ready.auth) throw new Error('Start the auth service and apply the migrations first.');
     if ((await db.one('select exists (select 1 from private.profiles) or exists (select 1 from auth.users) as yes')).yes) {
       throw new Error('Refused: this server already has accounts.');
     }
+    manifest = await readManifest(path);
+    const have = await migrationsOf(db);
+    const now = await compare(db, manifest, true);
+    risk = await atRisk(db, manifest, now.tables);
+    const advice = otherRules(manifest, have, now.rules, risk);
+    if (advice && (!newer || risk.links.length || !manifest.migrations.every((v) => have.includes(v)))) throw new Error(advice);
     tables = (await db.rows(`select format('private.%I', tablename) as name from pg_tables where schemaname = 'private'`)).map((t) => t.name);
+    if (advice) {
+      const kept = [];
+      for (const name of tables) if (!(name in manifest.tables) && (await db.one(`select exists (select 1 from ${name}) as yes`)).yes) kept.push(name);
+      tables = tables.filter((name) => !kept.includes(name));
+      own = await rowHashes(db, manifest, tables.filter((name) => name in manifest.tables && now.tables[name].rows));
+    }
   } finally { await db.end(); }
 
   // Checked once more inside, with sign-ups shut out. Triggers stay silent, or they would write tombstones and logs of their own.
@@ -404,6 +498,27 @@ delete from auth.audit_log_entries;
     `{ printf '%s' "$BEFORE"; pg_restore --data-only --schema=private --schema=auth --file=- && echo 'commit;'; } |
       psql -U postgres -d postgres -Xq -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -o /dev/null`],
   { input: createReadStream(join(path, 'data.dump')), env: { BEFORE: before }, quiet: false });
+
+  if (!own) return { rows: [], columns: [] };
+  const after = await connect(container);
+  try {
+    const loaded = await rowHashes(after, manifest, Object.keys(own));
+    const gone = Object.entries(own).map(([name, hashes]) => [name, hashes.filter((h) => !loaded[name].includes(h)).length]).filter(([, n]) => n);
+    return { rows: gone.map(([name, n]) => `${name} (${n})`), columns: risk.columns };
+  } finally { await after.end(); }
+}
+
+/** Compares a restored server with the backup and says so. Fails when any data differs, or, unless the server is newer, anything at all. */
+export async function confirmRestored({ container, path, newer = false }) {
+  const manifest = await readManifest(path);
+  const db = await connect(container);
+  try {
+    const expected = newer && otherRules(manifest, await migrationsOf(db)) !== null;
+    const { data, rules } = await compare(db, manifest, expected);
+    const wrong = expected ? data : [...data, ...rules];
+    if (wrong.length) throw new Error(`Loaded, but not the same as the backup:\n${wrong.join('\n')}`);
+    return expected ? `Restored. All data of the backup is here and the same. The newer migrations changed this, as they should:\n  ${rules.join('\n  ')}\n` : 'Restored, and the same as the backup. ';
+  } finally { await db.end(); }
 }
 
 /**
@@ -456,7 +571,7 @@ export async function saveIds({ container = CONTAINER, out = FOLDER } = {}) {
 
 async function main() {
   const { values, positionals: [command, path, file] } = parseArgs({
-    allowPositionals: true, options: { container: { type: 'string' }, out: { type: 'string' }, keep: { type: 'string' } } });
+    allowPositionals: true, options: { container: { type: 'string' }, out: { type: 'string' }, keep: { type: 'string' }, 'accept-newer': { type: 'boolean' } } });
   const { container = CONTAINER, out = FOLDER } = values;
   if (command === 'create') {
     const made = await backup({ container, out, keep: values.keep === undefined ? undefined : Number(values.keep) });
@@ -485,11 +600,13 @@ async function main() {
 ${lost.length} were missing without a deletion; the restore brings those back. If accounts were deleted by mistake, take them out of the SQL.`);
     process.stdout.write(afterRestoreSql(left));
   } else if (command === 'restore' && path && values.container) {
-    await restore({ container, path: resolve(path) });
-    const db = await connect(container);
-    const found = await differences(db, await readManifest(resolve(path))).finally(() => db.end());
-    if (found.length) throw new Error(`Loaded, but not the same as the backup:\n${found.join('\n')}`);
-    console.log('Restored, and the same as the backup. Now run the SQL of `after-restore` before anyone uses it.');
+    const target = { container, path: resolve(path), newer: values['accept-newer'] };
+    const lost = lostText(await restore(target));
+    const text = await confirmRestored(target);
+    if (lost) {
+      console.error(text + lost);
+      process.exitCode = 2;
+    } else console.log(`${text}Now run the SQL of \`after-restore\` before anyone uses it.`);
   } else {
     console.error(usage);
     process.exitCode = 2;

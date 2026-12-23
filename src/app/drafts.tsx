@@ -22,7 +22,7 @@ export default function Drafts() {
   const title = (draft: Draft) => {
     if (draft.kind === 'answer') return 'An answer';
     const person = draft.connectionId && connections?.find((c) => c.id === draft.connectionId);
-    return `A ${draft.kind}${person ? ` for ${nameOf(person)}` : ''}`;
+    return `A ${draft.kind}${person ? ` for ${nameOf(person)}` : ', not addressed yet'}`;
   };
   return (
     <Page title={onlyQuestions ? 'Question drafts' : 'Drafts'}>

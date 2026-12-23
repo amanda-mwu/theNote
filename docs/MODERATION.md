@@ -78,6 +78,16 @@ A suspended person, or one locked by a store age signal, can appeal in the app. 
 is more than one; otherwise the owner re-reads it after a day. `uphold` keeps the restriction in place and
 `overturn` lifts it, for suspensions and age locks alike.
 
+## An address that is refused because of the age rules
+Someone may write that the app asks for a guardian, or refuses them, although they are old enough: a child, or an account the store called a
+teen's, used that mailbox in the last 12 months. The app does not say this, and neither do we: only that we have looked into it. Let them write from that very address, so that
+you know the mailbox is theirs. If you believe them, the owner runs this in the database (hosted: SQL editor):
+
+```sql
+delete from private.age_locked_addresses where email_hash = private.email_hash('<address>');
+```
+`DELETE 1` means the lock is gone and they can join now. `DELETE 0` means there was none: a guardian may have enrolled the address, which ends by itself after 30 days.
+
 ## Must be in place before launch
 - [ ] A named moderator, a backup, and a daily check including weekends
 - [ ] A named child safety contact with a monitored address

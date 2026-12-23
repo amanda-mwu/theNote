@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
-import { imagesFor } from '../../scripts/backup.mjs';
+import { imagesFor, lostText, otherRules } from '../../scripts/backup.mjs';
 
 const scripts = resolve(import.meta.dirname, '../../scripts');
 const run = (script, args, env = {}) => {
@@ -59,4 +59,32 @@ test('the versions come from the backup; one that names none gets the pilot\'s',
   assert.match(pilot.db, /\/postgres:17\./);
   assert.match(pilot.auth, /\/gotrue:v2\./);
   assert.deepEqual(await imagesFor({ images: { db: nowhere.db, auth: null } }), { db: nowhere.db, auth: pilot.auth });
+});
+
+test('a server with other migrations than the backup: what to do, in plain words', () => {
+  const manifest = { made_at: '2026-01-01T00:00:00.000Z', migrations: ['1', '2'] };
+  assert.equal(otherRules(manifest, ['1', '2']), null);
+  assert.equal(otherRules(manifest, null), null);
+  assert.equal(otherRules({ ...manifest, migrations: null }, ['1']), null);
+  const newer = otherRules(manifest, ['1', '2', '3'], ['column private.letters.mood: not in the backup']);
+  assert.match(newer, /^Nothing was loaded; the backup is fine\. This server is newer[^]*\n {2}3\n[^]*--accept-newer[^]*column private\.letters\.mood\.$/);
+  assert.match(newer, /Only if you know that these files add no rows to existing tables, fill no columns and change no existing rows/);
+  const risky = otherRules(manifest, ['1', '2', '3'], [], { rows: ['private.rate_limits'], columns: ['private.letters.mood'] });
+  assert.match(risky, /Rather not here: private\.rate_limits already holds other rows[^]*whether they fill these new columns: private\.letters\.mood/);
+  // A filled table that refers to an old one would stop the loading half-way.
+  const linked = otherRules(manifest, ['1', '2', '3'], [], { links: [{ from: 'private.moods', to: 'private.stamps' }] });
+  assert.match(linked, /Take the first way:[^]*cannot be used here: these files filled private\.moods, which refers to private\.stamps/);
+  assert.doesNotMatch(linked, /repeat this command with --accept-newer/);
+  // Lacking one cannot be accepted.
+  for (const have of [['1'], ['1', '3']]) {
+    const older = otherRules(manifest, have);
+    assert.match(older, /^Nothing was loaded; the backup is fine\. This server is too old[^]*\n {2}2\n/);
+    assert.doesNotMatch(older, /accept-newer/);
+  }
+});
+
+test('what a newer server lost by loading a backup is said, and nothing when nothing was', () => {
+  assert.equal(lostText({ rows: [], columns: [] }), '');
+  const text = lostText({ rows: ['private.rate_limits (1)'], columns: ['private.letters.mood'] });
+  assert.match(text, /WARNING[^]*gone[^]*private\.rate_limits \(1\)\n[^]*private\.letters\.mood\n[^]*let nobody in/);
 });

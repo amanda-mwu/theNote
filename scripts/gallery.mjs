@@ -89,7 +89,7 @@ writeFileSync(join(out, 'index.html'), `<!doctype html>
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>The Note: every screen</title>
+<title>The Note, screen by screen</title>
 <style>
   :root { color-scheme: light dark; --page: #faf5ec; --ink: #3b2f2a; --quiet: #75655c; --line: #e2d6c5 }
   @media (prefers-color-scheme: dark) { :root { --page: #1f1b1a; --ink: #f3eadf; --quiet: #b9a99c; --line: #423a36 } }
@@ -102,8 +102,8 @@ writeFileSync(join(out, 'index.html'), `<!doctype html>
   img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 14px }
   figcaption, p { color: var(--quiet) } figcaption { margin-top: 8px }
 </style>
-<h1>The Note: every screen</h1>
-<p>Taken on an Android phone, light and dark. All people and letters are made up. Select a picture to see it larger.</p>
+<h1>The Note, screen by screen</h1>
+<p>Taken on a virtual Android phone, light and dark. Rare pages, such as a paused account, are left out. All people and letters are made up. Select a picture to see it larger.</p>
 <nav aria-label="Sections">${SECTIONS.map(([title]) => `<a href="#${slug(title)}">${text(title)}</a>`).join('')}</nav>
 ${SECTIONS.map(([title, screens]) => `<h2 id="${slug(title)}">${text(title)}</h2>
 <div class="screens">

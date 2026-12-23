@@ -142,8 +142,7 @@ export default function Home() {
         ListHeaderComponent={
           <View style={styles.header}>
             <HomeNotices />
-            {freshAnswers.slice(0, 3).map(({ letter }) => <AnswerCard key={letter.id} letter={letter} name={people.name(letter.other_id)} onOpen={onOpen} />)}
-            {/* One line, so the letters themselves start as high as possible. */}
+            {/* One line, so the letters themselves start as high as possible. Answers come after it, next to the other envelopes. */}
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.strip} contentContainerStyle={styles.stripRow}>
               <Chip icon="send" label="Sent" onPress={() => router.push(routes.sent)} />
               <Chip icon="edit" label={drafts?.length ? `Drafts (${drafts.length})` : 'Drafts'} onPress={() => router.push(routes.drafts)} />
@@ -162,6 +161,7 @@ export default function Home() {
                 </>
               ) : null}
             </ScrollView>
+            {freshAnswers.slice(0, 3).map(({ letter }) => <AnswerCard key={letter.id} letter={letter} name={people.name(letter.other_id)} onOpen={onOpen} />)}
             {hasQuiet ? (
               <ListRow
                 icon="bellOff" title="Quiet people" subtitle={quietOpen ? undefined : 'Letters from people you keep quiet'}

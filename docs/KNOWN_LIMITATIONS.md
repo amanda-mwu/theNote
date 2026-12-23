@@ -28,6 +28,7 @@ This is the only list. Other documents point here.
 - **Someone whom the store's age signal lowers can come back as an adult** with another mailbox, or with an address the account gave up before the signal.
   The signal lowers them again if the phone still shares it.
 - **A child who leaves stays locked for 12 months**, also when they turn 13 in that time. Support can lift it.
+- **Whoever owns a mailbox that a child or a lowered account used before** may be refused for up to 12 months. Support can lift it.
 - **A guardian can start the 30-day waiting period again** by removing a child's enrolment and giving consent once more.
 - **A child may stay locked for up to a year after turning 13** if the phone's store keeps reporting the old age range. An appeal lifts it.
 - **The app switcher can show an open letter** when someone goes there straight from it: Android 13 and later hide it only once the app has been left,

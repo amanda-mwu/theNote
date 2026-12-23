@@ -98,7 +98,7 @@ unlocked phone, a store reviewer, a moderator, the operator. The app itself is n
 ## Decided
 - An address a guardian enrolled cannot join as a teen or adult. So any guardian can hold up an address for 30 days. Enrolling it again does not extend
   that; removing the enrolment and starting over with a new consent does. It also stops a child who turned 13 before joining. Support resolves it.
-- An address of a child who left stays locked for 12 months, also when the child turns 13 in that time. Support can remove the row in `private.age_locked_addresses`.
+- An address of a child who left stays locked for 12 months, also when the child turns 13 in that time. Support can lift it, see `MODERATION.md`.
 - A minor who uses an adult's code is told so and has to confirm before the adult hears of it.
 - Nothing can be sent to a suspended person; the writer sees an ended connection, without the reason.
 
@@ -117,12 +117,15 @@ Reviewed one by one on 2026-12-23, together with the "Accepted" list in [KNOWN_L
 | Removing a letter or warning someone can hint at a report | Low | An action that works can be noticed | No | The writer may guess who reported | Accept; `MODERATION.md` tells moderators to weigh it |
 | An adult can conclude that someone is 12 from an accepted request without a connection | Low | The guardian has to agree first | Yes | Only once age 12 opens | Before that: tell every sender that a connection can take a while |
 | The age lock knows the addresses an account had while it was locked, not an address of the same person that the account never had | Low | Without identity checks nobody can know it | No | A locked child or teen can join as someone older with another mailbox, until the store or a guardian says otherwise | Accept |
+| Two locked accounts used the same address one after the other: when the second one's lock ends by birthday, appeal or the guardian's deletion, that address is free for the first one too | Low | One row for each address, and one mailbox is mostly one person | Yes | A locked child or teen can join as someone older with an address that somebody now older has used since | Accept |
+| Whoever owns a mailbox that a locked account used before is refused as well | Low | The server cannot tell the child from the owner of the mailbox | No | A few support requests | Accept. Support lifts it (`MODERATION.md`) |
 | A child who left stays locked for 12 months, also past 13 | Low | Otherwise leaving would lift the lock | Yes | A few support requests | Keep the date of the 13th birthday with the hash and end the lock then |
 | A guardian can hold up an address by enrolling it again | Low | Guardians must be able to start over | Yes | A nuisance for one address; needs a paid or checked consent each time | Accept. Support removes it |
 | A child can stay locked after 13 while the store reports an old age | Low | The store's word can only lower | No | An appeal is needed | Accept |
 | An account can move to a locked or refused address | Low | It already existed, so it gains nothing | Yes | None known | Accept |
 | A guardian sees name and age group of someone their child asked, and that the request ends when that account is deleted | Low | The guardian decides about that person | No | Shows no other action of that person | Accept |
 | A legal hold keeps the address from the day it began | Low | Evidence should not change | Yes | A later address is missing from the hold | Accept. A child-safety report follows the change by itself |
+| On the day someone's age group changes, their first call can meet two other calls in a circle; so can a child who finishes joining a month late during the daily clean-up. The database cancels one of them. Seen 4 times in 400 rounds built to provoke it | Low | Nothing is lost or half done, and trying again works. More locks would bring new circles | Yes | Rarely a "please try again"; if it hits the daily clean-up, that day's run is undone and the next one makes up for it | Accept. Watch that the daily clean-up succeeds |
 | Whoever knows the review password can delete the review account. Changing the password is closed. Tested | Low | A made-up account without real letters | Yes | Store reviewers are locked out until it is made again | Accept |
 | `seed.sql` does not refuse a new, empty hosted project | Low | It never runs by itself | Partly | Test consent would count, so age 12 would be open | Check `environment = 'production'` after every deployment |
 | Drafts are lost when another device ends the session | Low | A lost phone must be wiped | No | Lost drafts, no exposure | Accept; the app warns first |
