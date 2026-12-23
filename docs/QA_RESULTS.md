@@ -1,63 +1,81 @@
 # Test results
 
-2026-12-23. Server code `d7fa1e5`, app code `d61a49a` (unchanged since), test build `app-release.apk` of that code (SHA-256 `3833070c…fa60e6c8`),
-local server only.
-How to repeat each check: [TESTING.md](TESTING.md).
+2026-12-23, on the code of the commit that contains this file. Local server only, no real people.
+How to repeat each check: [TESTING.md](TESTING.md). GitHub repeats the automated ones, also the live tests, on every push:
+<https://github.com/amanda-mwu/theNote/actions>.
 
 ## Automated
 
 | Check | Passed | Failed | Skipped |
 |---|---|---|---|
-| App tests: rules, storage, sync, outbox, search, screens | 356 | 0 | 0 |
-| App against the real local server | 12 | 0 | 0 |
-| Database: access, functions, concurrency, retention, attacks | 192 | 0 | 0 |
+| App tests: rules, storage, sync, outbox, search, screens | 576 | 0 | 0 |
+| App against the real local server | 16 | 0 | 0 |
+| Database: access, functions, concurrency, retention, attacks | 215 | 0 | 0 |
+| Backup and restore scripts | 12 | 0 | 0 |
 | Types, lint, database lint | clean | – | – |
 | Expo configuration check | 20 | 0 | 0 |
 | Secret scan of the history | no finding | – | – |
 
-GitHub runs all of these except the live ones on every push: <https://github.com/amanda-mwu/theNote/actions>.
+One full run of the app tests on this day had a single failure whose name was not recorded. More than 20 full runs since were clean.
 
 ## On a phone
-Virtual Pixel 7, Android 16 (API 36), release build. No physical phone and no iPhone has been used.
+Virtual Pixel 7, Android 16 (API 36), release build (SHA-256 `e5eee821…d75311`). **No physical phone has been used.**
 
 | Journey | Result |
 |---|---|
-| First start: welcome, age before email, code, profile, still signed in after closing | Passed |
-| Send a note with a double tap, sign out, another person signs in and opens it | Passed |
-| Question, half an answer, Android back, continue, send | Passed |
-| Write offline, close the app, reopen, reconnect: goes out by itself, once | Passed |
-| Delete the account with a fresh code | Passed |
-| Invitation link, request, accept, block; the blocked person sees no sign of it | Passed |
-| Reminder asks for permission only when turned on, and is scheduled | Passed |
-| CAPTCHA with Cloudflare's test key: shown, cancelled, passed (separate build) | Passed |
+| 01 First start: welcome, age before email, code, profile, still signed in after closing | Passed |
+| 02 Send a note with a double tap: it arrives once; another person signs in and opens it | Passed, also at EDGE speed |
+| 03 Question, half an answer, Android back, continue, send | Passed |
+| 04 Write offline, close the app, reopen, reconnect: goes out by itself, once | Passed |
+| 05 Delete the account with a fresh code | Passed |
+| 06 Invitation link, request, accept, block; the blocked person sees no sign of it | Passed |
+| 07 Reminder asks for permission only when turned on, and is scheduled | Passed |
+| 08 Open, favourite, put away, find by a word; the same on an empty phone; the earned stamp is in the book | Passed |
+| 09 Keep a question for later, answer it offline, the asker reads the answer | Passed |
+| 10 Parent gives test permission, the child joins with the code, writes with the parent, permission is taken back | Passed |
+| CAPTCHA with Cloudflare's test key (separate, earlier build) | Passed |
 
-The seven journeys ran on that build and server; the CAPTCHA one on an earlier build. In the run before, two journeys were cut off when the
-connection to the virtual phone dropped.
-
-The checks below were made on the build before it (`5b7f4f4`). Since then only texts on three screens, the app's settings file and the server changed.
-
-| Check on the phone | Result |
+| Look | Result |
 |---|---|
-| Letters in the app's files | Not readable: database encrypted from its first byte, no letter text, name or address in any file. The search was proven with a control file |
-| After the account ends or signs out | Letters file and all stored keys gone |
-| Phone log | No letter text or address |
-| Permissions | Internet, network state, notifications, start after reboot, vibration, wake lock |
-| 10,000 letters | First download under 40 s, search 0.1 s after typing, reopening 3.5 s (includes the test tool) |
-| Light, dark, 200% text, small phone | Main screens photographed and looked at |
+| 59 screens in light and dark | [Gallery](gallery/index.html) |
+| Tablet upright and sideways, phone sideways, small phone, 200% text; longest name, longest note | Readable, nothing cut off |
+| Phone turned, or app left, while a letter opens | The letter is there afterwards |
+| Start-up picture, light and dark; Tab and Enter on a keyboard | Fine |
+| App switcher (Android 16) | Blank once the app was left; shows an open letter to whoever goes there straight from it |
+| Letters in the app's files, phone log | No letter text, name or address; checked on an earlier build (`5b7f4f4`) |
+| 10,000 letters | First download under 40 s, search 0.1 s after typing; earlier build |
 
-## Store build
+## Archive speed
+On this computer (Intel i5-14400F, Windows 11, Node 24, SQLite without encryption), not on a phone: `node scripts/measure-archive.mjs`.
+
+| Letters | First page | Slowest search | Storing all of them once | Size |
+|---|---|---|---|---|
+| 1,000 | 0.2 ms | 0.7 ms | 0.15 s | 1.6 MB |
+| 10,000 | 0.2 ms | 15 ms | 1.5 s | 15.7 MB |
+| 50,000 | 0.2 ms | 73 ms | 7.3 s | 78 MB |
+
+## iPhone
 | Check | Result |
 |---|---|
-| Android App Bundle, the format Google Play takes, test variant | Builds |
-| Production variant without a CAPTCHA key, or with example addresses | Refused, as intended |
-| Production variant with real values | Not built: the values don't exist yet |
+| Unsigned release build for the simulator, on GitHub's Macs | Builds; app has its privacy manifest and code |
+| Install, open, still running after 25 s in the simulator | Passed on `8c54e57` |
+| Tap through welcome, age and email page | Not run yet: GitHub had no free Mac for the later runs. It is tried again with every push |
+| Signed build, real iPhone, VoiceOver | Not run: needs an Apple developer account |
+
+## Pilot, backup, store
+| Check | Result |
+|---|---|
+| Pilot server: start, safety checks, two made-up people write to each other, stop | Passed |
+| Pilot app: built for the address in the Wi-Fi, signed with its own key; key survives `erase` | Passed |
+| Backup, server erased, restored from the folder alone, everything compared | Passed; 17 of 17 deliberate faults noticed |
+| Android App Bundle, the format Google Play takes, test variant | Builds (earlier commit) |
+| Production build without real values | Refused, as intended |
 
 ## Not executed
 | What | Why |
 |---|---|
-| Anything on iOS | Needs an Apple account and a Mac or cloud build |
-| A physical Android phone, older Android versions, tablets | None connected |
-| Hosted server, real email delivery, backups and restore | No hosted project yet |
+| A physical phone, older Android versions | None connected |
+| Hosted server, real email delivery, a backup of the hosted server | No hosted project yet |
 | Real CAPTCHA key, consent provider, store age signals | Need the owner's accounts |
-| Screen reader on a phone | Labels are covered by tests; nobody has listened to TalkBack or VoiceOver yet |
+| Listening to TalkBack and VoiceOver | Needs a person; labels, order and announcements are covered by tests |
 | Daily clean-up on a schedule | Runs only once hosted; the function itself is tested |

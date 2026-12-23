@@ -20,6 +20,8 @@ people in one home is ready ([PILOT.md](PILOT.md)). It is not hosted and not pub
 | Hosted server, email sender, CAPTCHA key | waits for the owner's accounts |
 | Store release | waits for all of the above and the legal texts |
 
+**Who has what:** no engineering task is under way or assigned. All open work is the owner's list below, then the ideas at the end.
+
 ## Steps only the owner can take
 What each open point blocks is listed in [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md).
 
@@ -35,3 +37,9 @@ What each open point blocks is listed in [KNOWN_LIMITATIONS.md](KNOWN_LIMITATION
 | Accept the data agreements of Supabase, Cloudflare and the email sender; write the security program and name its coordinator | [PRIVACY.md](PRIVACY.md) | Release |
 | Appoint a moderator, a second person and a child safety contact; register with NCMEC | [MODERATION.md](MODERATION.md) | Reports are handled |
 | Decide whether and when to open age 12 | [CHILD_SAFETY.md](CHILD_SAFETY.md) | Needs a consent provider and legal review. Recommended: start at 13 |
+
+## Ideas for later, none of them needed for the pilot
+- After opening, keep the envelope with its stamp small below the letter, as a keepsake.
+- A picture of its own for "Not quite yet" (under 12).
+- The web page for invitation links, together with the first hosted server.
+- The rare circle of locks on a birthday, see [SECURITY.md](SECURITY.md), once the pilot has shown how people use the app.
