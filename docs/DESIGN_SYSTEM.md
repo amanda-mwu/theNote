@@ -58,7 +58,7 @@ around a FlatList and `insideTabs` on tab screens. `Header` takes `onBack` or `o
 </Screen>
 ```
 
-**Letters.** `LetterPaper` shows `greeting`, `body`, `signature` or any children; `variant="question"` sets the words larger.
+**Letters.** `LetterPaper` shows `greeting`, `body`, `signature` or any children.
 `EnvelopeCard` is the list item: pass `caption` ("A note from"), `name`, a formatted `date`, `opened`, and `status` with
 `statusIcon`. It builds its own spoken label. The status is always the reader's own state, never the other person's.
 

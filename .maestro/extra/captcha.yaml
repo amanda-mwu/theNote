@@ -1,0 +1,21 @@
+# Only for a build with Cloudflare's interactive test key: 3x00000000000000000000FF.
+appId: ${APP_ID}
+tags: [captcha]
+---
+- launchApp: { clearState: true, clearKeychain: true }
+- extendedWaitUntil: { visible: "I have an account", timeout: 20000 }
+- tapOn: "I have an account"
+- tapOn: "Email"
+- inputText: "theo@example.com"
+- hideKeyboard
+- tapOn: "Email me a code"
+- waitForAnimationToEnd: { timeout: 6000 }
+- takeScreenshot: { path: "shots/captcha-asked" }
+- tapOn: "Cancel"
+- waitForAnimationToEnd: { timeout: 2000 }
+- assertNotVisible: "Check your email"
+- takeScreenshot: { path: "shots/captcha-cancelled" }
+- tapOn: "Email me a code"
+- waitForAnimationToEnd: { timeout: 6000 }
+- tapOn: { text: "Verify you are human.*" }
+- extendedWaitUntil: { visible: "Check your email", timeout: 20000 }
