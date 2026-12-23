@@ -39,9 +39,17 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: xcodebuild -version && xcrun simctl list runtimes
+      # The same app is not built twice: a change of the taps alone uses the finished one.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        id: built
+        with:
+          path: build/Build/Products/Release-iphonesimulator
+          key: ios-${{ matrix.arch }}-${{ hashFiles('src/**', 'assets/images/**', 'assets/fonts/**', 'plugins/**', 'app.config.ts', 'package-lock.json') }}
       - name: Native project and pods
+        if: steps.built.outputs.cache-hit != 'true'
         run: npx expo prebuild --platform ios --no-install --clean && cd ios && pod install
       - name: Build without signing
+        if: steps.built.outputs.cache-hit != 'true'
         run: |
           workspace=$(ls -d ios/*.xcworkspace)
           xcodebuild -workspace "$workspace" -scheme "$(basename "$workspace" .xcworkspace)" -configuration Release \
@@ -49,6 +57,11 @@ jobs:
             CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= > xcodebuild.log 2>&1 \
             || { grep -E "error:|BUILD" xcodebuild.log | sort -u | head -40; exit 1; }
           tail -3 xcodebuild.log
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        if: steps.built.outputs.cache-hit != 'true'
+        with:
+          path: build/Build/Products/Release-iphonesimulator
+          key: ios-${{ matrix.arch }}-${{ hashFiles('src/**', 'assets/images/**', 'assets/fonts/**', 'plugins/**', 'app.config.ts', 'package-lock.json') }}
       - name: Look inside the app
         run: |
           app=$(ls -d build/Build/Products/Release-iphonesimulator/*.app)
@@ -72,12 +85,20 @@ jobs:
           echo "8ec4d45b57d8fe1cabac5063fba93fe8badd1b0768a01918be2c192b28b96500  maestro.zip" | shasum -a 256 -c -
           unzip -q maestro.zip -d "$RUNNER_TEMP"
           export JAVA_HOME="${JAVA_HOME_21_arm64:-${JAVA_HOME_21_X64:-$(/usr/libexec/java_home -v 17+)}}"
-          "$RUNNER_TEMP/maestro/bin/maestro" test -e APP_ID=dev.thenote.app.preview --test-output-dir shots/journey .maestro/ios/first-pages.yaml
+          "$RUNNER_TEMP/maestro/bin/maestro" test -e APP_ID=dev.thenote.app.preview --test-output-dir shots/journey .maestro/ios/first-pages.yaml > taps.log 2>&1 && { cat taps.log; exit 0; }
+          # GitHub shows logs only to people who are signed in, but this line to everybody. There is nobody's data in it.
+          cat taps.log
+          { tail -25 taps.log; echo "On the screen:"; "$RUNNER_TEMP/maestro/bin/maestro" hierarchy 2>/dev/null \
+            | grep -oE '"(accessibilityText|text|value)" *: *"[^"]+"' | sort -u | head -40; } > why.txt || true
+          echo "::error title=Tap-through::$(python3 -c "print(open('why.txt', errors='replace').read().replace('%', '%25').replace(chr(13), '').replace(chr(10), '%0A')[:6000])")"
+          exit 1
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: ios-simulator-${{ matrix.arch }}
           path: |
             shots
+            taps.log
+            why.txt
             xcodebuild.log
           retention-days: 7
