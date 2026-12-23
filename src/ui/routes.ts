@@ -1,0 +1,56 @@
+import type { Href } from 'expo-router';
+
+import type { LetterKind } from '@/domain/limits';
+
+function to(path: string, query: object = {}): Href {
+  const parts = Object.entries(query).flatMap(([key, value]) =>
+    value ? [`${key}=${encodeURIComponent(String(value))}`] : [],
+  );
+  return (parts.length > 0 ? `${path}?${parts.join('&')}` : path) as Href;
+}
+const id = encodeURIComponent;
+
+export type SettingsPage =
+  | 'account' | 'devices' | 'appearance' | 'notifications' | 'accessibility' | 'privacy' | 'blocked' | 'export' | 'delete'
+  | 'reports';
+
+/** Every address in the app. People are always named by user id (`Connection.user_id`, `letter.other_id`). */
+export const routes = {
+  home: to('/'),
+  questions: to('/questions'),
+  /** Without `person` the archive keeps whatever was searched last. */
+  archive: (options: { person?: string } = {}) => to('/archive', options),
+  people: to('/people'),
+
+  /** `prompt` is the id of a writing idea. `draft` opens a saved draft and wins over the rest. */
+  write: (options: { to?: string; kind?: LetterKind; prompt?: string; draft?: string } = {}) => to('/write', options),
+  letter: (letterId: string) => to(`/letter/${id(letterId)}`),
+  answer: (letterId: string) => to(`/answer/${id(letterId)}`),
+  drafts: to('/drafts'),
+  sent: to('/sent'),
+  practice: to('/practice'),
+
+  person: (userId: string) => to(`/person/${id(userId)}`),
+  addPerson: to('/add-person'),
+  invite: (code: string) => to(`/invite/${id(code)}`),
+  report: (options: { person: string; letter?: string } | { request: string }) => to('/report', options),
+  stamps: to('/stamps'),
+  personalize: to('/personalize'),
+  help: to('/help'),
+
+  settings: to('/settings'),
+  settingsPage: (page: SettingsPage) => to(`/settings/${page}`),
+
+  family: to('/family'),
+  familyStart: to('/family/start'),
+  child: (enrollmentId: string) => to(`/family/${id(enrollmentId)}`),
+  childExport: (enrollmentId: string) => to(`/family/${id(enrollmentId)}/export`),
+  childDelete: (enrollmentId: string) => to(`/family/${id(enrollmentId)}/delete`),
+
+  age: to('/age'),
+  tooYoung: to('/too-young'),
+  askParent: to('/ask-parent'),
+  email: to('/email'),
+  code: to('/code'),
+  firstSteps: to('/first-steps'),
+} as const;

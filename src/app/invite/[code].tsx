@@ -6,7 +6,7 @@ import { groupCode, readInviteCode } from '@/features/people/codes';
 import { setPendingInvite } from '@/features/people/pendingInvite';
 import { Page, Points, Problem, WaitingPage } from '@/features/settings/parts';
 import { useTask } from '@/features/settings/useTask';
-import { Banner, Button, EmptyState, ErrorState, useToast } from '@/ui/components';
+import { Banner, Button, EmptyState, ErrorState } from '@/ui/components';
 import { routes } from '@/ui/routes';
 import { useBack } from '@/ui/useBack';
 
@@ -27,8 +27,7 @@ export default function InviteScreen() {
   const { state, needsTerms } = useSession();
   const account = useAccount();
   const { run, busy, error } = useTask();
-  const toast = useToast();
-  const [sent, setSent] = useState<{ requestId: string; otherIsAdult: boolean | null }>();
+  const [step, setStep] = useState<'ask' | 'adult' | 'sent' | 'connected'>('ask');
 
   const ready = state === 'ready' && !needsTerms && account !== null;
   useEffect(() => {
@@ -68,7 +67,41 @@ export default function InviteScreen() {
     );
   }
 
-  if (sent) {
+  const redeem = (adultConfirmed: boolean) => () =>
+    run(async () => {
+      const { ok, requestId } = await actions.redeemInvitation(code, { adultConfirmed });
+      if (!ok) setStep('adult'); // a minor and an adult: nothing was sent yet
+      else setStep(requestId === null ? 'connected' : 'sent');
+    });
+
+  if (step === 'adult') {
+    return (
+      <Page title={TITLE}>
+        <EmptyState
+          illustration="guardian"
+          title="This invitation is from an adult. Do you know them in real life?"
+          message="Say yes only if this is someone you and your family know, like a relative or a teacher. Not sure? Ask an adult you trust first. Nothing was sent, and we don’t tell them if you say no."
+        />
+        <Problem message={error} />
+        <Button label="No, don’t connect" disabled={busy} onPress={() => router.replace(routes.people)} />
+        <Button label="Yes, I know them" variant="quiet" loading={busy} onPress={redeem(true)} />
+      </Page>
+    );
+  }
+
+  if (step === 'connected') {
+    return (
+      <Page title={TITLE}>
+        <EmptyState
+          illustration="ownTime" title="You’re already connected"
+          message="You and the person who gave you this code can write to each other."
+          action={{ label: 'See your people', onPress: () => router.replace(routes.people) }}
+        />
+      </Page>
+    );
+  }
+
+  if (step === 'sent') {
     return (
       <Page title={TITLE}>
         <EmptyState
@@ -81,26 +114,6 @@ export default function InviteScreen() {
           }
           action={{ label: 'Done', onPress: () => router.replace(routes.people) }}
         />
-        {/* Only minors are told. */}
-        {sent.otherIsAdult ? (
-          <>
-            <Banner
-              tone="warning" title="The code came from an adult"
-              message="Is that who you expected? If not, take your request back and tell an adult you trust."
-            />
-            <Problem message={error} />
-            <Button
-              label="Take my request back" variant="secondary" loading={busy}
-              onPress={() =>
-                run(async () => {
-                  await actions.cancelRequest(sent.requestId);
-                  toast.show({ message: 'Request taken back.' });
-                  router.replace(routes.people);
-                })
-              }
-            />
-          </>
-        ) : null}
       </Page>
     );
   }
@@ -129,11 +142,7 @@ export default function InviteScreen() {
       <Button
         label={account.profile.age_band === 'adult' ? 'Send request' : 'I know them, send request'}
         icon="send" loading={busy}
-        onPress={() =>
-          run(async () => {
-            setSent(await actions.redeemInvitation(code));
-          })
-        }
+        onPress={redeem(false)}
       />
       <Button label="Not now" variant="quiet" disabled={busy} onPress={back} />
     </Page>

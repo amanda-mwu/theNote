@@ -22,7 +22,7 @@ export const PROMPTS: { id: string; category: PromptCategory; text: string }[] =
   { id: 'm3', category: 'memories', text: 'What did an ordinary Saturday look like when you were little?' },
   { id: 'm4', category: 'memories', text: 'Which day would you live again, exactly as it was?' },
   { id: 'e1', category: 'everyday', text: 'What is one little thing that made you smile today?' },
-  { id: 'e2', category: 'everyday', text: 'What is your favourite part of the day lately?' },
+  { id: 'e2', category: 'everyday', text: 'What is your favorite part of the day lately?' },
   { id: 'e3', category: 'everyday', text: 'What have you been eating, reading or listening to on repeat?' },
   { id: 'e4', category: 'everyday', text: 'What is something you are looking forward to?' },
   { id: 'i1', category: 'imagination', text: 'If we had a free afternoon, what would we do?' },

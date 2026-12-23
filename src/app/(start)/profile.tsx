@@ -1,0 +1,118 @@
+import { useState } from 'react';
+
+import { actions, config, useAge, useSession } from '@/data';
+import { ageBand } from '@/domain/age';
+import type { AvatarId, StationeryId } from '@/domain/catalog';
+import { LIMITS } from '@/domain/limits';
+import { checkText, cleanText } from '@/domain/text';
+import { Problem, Rows, Section, SiteRow } from '@/features/settings/parts';
+import { useTask } from '@/features/settings/useTask';
+import { BirthMonth, birthMonthText, NO_BIRTH_MONTH } from '@/features/start/BirthMonth';
+import { setStartFlow } from '@/features/start/flow';
+import { Guardians, type Offer } from '@/features/start/Guardians';
+import { AvatarPicker, Button, Header, Screen, StationeryPicker, Text, TextField } from '@/ui/components';
+import { useRun } from '@/ui/useRun';
+
+/** When a parent has set this up, the child says first whether that is really their parent. */
+export default function Profile() {
+  const { enrollments } = useSession();
+  const { run, busy } = useRun();
+  const [guardian, setGuardian] = useState<Offer>();
+  // An offer can disappear while the screen is open. Then the question comes back.
+  const agreed = enrollments.find((e) => e.enrollment_id === guardian?.enrollment_id);
+  if (enrollments.length > 0 && !agreed) {
+    return (
+      <Screen header={<Header title="Who looks after you?" />}>
+        <Guardians offers={enrollments} busy={busy} onAccept={setGuardian} onStop={() => void run(actions.signOut)} />
+      </Screen>
+    );
+  }
+  return <AboutYou key={agreed?.enrollment_id} guardian={agreed} onBack={agreed ? () => setGuardian(undefined) : undefined} />;
+}
+
+function AboutYou({ guardian, onBack }: { guardian: Offer | undefined; onBack: (() => void) | undefined }) {
+  const { email } = useSession();
+  // Unknown when the app was closed after the code: the answer is not stored, so it is asked again.
+  const answered = useAge().birthMonth;
+  const [name, setName] = useState(guardian?.display_name ?? '');
+  const [avatar, setAvatar] = useState<AvatarId | null>(null);
+  const [paper, setPaper] = useState<StationeryId>('meadow');
+  const [birth, setBirth] = useState(NO_BIRTH_MONTH);
+  const [checked, setChecked] = useState(false);
+  const [refused, setRefused] = useState(false);
+  const { run, busy, error, clear } = useTask();
+
+  const birthMonth = answered ?? birthMonthText(birth);
+  const nameProblem = checkText(name, LIMITS.displayName);
+  const nameError = { empty_text: 'What should people call you?', too_long: `Please keep it to ${LIMITS.displayName} characters.` };
+
+  const create = () => {
+    setChecked(true);
+    setRefused(false);
+    if (nameProblem || !avatar || !birthMonth) return;
+    const enrollmentId = ageBand(birthMonth) === 'child' ? guardian?.enrollment_id : undefined;
+    void run(
+      async () => {
+        setStartFlow({ welcoming: true });
+        try {
+          await actions.createProfile({ displayName: cleanText(name), avatar, birthMonth, ...(enrollmentId ? { enrollmentId } : {}) });
+        } catch (problem) {
+          setStartFlow({ welcoming: false });
+          throw problem;
+        }
+        // Not worth an error: the paper can be chosen again in the settings.
+        if (paper !== 'meadow') await actions.setPreferences({ stationery: paper }).catch(() => undefined);
+      },
+      (code) => {
+        setRefused(code === 'not_allowed');
+        return code === 'not_allowed';
+      },
+    );
+  };
+  const incomplete = checked && (nameProblem || !avatar || !birthMonth);
+  const contact = config.supportEmail || 'us. You’ll find how under “Help and contact” above';
+  const refusal = `We can’t make an account with this address. If you think that’s a mistake, please write to ${contact}.`;
+
+  return (
+    <Screen
+      header={<Header title="A little about you" onBack={onBack} />}
+      footer={
+        <>
+          <Problem message={refused ? refusal : (error ?? (incomplete ? 'Something is still missing above.' : undefined))} />
+          <Button label="Agree and continue" loading={busy} onPress={create} />
+        </>
+      }
+    >
+      <TextField
+        label="Your name" helper="The people you connect with see this. A first name is plenty." value={name} limit={LIMITS.displayName}
+        error={checked && nameProblem ? nameError[nameProblem] : undefined} autoComplete="given-name" textContentType="givenName"
+        onChangeText={(text) => {
+          clear();
+          setName(text);
+        }}
+      />
+      <Section title="Pick a picture">
+        {checked && !avatar ? <Problem message="Choose the one that feels like you." /> : null}
+        <AvatarPicker value={avatar} onChange={setAvatar} />
+      </Section>
+      {answered ? null : (
+        <Section title="When were you born?" subtitle="Only the month and year. We keep an age group, not your birthday.">
+          <BirthMonth value={birth} onChange={setBirth} error={checked && !birthMonth ? 'Please check the month and year.' : undefined} />
+        </Section>
+      )}
+      <Section title="Your favorite paper" subtitle="You can choose another for every letter.">
+        <StationeryPicker value={paper} onChange={setPaper} />
+      </Section>
+      <Section title="The house rules" subtitle="By continuing you agree to the terms and the guidelines.">
+        <Rows>
+          <SiteRow page="terms" title="Terms of use" icon="note" />
+          <SiteRow page="guidelines" title="Community guidelines" icon="heart" />
+          <SiteRow page="privacy" title="Privacy policy" icon="lock" />
+          <SiteRow page="support" title="Help and contact" icon="help" />
+        </Rows>
+      </Section>
+      <Text variant="caption" tone="muted" align="center">Signed in as {email}</Text>
+      <Button variant="quiet" label="Use a different address" disabled={busy} onPress={() => void run(actions.discardSignup)} />
+    </Screen>
+  );
+}

@@ -1,0 +1,91 @@
+import { useRouter } from 'expo-router';
+import { Tabs, type BottomTabBarProps } from 'expo-router/js-tabs';
+import { StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Icon, type IconName } from '@/art';
+import { Tap, Text } from '@/ui/components';
+import { routes } from '@/ui/routes';
+import { MAX_CONTENT_WIDTH, useTheme } from '@/ui/theme';
+
+const TABS = [
+  { name: 'index', label: 'Home', icon: 'home' },
+  { name: 'questions', label: 'Questions', icon: 'questions' },
+  { name: 'archive', label: 'Archive', icon: 'archive' },
+  { name: 'people', label: 'People', icon: 'people' },
+] as const satisfies readonly { name: string; label: string; icon: IconName }[];
+
+export default function TabsLayout() {
+  return (
+    <Tabs screenOptions={{ headerShown: false }} tabBar={(props) => <TabBar {...props} />}>
+      {TABS.map((tab) => <Tabs.Screen key={tab.name} name={tab.name} options={{ title: tab.label }} />)}
+    </Tabs>
+  );
+}
+
+function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
+  const { colors, shadows, largeText } = useTheme();
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const current = state.routes[state.index]?.name;
+
+  const tab = ({ name, label, icon }: (typeof TABS)[number]) => {
+    const on = name === current;
+    const press = () => {
+      const target = state.routes.find((r) => r.name === name);
+      if (!target) return;
+      const event = emitter.emit({ type: 'tabPress', target: target.key, canPreventDefault: true });
+      if (!on && !event.defaultPrevented) navigateToTab(target.key);
+    };
+    return (
+      <Tap
+        key={name} onPress={press} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: on }}
+        accessibilityShowsLargeContentViewer accessibilityLargeContentTitle={label}
+        style={styles.tab} pressedStyle={{ backgroundColor: colors.surfacePressed }}
+      >
+        <Icon name={icon} size={largeText ? 32 : 25} color={on ? colors.primary : colors.inkMuted} tint={on ? colors.primarySoft : undefined} />
+        {/* Five targets share the width of a phone, so the words stop growing early and the icons grow instead. */}
+        <Text
+          variant="overline" color={on ? colors.primary : colors.inkMuted} numberOfLines={1} maxFontSizeMultiplier={1.1}
+          style={on ? styles.current : null}
+        >
+          {label}
+        </Text>
+      </Tap>
+    );
+  };
+
+  return (
+    <View
+      accessibilityRole="tablist"
+      style={[styles.bar, {
+        backgroundColor: colors.surface, borderTopColor: colors.border, paddingBottom: Math.max(insets.bottom, 6),
+        paddingLeft: insets.left, paddingRight: insets.right,
+      }]}
+    >
+      <View style={styles.row}>
+        {TABS.slice(0, 2).map(tab)}
+        <View style={styles.tab}>
+          <Tap
+            onPress={() => router.push(routes.write())} accessibilityLabel="Write"
+            accessibilityHint="Starts a new note or question"
+            accessibilityShowsLargeContentViewer accessibilityLargeContentTitle="Write"
+            style={[styles.write, { backgroundColor: colors.primary, boxShadow: shadows.raised }]}
+            pressedStyle={{ backgroundColor: colors.primaryPressed }}
+          >
+            <Icon name="write" size={30} color={colors.onPrimary} />
+          </Tap>
+        </View>
+        {TABS.slice(2).map(tab)}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  bar: { borderTopWidth: 1, alignItems: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center', width: '100%', maxWidth: MAX_CONTENT_WIDTH },
+  tab: { flex: 1, minWidth: 0, minHeight: 60, alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: 14 },
+  current: { textDecorationLine: 'underline' },
+  write: { width: 58, height: 58, borderRadius: 29, marginTop: -18, alignItems: 'center', justifyContent: 'center' },
+});

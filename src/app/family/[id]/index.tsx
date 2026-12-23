@@ -19,6 +19,7 @@ export default function ChildScreen() {
   const router = useRouter();
   const { loading, child, ref } = useChild();
   const [withdrawing, setWithdrawing] = useState(false);
+  const [releasing, setReleasing] = useState(false);
   if (loading) return <WaitingPage title="" />;
   if (!child || !ref) return <ChildMissing />;
   const { name } = ref;
@@ -59,6 +60,12 @@ export default function ChildScreen() {
           {allowed ? (
             <ListRow title="Take back permission" icon="block" tone="danger" onPress={() => setWithdrawing(true)} />
           ) : null}
+          {joined && !allowed ? (
+            <ListRow
+              title="Release this account" subtitle="So another parent or guardian can look after it" icon="people"
+              onPress={() => setReleasing(true)}
+            />
+          ) : null}
           <ListRow
             title={joined ? `Delete ${name}’s account` : 'Delete what I entered'} icon="trash" tone="danger"
             onPress={() => router.push(routes.childDelete(child.enrollment_id))}
@@ -66,6 +73,7 @@ export default function ChildScreen() {
         </Rows>
       </Section>
       <WithdrawDialog id={ref.id} name={name} visible={withdrawing} onClose={() => setWithdrawing(false)} />
+      <ReleaseDialog id={ref.id} name={name} visible={releasing} onClose={() => setReleasing(false)} />
     </Page>
   );
 }
@@ -179,6 +187,33 @@ function ChildInvitation({ childId, name }: { childId: string; name: string }) {
         onPress={() => run(async () => setInvitation(await actions.childCreateInvitation(childId)))}
       />
     </View>
+  );
+}
+
+function ReleaseDialog({ id, name, visible, onClose }: { id: string; name: string; visible: boolean; onClose: () => void }) {
+  const router = useRouter();
+  const toast = useToast();
+  const { run, busy, error, clear } = useTask();
+  const close = () => {
+    clear();
+    onClose();
+  };
+  return (
+    <ConfirmDialog
+      visible={visible} title={`Release ${name}’s account?`}
+      message={`Another parent or guardian can then give permission and look after it, if ${name} agrees. You won’t be able to manage it, get a copy or delete it anymore. If you want a copy, get it first.`}
+      confirmLabel="Release account" tone="danger" loading={busy} onCancel={close}
+      onConfirm={() =>
+        run(async () => {
+          await actions.childRelease(id);
+          close();
+          toast.show({ message: `Done. Another guardian can look after ${name}’s account now.` });
+          router.replace(routes.family);
+        })
+      }
+    >
+      <Problem message={error} />
+    </ConfirmDialog>
   );
 }
 
