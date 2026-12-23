@@ -25,7 +25,8 @@ This is the only list. Other documents point here.
 - **An address can be tested for an account** through the sign-in service's own endpoints. CAPTCHA and rate limits slow it down.
 - **A suspended person can come back** with another email address.
 - **Moderation can hint at a report.** When a moderator removes a letter it also leaves the sender's mailbox, and a warning is shown to the person warned.
-- **An adult account that the store's age signal lowered to teen can leave and join again as an adult.** The signal lowers it again if the phone still shares it.
+- **Someone whom the store's age signal lowers can come back as an adult** with another mailbox, or with an address the account gave up before the signal.
+  The signal lowers them again if the phone still shares it.
 - **A child who leaves stays locked for 12 months**, also when they turn 13 in that time. Support can lift it.
 - **A guardian can start the 30-day waiting period again** by removing a child's enrolment and giving consent once more.
 - **A child may stay locked for up to a year after turning 13** if the phone's store keeps reporting the old age range. An appeal lifts it.

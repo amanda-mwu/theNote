@@ -14,6 +14,8 @@ A fifth pass on the same day, by a reviewer who had seen none of the earlier rou
 A sixth pass, also on 2026-12-23, attacked the fixes for 21 to 27, the pilot server and the backup scripts on a pilot server of its own. It found 28 to 33.
 Another device in the Wi-Fi was not used: the server was called through its network address from the same computer.
 
+The same reviewer checked the fixes for 28, 29, 31 and 32 at commit `a97e699`. All four are closed. The cover for the app switcher was read, not tried on a phone.
+
 ## What we protect, from whom
 
 | Asset | Threat |
@@ -77,7 +79,7 @@ unlocked phone, a store reviewer, a moderator, the operator. The app itself is n
 | 16 | Low | A contact who is still shown as connected but refuses letters with `not_connected` can only be suspended | Closed: every reply is the same as for an ended connection, for guardians too, and when an accepted request is accepted again |
 | 17 | Low | After purge, connecting again brings back the old connection id and nickname only if the other person had kept letters | Closed: always a new id and no preferences |
 | 18 | Low | A signed-in person can store any phone number on the account through Auth, unchecked. It opens nothing while phone sign-in is off | Closed: blanked on the user, and the copy in `auth.identities` is refused, which undoes the request |
-| 19 | High | A child whose guardian withdrew consent, or an account locked by an age signal, deletes itself and signs up again as a teen with the same address | Closed for the same address: hash kept 12 months, only joining with a guardian works. Another address still works. So does leaving after a signal that lowered an adult to teen |
+| 19 | High | A child whose guardian withdrew consent, or an account locked by an age signal, deletes itself and signs up again as a teen with the same address | Closed for the same address: hash kept 12 months, only joining with a guardian works. Later also for an adult lowered to teen, and for addresses the account had while it was locked. Another address still works |
 | 20 | High | A sender can tell a block from a removal: a request by Note ID that never arrived stayed in their list after they blocked that person or connected again, a delivered one went. The same gap showed a changed Note ID, a hidden or suspended person, and showed a child's guardian that a request was declined or blocked | Closed: every request keeps its real target in the database and is settled by it; old Note IDs keep their owner. `tests/db/promise.test.mjs` compares nine reasons with seven later actions |
 | 21 | High before hosting | An emailed code had six digits. The sign-in service limits wrong tries per network address, not per account, and a wrong try does not use the code up | Closed locally: eight digits, in the local settings and the pilot. The code still survives wrong tries (88 tested). The hosted project needs the setting |
 | 22 | Medium once age 12 opens | A guardian who is suspended, or found to be a minor, in the same moment as they enrol a child keeps that enrolment, and the child can join | Closed: the guardian is checked again after waiting. Tested with both |
@@ -86,11 +88,11 @@ unlocked phone, a store reviewer, a moderator, the operator. The app itself is n
 | 25 | Low | Signed-in people can store free data with their own sign-in record | Closed: only the age group and two yes/no values stay. Sign-up, refresh, sign-in and change of address still work. Tested |
 | 26 | Low | Lowering the age through the store signal needs no fresh code. Someone with an unlocked phone can lock the account, which is then deleted after 30 days unless its owner appeals | Accepted, see below. Tested |
 | 27 | Low, hosted only | Hosted projects switch on services the app does not use (two-step enrolment, realtime, file storage) | **Open.** Switch them off, see "Before release". Not tested. The pilot does not have them |
-| 28 | Medium | Building the Android app copies the whole project folder into the Docker volume `the-note-android-work`: also `backups/` (letters, addresses, hashing key) and `.pilot/` (database password, signing secret). `erase` does not remove them, and the build's downloaded packages can read them while they have internet access | **Open.** Found there: six backups and the trial server's secrets. They are not in the app. Leave both folders out of the copy, hide them from the build and delete the volume once |
-| 29 | Low | The pilot keeps its newest 14 backups however old they are. The privacy policy says deleted data leaves the backups after 7 days | **Open.** Read. Also remove by age |
+| 28 | Medium | Building the Android app copies the whole project folder into the Docker volume `the-note-android-work`: also `backups/` (letters, addresses, hashing key) and `.pilot/` (database password, signing secret). `erase` does not remove them, and the build's downloaded packages can read them while they have internet access | Closed: the build sees empty folders in their place, and an empty file for every `.env` in the main folder. Tested with the shipped mounts, and without them as a control. The copies are gone from the volume |
+| 29 | Low | The pilot keeps its newest 14 backups however old they are. The privacy policy says deleted data leaves the backups after 7 days | Closed: backups of the running server older than 7 days go once the new one is checked. Tested: a failed backup removes nothing, another server's stay. See below for when this does not run |
 | 30 | Low | Behind Docker every device looks like the same address to the pilot, so all share one limit of two sign-in calls a second. The sign-in service sets no limit of its own there. One device can lock everyone out of signing in | Accepted for the pilot, see below. The shared address was seen; a second device is inferred |
-| 31 | Low | The test app is signed with the "Android Debug" certificate, whose key is probably the public one of the template, and is downloaded without encryption. Someone in the Wi-Fi could offer a changed app that installs over the real one | **Open.** The certificate was seen, the origin of its key is inferred. Sign with a key of our own before real letters |
-| 32 | Low | The mail for a change of address reads like a sign-in mail and does not say that the address is about to change, or to what. Other sessions go on afterwards, also a stolen one | **Open.** Tested. Own mail text; end the other sessions |
+| 31 | Low | The test app is signed with the "Android Debug" certificate, whose key is probably the public one of the template, and is downloaded without encryption. Someone in the Wi-Fi could offer a changed app that installs over the real one | Closed: signed with the pilot's own key, made in a container without a network, after the build. Tested: own certificate, the same one the second time. The download is still not encrypted, but Android refuses a changed app over the installed one |
+| 32 | Low | The mail for a change of address reads like a sign-in mail and does not say that the address is about to change, or to what. Other sessions go on afterwards, also a stolen one | Closed: the mail names both addresses and says what to do if it was not you. The app signs out all other devices and says so if that fails. Mail and sign-out tested on the pilot, the app's part read |
 | 33 | Low | Two names can still look the same: a joiner between two emoji or between Arabic letters that do not join, an emoji style mark, hidden tags behind a black flag, a few rare signs, letters of other alphabets | Accepted, see below. Tested |
 
 ## Decided
@@ -110,11 +112,11 @@ Reviewed one by one on 2026-12-23, together with the "Accepted" list in [KNOWN_L
 | Not end-to-end encrypted | Medium | Moderation, recovery and new phones need readable letters | No | The operator, or whoever takes over the server or its key, can read letters | Keep saying so. Few people with access, two-step sign-in for them |
 | An address can be tested for an account (finding 7) | Medium | The sign-in service answers differently | Partly | Someone who knows an address can learn that it has an account | CAPTCHA and hosted limits at launch; our own endpoint in front later |
 | A suspended person returns with another address | Medium | Without identity checks there is no cure | No | Moderation has to act again. They must be accepted by people again | Accept. Blocks and reports are the answer |
-| An adult lowered to teen by the store changes the address, leaves and joins again as an adult with the earlier one. Tested | Low | The lock knows the last address only; without a change of address it holds | Yes | A teen can get adult features until the next signal | Lock the earlier address when a lowered account changes it, before a US release |
+| Someone who changes the address **before** the store lowers them can leave and join again as an adult with the earlier one. Tested. After the signal this is closed: the earlier address is locked too, for 12 months (`…0800_earlier_addresses`) | Low | Closing it would mean keeping the earlier addresses of every adult | Yes, at that price | A teen can get adult features until the next signal | Accept |
 | Lowering the age needs no fresh code (26) | Low | A code would let a child refuse the signal | No | An unlocked phone can cost someone the account; an appeal stops the deletion | Accept. Send an email when an account is locked, once there is a sender |
 | Removing a letter or warning someone can hint at a report | Low | An action that works can be noticed | No | The writer may guess who reported | Accept; `MODERATION.md` tells moderators to weigh it |
 | An adult can conclude that someone is 12 from an accepted request without a connection | Low | The guardian has to agree first | Yes | Only once age 12 opens | Before that: tell every sender that a connection can take a while |
-| The age lock knows the last address and the enrolled one, not those in between | Low | Earlier addresses are not kept | Yes | A child locked by the store can return with an earlier address | As above, before age 12 opens |
+| The age lock knows the addresses an account had while it was locked, not an address of the same person that the account never had | Low | Without identity checks nobody can know it | No | A locked child or teen can join as someone older with another mailbox, until the store or a guardian says otherwise | Accept |
 | A child who left stays locked for 12 months, also past 13 | Low | Otherwise leaving would lift the lock | Yes | A few support requests | Keep the date of the 13th birthday with the hash and end the lock then |
 | A guardian can hold up an address by enrolling it again | Low | Guardians must be able to start over | Yes | A nuisance for one address; needs a paid or checked consent each time | Accept. Support removes it |
 | A child can stay locked after 13 while the store reports an old age | Low | The store's word can only lower | No | An appeal is needed | Accept |
@@ -129,12 +131,17 @@ Reviewed one by one on 2026-12-23, together with the "Accepted" list in [KNOWN_L
 | Someone who says they are a teen can leave and join again as an adult. Tested | Low | The age is what people say; only the store or a guardian contradicts it | Yes | A teen can get adult features, as with a wrong first answer | Decide before a public release whether to keep the address hash here too |
 | A request that comes back after a suspension shows that its sender was suspended | Low | A cancelled one never comes back | No | Shows a decision of the moderators, nothing a recipient did | Accept |
 | Names that look alike (33) | Low | Emoji and some scripts need these characters | Partly | Someone can copy the look of a name | Accept. Nobody connects without a yes; blocks and reports help |
-| The pilot has one shared limit for sign-in (30) | Low | Two people at home. About 1,200 tries for each code of eight digits, or one chance in 80,000 | Partly | None, pilot only. A hosted project has its own limits | Accept. Change "The limits are the real ones" in `PILOT.md` |
+| The pilot has one shared limit for sign-in (30) | Low | Two people at home. About 1,200 tries for each code of eight digits, or one chance in 80,000 | Partly | None, pilot only. A hosted project has its own limits | Accept |
 | Inside the Wi-Fi the pilot is not encrypted | Medium in a shared Wi-Fi | A certificate for a home address is hard to set up | Partly | None: production builds refuse `http` | At home only, as `PILOT.md` says |
+| On Android the app switcher shows an open letter live when someone goes there straight from it. Android 13 and later hide it once the app was left; older versions may not. Read, not tried | Low | Blocking it always would also block screenshots of one's own letters | Partly | Someone who looks at, or holds, the unlocked phone can read that letter | Accept. Offer a "hide in the app switcher" setting if people ask |
+| The password of the pilot's signing key lies beside the key in `.pilot` | Low | Acceptable at home: whoever can read that folder can read the server's secrets as well | Yes | None: a store build must use another key, kept by the store or in a password manager | Accept for the pilot. Never use this key for a published app |
+| Old pilot backups stay when the pilot is not started any more, or after `erase`: a new server does not recognise the old one's | Low | Nothing runs while the pilot is off, and `erase` must not take the last copy | Partly | None, pilot only. Hosted backups expire by themselves | When the pilot ends, delete its folder in `backups/` by hand |
+| Changing the address needs both mailboxes | Low | Otherwise a stolen session could take the account | No | Whoever lost the old mailbox needs a person's help | Accept. Decide how support checks who is asking |
+| Only the app, not the server, stops a version that is too old | Low | It protects against faults, not attackers; the server checks every call anyway | Yes | A changed app can ignore it and gains nothing | Accept. Blocking, reporting, leaving and taking one's data work in an old version too |
 
 Two entries of that list, no push notifications and English only, are not about security.
 
-**Libraries.** `npm audit --omit=dev` lists 24 entries (2 high, none critical) from four packages. The number changes as advisories do. `glob` and `minimatch` belong to build and
+**Libraries.** `npm audit --omit=dev` lists 24 entries (2 high, 22 moderate, none critical; run again on 2026-12-23) from four packages. The number changes as advisories do. `glob` and `minimatch` belong to build and
 test tools and read only our own files. `css-what` and `domutils` come with `react-native-svg` for style sheets inside SVG files, which the app
 does not use. Nobody outside can reach any of them. The offered fix goes back to old major versions; wait for new ones instead.
 
@@ -147,13 +154,13 @@ does not use. Nobody outside can reach any of them. The offered fix goes back to
 - [ ] Hosted project: code-only text in every mail template, no wildcard redirect
 - [ ] Hosted project: hook on, hosted rate limits kept (never push `config.toml`: its limits are for tests), CAPTCHA, `environment = 'production'`
 - [x] Findings 21 to 25 closed (local stack), checked by the reviewer
-- [ ] Findings 28, 29, 31 and 32 closed. 28 before the pilot holds real letters
+- [x] Findings 28, 29, 31 and 32 closed, checked by the reviewer
 - [ ] Every later migration that adds a function checks the rights again. The check in the last migration runs once and misses a moderator function given to signed-in people only
 - [ ] Hosted project: codes of eight digits; two-step enrolment, realtime and file storage off; only the schema `public` in the data API
 - [ ] `consent-webhook` deployed with `--no-verify-jwt`, like `report-alert`; otherwise the provider's calls are refused
 - [ ] `purge_expired()` scheduled and checked; nothing runs it today, so no retention period holds yet
 - [x] On a virtual Android phone: database file unreadable, wipe on sign-out, account switch ([QA_RESULTS.md](QA_RESULTS.md))
-- [ ] The picture in the app switcher: not checked. Nothing in the code hides an open letter there
+- [ ] The picture in the app switcher: covered in the code (`PrivacyCover`, `plugins/private-recents.js`), with the limit named above. Not tried by the reviewer; on an iPhone not at all
 - [ ] The same checks on an iPhone
 - [ ] Store age signals with real accounts. On iOS the code takes an upper bound of 13 as "under 13"; confirm what Apple really sends
 - [ ] Review account made as in `DATABASE.md`; its password is only in the store consoles. Remove the flag when it is not needed

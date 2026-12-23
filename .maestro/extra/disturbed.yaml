@@ -1,0 +1,39 @@
+# Turns the phone and leaves the app while letters open. Needs Mina signed in, a sealed note from Ada or Kit,
+# and a sealed 1,500-character note with the id below, sent in SQL on the local server.
+# A letter must always end up readable, and what was typed must survive.
+appId: ${APP_ID}
+tags: [tour]
+---
+- setOrientation: PORTRAIT
+- launchApp
+- extendedWaitUntil: { visible: "Good (morning|afternoon|evening).*", timeout: 20000 }
+- openLink: "thenote://letter/30000000-0000-4000-8000-000000000001"
+- tapOn: "Note from .*Sealed\\."
+- setOrientation: LANDSCAPE_LEFT
+- extendedWaitUntil: { visible: ".*past the bakery and the old bridge.*", timeout: 8000 }
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: { path: "shots/disturbed-turned" }
+- setOrientation: PORTRAIT
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: { path: "shots/disturbed-turned-back" }
+- scrollUntilVisible: { element: "Put away", speed: 80, timeout: 30000 }
+- takeScreenshot: { path: "shots/disturbed-long-end" }
+- openLink: "thenote:///"
+- scrollUntilVisible: { element: "A note from.*Ada.*|A note from.*Kit.*" }
+- tapOn: "A note from.*Ada.*|A note from.*Kit.*"
+- tapOn: "Note from .*Sealed\\."
+- pressKey: Home
+- launchApp: { stopApp: false }
+- extendedWaitUntil: { visible: "Put away", timeout: 10000 }
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: { path: "shots/disturbed-left" }
+- openLink: "thenote://write"
+- setOrientation: LANDSCAPE_LEFT
+- scrollUntilVisible: { element: "Your note" }
+- tapOn: "Your note"
+- inputText: "Written lying on the sofa."
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: { path: "shots/disturbed-write" }
+- setOrientation: PORTRAIT
+- extendedWaitUntil: { visible: ".*lying on the sofa.*", timeout: 5000 }
+- hideKeyboard

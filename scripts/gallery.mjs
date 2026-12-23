@@ -20,7 +20,7 @@ const SECTIONS = [
   ]],
   ['Finding each other', [
     ['add-person', 'Add someone'], ['invitation', 'An invitation'], ['invite-received', 'Opening an invitation'],
-    ['request', 'A request to connect'], ['people', 'People'], ['person', 'One person'],
+    ['request', 'A request to connect'], ['people', 'People'], ['person', 'One person'], ['just-for-you', 'What only you see'],
   ]],
   ['Leaving a note', [
     ['home', 'Home'], ['write', 'Writing'], ['envelope', 'Paper, envelope and stamp'], ['confirm', 'Before it goes'],

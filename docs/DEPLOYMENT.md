@@ -13,8 +13,9 @@ The CAPTCHA key in part 2 needs that host name. Publish the final texts only whe
 3. Check: `select environment from private.settings` returns `production`.
    Also run the check of the sign-in protections in `RECOVERY.md`.
 4. Dashboard › Authentication:
-   - Email provider on, confirmations on, code length 8, expiry 600 seconds. Paste `supabase/templates/code.html` into **every**
-     email template, so that no mail ever contains a sign-in link.
+   - Email provider on, confirmations on, code length 8, expiry 600 seconds. Paste `supabase/templates/email-change.html` into
+     "Change email address" and `supabase/templates/code.html` into **every other** email template, so that no mail ever contains a sign-in link and
+     nobody moves an account without being told.
    - Hooks › Before user created: `app.before_user_created`.
    - Custom SMTP (Supabase's own sender is for testing only). Set the sending domain's SPF, DKIM and DMARC. Raise the hourly email limit to fit.
    - Rate limits: keep the hosted defaults for verification and sign-in; the high values in `config.toml` are for local tests only.

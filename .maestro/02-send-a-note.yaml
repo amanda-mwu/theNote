@@ -36,6 +36,12 @@ tags: [letters]
 - tapOn: "Note from Mina.*Sealed\\."
 - extendedWaitUntil: { visible: ".*${output.words}.*", timeout: 8000 }
 - takeScreenshot: { path: "shots/02-letter" }
-# The double tap on "Send" made one letter, not two.
 - tapOn: "Back"
 - extendedWaitUntil: { visible: "Good (morning|afternoon|evening).*", timeout: 8000 }
+# The double tap on "Send" made one letter, not two.
+- tapOn: "Archive.*"
+- tapOn: "Search"
+- inputText: ${output.words}
+- hideKeyboard
+- extendedWaitUntil: { visible: "A note from.*Mina.*${output.words}.*", timeout: 15000 }
+- assertNotVisible: { text: "A note from.*Mina.*${output.words}.*", index: 1 }

@@ -19,6 +19,7 @@ Postgres 17 on Supabase. What the functions do is in `CONTRACT.md`; this is how 
 | `…0500_letters_and_sync` | Sending, answering, private state, `sync_letters` |
 | `…0600_family` | Consent, enrolment, guardian controls, store age signal, sign-up hook |
 | `…0700_moderation_retention_deletion` | Export, deletion, moderation, `purge_expired` |
+| `…0800_earlier_addresses` | The age lock also covers addresses used before |
 
 Main tables: `profiles`, `connections` (one row per pair, replaced when they reconnect), `requests`, `retired_note_ids`, `letters` and `answers` (content), `mailbox` (one row
 per person per letter: private state or tombstone), `mailbox_counters`, `consents`, `enrollments`, `reports`,
@@ -58,6 +59,9 @@ per person per letter: private state or tombstone), `mailbox_counters`, `consent
   enrolled; `create_profile` then refuses teens and adults with them. An adult whom a store signal lowered to teen leaves one that refuses
   adults only (`max_band`). It goes when a child joins with a guardian (the account itself says so from then on), when an age appeal is accepted, or after
   12 months. `child_delete` leaves none. It does not end at the 13th birthday: that would mean keeping the birth month of a child who left.
+- The same accounts leave such a hash when they change their address, for 12 months from that day. While the account exists, `user_id` says whose it is:
+  an accepted appeal, the birthday or `child_delete` removes them all, and a new signal tightens them. Afterwards nothing links them.
+  Somebody who is lowered only **after** changing the address keeps the earlier one free; closing that would mean keeping the earlier addresses of every adult.
 - Whether an address is refused is checked in `create_profile`, after the emailed code, so nobody can test other people's addresses.
 - `redeem_invitation`, `create_profile` and `accept_guardian` return a wrong code with HTTP status 400 instead of raising it, so that the attempt stays counted.
   `supabase-js` shows an ordinary error. **Direct SQL callers get the error object as a value.**
@@ -72,7 +76,7 @@ for all of them, for the dashboard and for SQL:
 | `no_user_metadata`, `no_identity_metadata` (on `auth.identities`) | Keep only `age_band` and the two `…_verified` flags of what the client sent; the identity also its own id and address |
 | `no_phone` (on `auth.identities`) | Refuses the copy of a phone number there, which undoes the whole request |
 | `keep_refused` | Keeps the hashed address of a suspended person who is deleted, so that it cannot get a profile again |
-| `follow_address` | Updates the address kept with a `child_safety` report when that person changes theirs |
+| `follow_address` | Updates the address kept with a `child_safety` report when that person changes theirs; locks the earlier address of an account under the age lock |
 | `forget_users` | Notes the id in `private.deletions`; removes the person's rows from `auth.audit_log_entries` |
 
 `postgres` may create triggers on `auth.users` (and `auth.identities`) but not drop or disable them, so a later migration changes the function instead.
@@ -124,7 +128,7 @@ Measured locally with 10,000 letters: 50 pages of 200 in about 0.6–1.2 s (medi
 | Closed reports, decided appeals | 180 days; appeals also with the account |
 | Id and address of someone reported for `child_safety` | With the report |
 | Hashed address of a suspended person | 2 years after the suspension or the deletion, or when the suspension is lifted |
-| Hashed address of a child account, or of one lowered to teen, that was left or purged | 12 months, or as described under Access |
+| Hashed address of a child account, or of one lowered to teen, that was left, purged or moved to another address | 12 months from that day, or as described under Access |
 | Id of an ended account, with the date | 35 days, longer than any backup is kept |
 | Pairing code | When the child joins, after five wrong tries, or with the enrolment |
 | Auth's own log | 30 days, or with the account |

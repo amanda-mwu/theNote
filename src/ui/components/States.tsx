@@ -4,6 +4,7 @@ import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, wi
 import { Icon, Illustration, type IconName, type IllustrationId } from '../../art';
 import { useTheme } from '../theme';
 import { Button, IconButton } from './Button';
+import { useAnnounce } from './Field';
 import { Text } from './Text';
 
 interface Action { label: string; onPress: () => void; loading?: boolean }
@@ -49,6 +50,7 @@ export interface ErrorStateProps {
 }
 
 export function ErrorState({ title = 'Something spilled', message, onRetry, retryLabel = 'Try again', retrying = false, offline = false }: ErrorStateProps) {
+  useAnnounce(`${title}. ${message}`);
   return (
     <View accessibilityLiveRegion="polite">
       <EmptyState
@@ -103,6 +105,7 @@ export interface BannerProps {
 
 export function Banner({ message, title, tone = 'info', icon, action, onDismiss }: BannerProps) {
   const { colors, radii } = useTheme();
+  useAnnounce(tone === 'danger' ? message : undefined);
   const look = {
     info: { bg: colors.infoSoft, ink: colors.onInfoSoft, icon: 'info' },
     success: { bg: colors.successSoft, ink: colors.onSuccessSoft, icon: 'check' },

@@ -7,7 +7,7 @@ ABIS=${ABIS:-arm64-v8a,x86_64}
 
 mkdir -p /work/app && cd /work/app
 # Never the pilot server's secrets or letters; earlier versions of this script copied them.
-rm -rf .pilot backups
+rm -rf .pilot backups test-results
 rsync -a --delete --exclude /.pilot --exclude /backups --exclude /test-results --exclude .git --exclude node_modules --exclude /android --exclude /ios --exclude /dist --exclude .expo --exclude '.env*' /src/ ./
 # Install again only when the lockfile changed; the folder is kept between builds.
 if ! cmp -s package-lock.json /work/installed-lock.json; then

@@ -14,7 +14,7 @@ const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top:
 interface Options {
   band?: AgeBand;
   account?: Partial<Account>;
-  /** Answers of server functions that the fake server doesn't know: a value, or a function of the arguments. */
+  /** Answers of server functions in place of the fake server's: a value, or a function of the arguments and of its reply. */
   replies?: Record<string, unknown>;
   signedOut?: boolean;
 }
@@ -29,7 +29,7 @@ export async function show(screen: ReactElement, { band = 'adult', account = {},
     const reply = await plain(user)(name, args);
     if (!(name in replies)) return reply;
     const own = replies[name];
-    return typeof own === 'function' ? (own as (a: unknown) => unknown)(args) : own;
+    return typeof own === 'function' ? (own as (a: unknown, r: unknown) => unknown)(args, reply) : own;
   };
   const t = makeRuntime(server);
   Object.assign(server.add(ANA, band).account, account);

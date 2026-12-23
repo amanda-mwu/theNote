@@ -33,7 +33,7 @@ encrypted**: the service operator can technically read stored content. Never wri
 | Guardian link, consent status, provider reference | Prove permission | Database | While the child account exists, then 3 years (lawyer to confirm) | Purge |
 | Child's email before first sign-in (hash) | Match the invited child | Database | 30 days if unused | Purge |
 | Pairing code for a child who has not joined | The child can tell the right guardian from a stranger | Database; shown to the guardian only | Until the child joins, five wrong tries, or 30 days | Joining or purge |
-| Address of a deleted child account (keyed hash) | Leaving must not be a way around the age rules | Database | 12 months, or until a child joins with it or an age appeal is accepted. None when the guardian deletes the account | Purge |
+| Address of a child account, or of one the store lowered to teen, once it is deleted or changes its address (keyed hash; until the account is deleted also whose earlier address it is) | Leaving must not be a way around the age rules | Database | 12 months, or until a child joins with it or an age appeal is accepted. An earlier address also only until the birthday that ends the lock. None when the guardian deletes the account | Purge |
 | Address of a suspended person (keyed hash) | Keep them from joining again | Database | 2 years after the suspension or their deletion, or until the suspension is lifted | Purge |
 | Child's data after consent is withdrawn | Allow a mistake to be undone | Database, no access | 30 days, then deleted at the next daily run | Purge |
 | Unused child account | Children's data may not be kept indefinitely | Database | 12 months without use | Purge |
@@ -53,7 +53,8 @@ encrypted**: the service operator can technically read stored content. Never wri
 - Reports and audit rows stay, unlinked from the profile, for the periods above. The exception is a child-safety report: it keeps
   the reported person's account id and email address (the latest one, if they changed it) for as long as the report, so they can be kept out after leaving. A legal hold keeps both people's. Backups age out in 7 days.
 - A keyed hash lets the server recognise an address, not read it. When a child deletes their account, or we delete it for lack of permission or use, a keyed hash of the address stays for 12 months.
-  It only stops that address from joining as a teen or adult. Whoever holds the key can still test an address they already know.
+  The same goes for an account that the store's age range lowered from adult to teen, and for the earlier address when such an account changes it. Adults' earlier addresses are not kept.
+  It only stops that address from joining as someone older. Whoever holds the key can still test an address they already know.
 - Copies someone saved another way, such as a screenshot or export, are outside our control. We say so.
 - People who no longer have the app use `site/delete-account.html`. The operator confirms control of the email first.
 

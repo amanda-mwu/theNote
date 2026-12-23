@@ -31,3 +31,6 @@
 | 27 | Letters are not end-to-end encrypted in the alpha, the beta and the first public release | [E2EE_ASSESSMENT.md](E2EE_ASSESSMENT.md): it would cost people their letters when they lose phone and key, and months of work. The app says so openly |
 | 28 | The pilot runs on its own plain server with a filtered door, not on the development server | That one opens its database to the network with a known password |
 | 29 | No analytics and no crash reporting service | Nothing in the app collects them; adding one changes the privacy forms |
+| 30 | Questions stand on Home too, next to notes | One mailbox to look at; the Questions page sorts them |
+| 31 | Moderation is done from the command line | The brief allows any workflow, and a web console would be one more door to guard |
+| 32 | Opening a letter takes 2.4 seconds and sealing one 3, more than the 200 to 550 ms of a single movement | They are the heart of the app, made of short steps; one tap ends them and reduced motion skips them |

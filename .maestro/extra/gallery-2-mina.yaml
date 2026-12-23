@@ -39,6 +39,7 @@ tags: [gallery]
 - extendedWaitUntil: { visible: "What’s wrong\\?", timeout: 8000 }
 - waitForAnimationToEnd: { timeout: 1500 }
 - takeScreenshot: { path: "shots/${NAME}-report" }
+- runFlow: { file: gallery-page.yaml, env: { PAGE: "questions", SEEN: "Questions", SHOT: "questions" } }
 - openLink: "thenote:///"
 # A question
 - scrollUntilVisible: { element: "A question from.*Theo.*", direction: UP }
@@ -93,7 +94,6 @@ tags: [gallery]
 # Pages
 - runFlow: { file: gallery-page.yaml, env: { PAGE: "drafts", SEEN: "Drafts", SHOT: "drafts" } }
 - runFlow: { file: gallery-page.yaml, env: { PAGE: "sent", SEEN: "Sent", SHOT: "sent-list" } }
-- runFlow: { file: gallery-page.yaml, env: { PAGE: "questions", SEEN: "Questions", SHOT: "questions" } }
 - runFlow: { file: gallery-page.yaml, env: { PAGE: "archive", SEEN: "Archive", SHOT: "archive" } }
 - tapOn: "Search"
 - inputText: "tea"
@@ -106,6 +106,10 @@ tags: [gallery]
 - extendedWaitUntil: { visible: "Write to Theo", timeout: 8000 }
 - waitForAnimationToEnd: { timeout: 1500 }
 - takeScreenshot: { path: "shots/${NAME}-person" }
+- tapOn: "Just for you.*"
+- extendedWaitUntil: { visible: "Nickname.*", timeout: 8000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: { path: "shots/${NAME}-just-for-you" }
 - openLink: "thenote://people"
 - scrollUntilVisible: { element: "Accept", direction: UP }
 - waitForAnimationToEnd: { timeout: 1500 }

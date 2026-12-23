@@ -1,4 +1,4 @@
-# Two new people connect with an invitation link, write, and one blocks the other. The blocked one can't tell.
+# Two new people connect with an invitation link, and one blocks the other. The blocked one can't tell.
 appId: ${APP_ID}
 tags: [people]
 ---

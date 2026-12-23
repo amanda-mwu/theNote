@@ -30,6 +30,8 @@ Apple's simulator and keeps a picture (`.github/workflows/ios.yml`; free while t
 | File | Does |
 |---|---|
 | `tour.yaml` | Photographs the main screens: `NAME=dark npm run test:device -- .maestro/extra/tour.yaml` |
+| `shapes.yaml` | Six pages on another screen size, direction or text size; set it with `adb shell wm size`, `settings put system user_rotation` or `font_scale` first |
+| `disturbed.yaml` | Turns the phone and leaves the app while letters open; see its first lines |
 | `gallery-*.yaml` | Photograph every screen for `docs/gallery`, see the first lines of `scripts/gallery.mjs` |
 | `store.yaml`, `store-mina.yaml` | Take the store pictures |
 | `captcha.yaml` | Needs a build with Cloudflare's test key: `EXPO_PUBLIC_CAPTCHA_SITE_KEY=3x00000000000000000000FF npm run build:android:test` |

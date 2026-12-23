@@ -1,7 +1,7 @@
 export { Text, type TextProps } from './Text';
 export { Tap } from './Tap';
 export { Button, IconButton } from './Button';
-export { CharacterCount, LetterInput, TextArea, TextField } from './Field';
+export { CharacterCount, LetterInput, TextArea, TextField, useAnnounce } from './Field';
 export { Card, Divider, LetterPaper } from './Surface';
 export { EnvelopeCard } from './EnvelopeCard';
 export { Avatar, Chip, ListRow, SectionHeader, SegmentedControl, SwitchRow } from './Rows';

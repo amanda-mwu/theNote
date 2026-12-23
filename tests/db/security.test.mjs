@@ -153,6 +153,23 @@ test('the review password can only be changed in SQL', async () => {
   assert.equal((await http('POST', '/auth/v1/token?grant_type=password', { email, password: other })).status, 200);
 });
 
+test('a sign-in code works for ten minutes and no longer', async () => {
+  const age = (email, minutes) => sql(`update auth.users set confirmation_sent_at = confirmation_sent_at - $2 * interval '1 minute',
+    recovery_sent_at = recovery_sent_at - $2 * interval '1 minute' where email = $1`, [email, minutes]);
+  for (const [minutes, status] of [[9, 200], [11, 403]]) {
+    const email = address();
+    await signInWithCode(email); // so that the next mail is for signing in, not for joining
+    await pause(1100);
+    const since = Date.now() - 100;
+    await http('POST', '/auth/v1/otp', { email, create_user: false });
+    const code = codeIn(await mailTo(email, since));
+    await age(email, minutes);
+    const reply = await http('POST', '/auth/v1/verify', { type: 'email', email, token: code });
+    assert.equal(reply.status, status, `${minutes} minutes`);
+    if (status !== 200) assert.equal(reply.body.error_code, 'otp_expired');
+  }
+});
+
 test('a stolen session cannot move the account to another address', async () => {
   const [email, other] = [address(), address()];
   const token = await signInWithCode(email);
@@ -1311,4 +1328,134 @@ test('my_status names the oldest app that still works, also before there is a pr
     await t.admin();
     await assert.rejects(t.query(`update private.settings set min_app_version = 'latest'`), (e) => e.code === '23514');
   } finally { await t.rollback(); }
+});
+
+const move = async (who) => {
+  const email = address();
+  await sql('update auth.users set email = $2 where id = $1', [who.id, email]);
+  return email;
+};
+const locksOf = (list) => sql(`select max_band, user_id from private.age_locked_addresses where email_hash in (select private.email_hash(e) from unnest($1::text[]) e) order by 1`, [list]);
+
+test('changing the address and leaving is no way around the age lock either', async () => {
+  const guardian = await adult('Guardian');
+  const cases = [
+    ['not_allowed', 'teen', await adult('Lowered'), 15],
+    ['guardian_required', 'child', await adult('Lowered'), 12],
+    ['guardian_required', 'child', await child(guardian)],
+  ];
+  for (const [refusal, band, who, p_max_age] of cases) {
+    if (p_max_age) await rpc(who, 'apply_age_signal', { p_max_age });
+    const used = [who.email, await move(who), await move(who)];
+    assert.deepEqual(await locksOf(used), [{ max_band: band, user_id: who.id }, { max_band: band, user_id: who.id }]);
+    await rpc(withCode(who), 'delete_my_account');
+    assert.deepEqual(await locksOf(used), used.map(() => ({ max_band: band, user_id: null })), 'nothing links them any more');
+    for (const email of used) {
+      await fails(refusal, comeBack({ email }, 30));
+      await removeAgain(email);
+    }
+    if (band === 'teen') assert.equal((await comeBack({ email: used[0] }, 15)).profile.age_band, 'teen');
+    assert.equal(await value(`select count(*)::int from private.age_locked_addresses a where to_jsonb(a)::text ilike '%' || $1 || '%'`, [used[0]]), 0);
+    // Twelve months, no more and no less.
+    const age = (email, period) => sql('update private.age_locked_addresses set created_at = now() - $2::interval where email_hash = private.email_hash($1)', [email, period]);
+    await age(used[0], '12 months 1 day');
+    await age(used[1], '11 months 28 days');
+    await purge();
+    await removeAgain(used[0]);
+    assert.equal((await comeBack({ email: used[0] }, 30)).profile.age_band, 'adult');
+    await fails(refusal, comeBack({ email: used[1] }, 30));
+  }
+});
+
+test('through the auth service, a locked account changes its address like anyone else, and the earlier one is locked', async () => {
+  const replies = [];
+  for (const lowered of [false, true]) {
+    const [email, next] = [address(), address()];
+    const token = await signInWithCode(email);
+    await api(token, 'create_profile', { p_display_name: 'Mover', p_avatar: 'owl', p_birth_month: born(40), p_terms_version: TERMS });
+    if (lowered) assert.equal((await api(token, 'apply_age_signal', { p_max_age: 15 })).status, 200);
+    await pause(1100);
+    const since = Date.now() - 100;
+    const seen = [(await http('PUT', '/auth/v1/user', { email: next }, token)).status];
+    for (const e of [email, next]) {
+      const { status, body } = await http('POST', '/auth/v1/verify', { type: 'email_change', email: e, token: codeIn(await mailTo(e, since)) });
+      seen.push(status, Object.keys(body).sort());
+    }
+    replies.push(seen);
+    assert.equal(await value('select count(*)::int from auth.users where email = $1', [next]), 1);
+    assert.equal((await locksOf([email])).length, lowered ? 1 : 0);
+  }
+  assert.deepEqual(replies[0], replies[1]);
+});
+
+test('an adult, a teen by their own word, and someone lowered only afterwards can use an earlier address again', async () => {
+  const [grown, young, later] = [await adult('Grown'), await teen('Young'), await adult('Later')];
+  for (const who of [grown, young, later]) {
+    const next = await move(who);
+    if (who === later) await rpc(who, 'apply_age_signal', { p_max_age: 15 });
+    await rpc(withCode(who), 'delete_my_account');
+    assert.deepEqual(await locksOf([who.email]), []);
+    assert.equal((await comeBack(who, 30)).profile.age_band, 'adult');
+    assert.equal((await locksOf([next])).length, who === later ? 1 : 0);
+  }
+});
+
+test('an accepted appeal, a birthday and the guardian’s deletion lift the locks on all earlier addresses, and only those of that account', async () => {
+  const [guardian, stranger] = [await adult('Guardian'), await adult('Stranger')];
+  await rpc(stranger, 'apply_age_signal', { p_max_age: 12 });
+  await move(stranger);
+  const lowered = async (name, p_max_age) => {
+    const who = await adult(name);
+    await rpc(who, 'apply_age_signal', { p_max_age });
+    return { who, used: [who.email, await move(who), await move(who)] };
+  };
+  const birthday = async (who) => {
+    await sql('update private.profiles set band_changes_on = private.utc_day(now()) where id = $1', [who.id]);
+    await account(who).catch(() => undefined); // the next call moves them on
+  };
+
+  const appeal = await lowered('Appeal', 12);
+  const { id } = await rpc(appeal.who, 'submit_appeal', { p_text: 'I am an adult' });
+  await rpc('service_role', 'mod_decide_appeal', { p_id: id, p_moderator: 'maya', p_uphold: false });
+  await sql('delete from private.audit where appeal_id = $1', [id]);
+  assert.deepEqual(await locksOf(appeal.used), []);
+
+  const older = await lowered('Older', 12);
+  await birthday(older.who);
+  assert.deepEqual((await locksOf(older.used)).map((l) => l.max_band), ['teen', 'teen'], '13 now, still not the adult they said');
+  await rpc(older.who, 'apply_age_signal', { p_max_age: 12 });
+  assert.deepEqual((await locksOf(older.used)).map((l) => l.max_band), ['child', 'child']);
+  const grown = await lowered('Grown', 15);
+  await birthday(grown.who);
+  assert.deepEqual(await locksOf(grown.used), []);
+
+  const kid = await child(guardian);
+  const used = [kid.email, await move(kid)];
+  assert.equal((await locksOf(used)).length, 1);
+  await rpc(withCode(guardian), 'child_delete', { p_child_id: kid.id });
+  assert.deepEqual(await locksOf(used), []);
+
+  assert.deepEqual(await locksOf([stranger.email]), [{ max_band: 'child', user_id: stranger.id }]);
+});
+
+test('a stricter lock that another account left on an address stays when the next one passes through', async () => {
+  const [left, next] = [await adult('Left'), await adult('Next')];
+  await rpc(left, 'apply_age_signal', { p_max_age: 12 });
+  await rpc(withCode(left), 'delete_my_account');
+  await rpc(next, 'apply_age_signal', { p_max_age: 15 });
+  await sql('update auth.users set email = $2 where id = $1', [next.id, left.email]);
+  await move(next);
+  await sql('update private.profiles set band_changes_on = private.utc_day(now()) where id = $1', [next.id]);
+  assert.equal((await account(next)).profile.age_band, 'adult');
+  assert.deepEqual(await locksOf([left.email, next.email]), [{ max_band: 'child', user_id: null }]);
+});
+
+test('an address that changes while the account is being deleted is locked as well', async () => {
+  const who = await adult('Hasty');
+  await rpc(who, 'apply_age_signal', { p_max_age: 15 });
+  const next = address();
+  const { error } = await race('service_role', async (t) => { await t.admin(); await t.query('update auth.users set email = $2 where id = $1', [who.id, next]); },
+    withCode(who), (t) => t.rpc('delete_my_account'));
+  assert.equal(error, undefined);
+  assert.deepEqual((await locksOf([who.email, next])).map((l) => l.max_band), ['teen', 'teen']);
 });

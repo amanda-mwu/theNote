@@ -1,4 +1,5 @@
-# A parent gives test permission, a 12-year-old joins with the code the parent tells them, the parent pauses sending.
+# A parent gives test permission, a 12-year-old joins with the code the parent tells them, the parent pauses sending,
+# writes to the child, and takes the permission back.
 # Only a development server accepts this; in production age 12 stays closed.
 appId: ${APP_ID}
 tags: [family]
@@ -83,3 +84,84 @@ tags: [family]
 - takeScreenshot: { path: "shots/10-paused" }
 - back
 - extendedWaitUntil: { visible: "Bo.*Sending is paused.*", timeout: 8000 }
+- tapOn: "Bo.*"
+- tapOn: "Bo can send letters.*"
+- waitForAnimationToEnd: { timeout: 2000 }
+# The parent is one of the child's people like anybody else: with an invitation, and only once Bo says yes.
+- scrollUntilVisible: { element: "Make an invitation for Bo" }
+- tapOn: "Make an invitation for Bo"
+- scrollUntilVisible: { element: "Copy code" }
+- copyTextFrom: "Code( [0-9A-Z]){10}"
+- evalScript: ${output.invite = maestro.copiedText.replace(/^Code/, '').replace(/[^0-9A-Z]/g, '')}
+- openLink: ${"thenote://invite/" + output.invite}
+- extendedWaitUntil: { visible: "Send request", timeout: 10000 }
+- tapOn: "Send request"
+- extendedWaitUntil: { visible: "Your request is on its way", timeout: 10000 }
+- openLink: "thenote:///"
+- runFlow: helpers/sign-out.yaml
+- runFlow: { file: helpers/sign-in.yaml, env: { EMAIL: "${output.child}" } }
+- tapOn: "People.*"
+- extendedWaitUntil: { visible: "Accept", timeout: 10000 }
+- tapOn: "Accept"
+- extendedWaitUntil: { visible: "Do you know this person in real life\\?", timeout: 5000 }
+- tapOn: "Yes.*"
+- waitForAnimationToEnd: { timeout: 3000 }
+- tapOn: "Home.*"
+- runFlow: helpers/sign-out.yaml
+- runFlow: { file: helpers/sign-in.yaml, env: { EMAIL: "${output.parent}" } }
+- openLink: "thenote://family"
+- tapOn: "Bo.*"
+- extendedWaitUntil: { visible: "Bo can send letters.*", timeout: 8000 }
+- runFlow:
+    when: { visible: "Approve Imani" }
+    commands: [{ tapOn: "Approve Imani" }]
+- openLink: "thenote:///"
+- evalScript: ${output.words = 'Pancakes tomorrow ' + Date.now()}
+- tapOn: "Write.*"
+- tapOn: "Who is it for\\?.*"
+- tapOn: "Bo.*"
+- tapOn: "Your note"
+- inputText: ${output.words}
+- hideKeyboard
+- tapOn: "Choose an envelope"
+- tapOn: "Seal and send"
+- tapOn: "Send to Bo"
+- extendedWaitUntil: { visible: "Tucked away for Bo.", timeout: 15000 }
+- waitForAnimationToEnd: { timeout: 3000 }
+- tapOn: "Done"
+- extendedWaitUntil: { visible: "Good (morning|afternoon|evening).*", timeout: 8000 }
+- runFlow: helpers/sign-out.yaml
+- runFlow: { file: helpers/sign-in.yaml, env: { EMAIL: "${output.child}" } }
+- extendedWaitUntil: { visible: "A note from.*Imani.*", timeout: 15000 }
+- tapOn: "A note from.*Imani.*"
+- tapOn: "Note from Imani.*Sealed\\."
+- extendedWaitUntil: { visible: ".*${output.words}.*", timeout: 8000 }
+- takeScreenshot: { path: "shots/10-letter" }
+- tapOn: "Put away"
+- extendedWaitUntil: { visible: "Put away\\. You’ll find it in the Archive\\.", timeout: 8000 }
+- tapOn: "Archive.*"
+- extendedWaitUntil: { visible: "A note from.*Imani.*${output.words}.*", timeout: 8000 }
+- tapOn: "Home.*"
+- runFlow: helpers/sign-out.yaml
+- runFlow: { file: helpers/sign-in.yaml, env: { EMAIL: "${output.parent}" } }
+- openLink: "thenote://family"
+- tapOn: "Bo.*"
+- scrollUntilVisible: { element: "Take back permission" }
+- tapOn: "Take back permission"
+- extendedWaitUntil: { visible: "Take back your permission\\?", timeout: 5000 }
+- tapOn: { text: "Take back permission", index: -1 }
+- extendedWaitUntil: { visible: "Permission was taken back.*", timeout: 10000 }
+- openLink: "thenote:///"
+- runFlow: helpers/sign-out.yaml
+# Bo can still sign in, but reaches no letters.
+- tapOn: "I have an account"
+- tapOn: "Email"
+- inputText: ${output.child}
+- hideKeyboard
+- tapOn: "Email me a code"
+- extendedWaitUntil: { visible: "Code from the email.*", timeout: 15000 }
+- runScript: { file: helpers/code.js, env: { EMAIL: "${output.child}" } }
+- inputText: ${output.code}
+- extendedWaitUntil: { visible: "A parent or guardian needs to say yes", timeout: 15000 }
+- assertNotVisible: ".*${output.words}.*"
+- takeScreenshot: { path: "shots/10-taken-back" }

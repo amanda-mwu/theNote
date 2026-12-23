@@ -3,6 +3,7 @@ import { holdAnimations } from './natives';
 
 import { act, screen } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
+import { AccessibilityInfo } from 'react-native';
 
 import { Sending, type SendingProps } from '@/features/write/Sending';
 import { setAppForTests } from '@/state/app';
@@ -41,4 +42,16 @@ it.each([
 ] as const)('gives none while %s', async (_when, result) => {
   await send(result);
   expect(Haptics.notificationAsync).not.toHaveBeenCalled();
+});
+
+// iPhones don't read a changed text by themselves.
+it.each([
+  ['sent', { status: 'sent', newStamp: null }, 'Tucked away for Ben.'],
+  ['waiting', { status: 'waiting' }, 'Sealed, not sent yet.'],
+  ['refused', { status: 'attention', error: 'not_allowed' }, 'This one hasn’t gone out.'],
+] as const)('says aloud what became of the letter: %s', async (_when, result, words) => {
+  const say = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
+  await send(result);
+  expect(say).toHaveBeenCalledTimes(1);
+  expect(say).toHaveBeenCalledWith(expect.stringContaining(words));
 });

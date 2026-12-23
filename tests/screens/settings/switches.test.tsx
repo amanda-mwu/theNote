@@ -14,7 +14,9 @@ import AccessibilityScreen from '@/app/settings/accessibility';
 import AccountScreen from '@/app/settings/account';
 import AppearanceScreen from '@/app/settings/appearance';
 import PrivacyScreen from '@/app/settings/privacy';
+import StampBookScreen from '@/app/stamps';
 import Write from '@/app/write';
+import type { StampId } from '@/domain/catalog';
 import { SyncNotice } from '@/features/letters/status';
 import { setAppForTests } from '@/state/app';
 import { useTheme } from '@/ui/theme';
@@ -80,6 +82,10 @@ async function open(element: ReactElement, prepare: (server: FakeServer) => void
   await settle();
   return t;
 }
+/** Stamps that the server says the person has. */
+const stamps = (...ids: StampId[]) => (server: FakeServer) => {
+  server.mailboxes.get(ANA)!.account.stamps.unlocked = ids.map((stamp) => ({ stamp, unlocked_at: '2026-12-02T00:00:00Z' }));
+};
 async function send() {
   await fireEvent.changeText(screen.getByLabelText('Your note'), 'Hello');
   for (const name of ['Choose an envelope', 'Seal and send', 'Send to Ben']) await fireEvent.press(screen.getByRole('button', { name }));
@@ -159,14 +165,27 @@ it('Requests by Note ID is switched off at the server, and Privacy says so', asy
 });
 
 it('Personalize is how the next letter starts, and how it arrives', async () => {
-  const t = await open(<Then first={<PersonalizeScreen />} next={<Write />} />);
-  for (const name of ['Midnight', 'Kraft']) await fireEvent.press(screen.getByRole('radio', { name }));
+  const t = await open(<Then first={<PersonalizeScreen />} next={<Write />} />, stamps('heart', 'moon'));
+  for (const name of ['Midnight', 'Kraft', 'Moon', 'Star']) await fireEvent.press(screen.getByRole('radio', { name }));
   await settle();
   await goOn();
   await settle();
   expect(screen.getByRole('radio', { name: 'Midnight' })).toBeChecked();
   await send();
-  expect(t.server.calls.find((c) => c.name === 'send_letter')?.args).toMatchObject({ p_stationery: 'midnight', p_envelope: 'kraft' });
+  expect(t.server.calls.find((c) => c.name === 'send_letter')?.args).toMatchObject({
+    p_stationery: 'midnight', p_envelope: 'kraft', p_stamp: 'moon', p_seal: 'star',
+  });
+});
+
+it('a stamp tapped in the stamp book goes on the next letter', async () => {
+  const t = await open(<Then first={<StampBookScreen />} next={<Write />} />, stamps('heart', 'crane'));
+  await fireEvent.press(screen.getByRole('radio', { name: 'Paper Crane' }));
+  await settle();
+  expect(screen.getByRole('radio', { name: 'Paper Crane' })).toBeChecked();
+  await goOn();
+  await settle();
+  await send();
+  expect(t.server.calls.find((c) => c.name === 'send_letter')?.args).toMatchObject({ p_stamp: 'crane' });
 });
 
 describe('a version that is too old', () => {

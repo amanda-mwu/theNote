@@ -180,7 +180,8 @@ Report snapshots and audit rows survive without a link to the profile for the do
   receives and is stored only as long as the enrolment waits. `guardian_email_hint` stays as extra help.
 - **Leaving does not lift an age lock.** When an account that is in the child band or locked by an age signal is deleted by its holder or purged, a keyed hash of
   its address is kept for 12 months. Signing up with it as teen or adult gives `guardian_required` in `create_profile`. Enrolment by a guardian still
-  works. A guardian's own deletion of the child's account keeps no hash. An accepted age appeal removes it.
+  works. A guardian's own deletion of the child's account keeps no hash. An accepted age appeal removes it. The same holds for an address such an account
+  gives up by changing it, for 12 months from then.
 - `report` locks both people and answers `not_found` if the other one is being deleted. The address kept with a `child_safety` report follows a later change of address.
 - `accept_request` repeated on an accepted request answers the same for a suspended and a removed contact.
 - A guardian who is not an adult any more can still call `child_release` and `child_delete`; a suspended one can call `child_release`.

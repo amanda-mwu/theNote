@@ -60,7 +60,7 @@ export function LetterPaper({ stationery, body, greeting, signature, children, m
         {greeting ? <Text variant="label" color={s.inkMuted}>{greeting}</Text> : null}
         {body !== undefined ? <Text variant="letter" color={s.ink} selectable>{body}</Text> : null}
         {children}
-        {signature ? <Text variant="hand" color={s.accent} align="right" style={styles.signature}>{signature}</Text> : null}
+        {signature ? <Text variant="hand" color={s.accent} align="right" style={styles.signature}>{`${signature}\u00A0`}</Text> : null}
       </View>
       <StationeryEdge id={stationery} edge="foot" />
     </View>
@@ -78,5 +78,6 @@ const styles = StyleSheet.create({
   paper: { borderWidth: 1, overflow: 'hidden', width: '100%' },
   words: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 14, paddingBottom: 18, gap: 12 },
   // The handwriting leans out of its box, and Android cuts it there.
-  signature: { marginTop: 4, paddingRight: 6 },
+  // The space after the name keeps Android from cutting off the last stroke; padding would not.
+  signature: { marginTop: 4 },
 });

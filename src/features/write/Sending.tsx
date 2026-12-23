@@ -7,7 +7,7 @@ import { actions, usePreferences, useSyncStatus, type SendResult } from '@/data'
 import { STAMPS, type StampId } from '@/domain/catalog';
 import { ERROR_TEXT } from '@/domain/errors';
 import type { LetterStyle } from '@/domain/types';
-import { Button, EnvelopeSealing, Screen, StampUnlock, Text } from '@/ui/components';
+import { Button, EnvelopeSealing, Screen, StampUnlock, Text, useAnnounce } from '@/ui/components';
 import { useTheme } from '@/ui/theme';
 import { useHaptic } from '@/ui/useRun';
 
@@ -90,6 +90,7 @@ export function Sending({ style, name, what = 'letter', result, onDone, onAnothe
     </>
   );
   const shown = sealed && words !== null;
+  useAnnounce(shown && words ? `${words.title} ${words.text}` : undefined);
   // The open flap needs room above the envelope only while it is being sealed.
   const above = (width / ENVELOPE_RATIO) * FLAP_RATIO;
   return (

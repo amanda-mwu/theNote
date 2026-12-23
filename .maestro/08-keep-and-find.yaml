@@ -41,4 +41,6 @@ tags: [letters]
 - runFlow: { file: helpers/sign-in.yaml, env: { EMAIL: "ada@example.com" } }
 - tapOn: "Stamp book"
 - extendedWaitUntil: { visible: "\\d+ giving days? so far", timeout: 8000 }
+# A locked stamp says how to get it after its name, so the bare name means it is hers.
+- assertVisible: "Paper Crane"
 - takeScreenshot: { path: "shots/08-stamps" }

@@ -1,0 +1,29 @@
+# Not a test: six pages on whatever screen the phone pretends to have. Mina must be signed in. NAME prefixes the pictures.
+appId: ${APP_ID}
+tags: [tour]
+---
+- launchApp
+- extendedWaitUntil: { visible: "Good (morning|afternoon|evening).*", timeout: 20000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: { path: "shots/${NAME}-home" }
+- openLink: "thenote://archive"
+- extendedWaitUntil: { visible: "Archive", timeout: 8000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: { path: "shots/${NAME}-archive" }
+- openLink: "thenote://people"
+- extendedWaitUntil: { visible: "People", timeout: 8000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: { path: "shots/${NAME}-people" }
+- openLink: "thenote://letter/30000000-0000-4000-8000-000000000001"
+- waitForAnimationToEnd: { timeout: 2500 }
+- takeScreenshot: { path: "shots/${NAME}-letter" }
+- openLink: "thenote://write"
+- extendedWaitUntil: { visible: "Write", timeout: 8000 }
+- tapOn: "Your note"
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: { path: "shots/${NAME}-write" }
+- hideKeyboard
+- back
+- openLink: "thenote://settings/account"
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: { path: "shots/${NAME}-account" }

@@ -73,3 +73,5 @@ knowledge. Only made-up people belong there. Stop it with `supabase stop` when y
 - **Reports** are stored, but nobody watches them in a pilot. Talk to each other.
 - **Starting over** deletes both accounts and every letter: `node scripts/pilot.mjs erase --yes`. Backups stay until you delete them.
   Then build and install the app again; it installs over the old one.
+- **When the pilot is over:** erase it, then delete the folder `backups/the-note-pilot` yourself. It holds your letters, and nothing removes it once
+  the server is gone.

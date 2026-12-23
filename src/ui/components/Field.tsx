@@ -7,7 +7,7 @@ import { maxFontScale, scaleText, useTheme } from '../theme';
 import { Text } from './Text';
 
 /** Speaks a message when it appears. Android uses the live region, iOS needs the call. */
-function useAnnounce(message: string | undefined) {
+export function useAnnounce(message: string | undefined) {
   useEffect(() => {
     if (message && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(message);
   }, [message]);
