@@ -1,0 +1,387 @@
+#!/usr/bin/env node
+// Backups of a server that runs in Docker on this computer. Hosted projects, and how the files must be protected: docs/RECOVERY.md.
+// A backup holds people's letters, addresses, sign-ins and the server's hashing key. None of it is ever printed.
+// The database is reached only through `docker exec`: no port, no password.
+import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { createReadStream, createWriteStream, existsSync } from 'node:fs';
+import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import { createInterface } from 'node:readline';
+import { pipeline } from 'node:stream/promises';
+import { pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
+
+const usage = `Usage: node scripts/backup.mjs <command> [--container <name>] [--out <folder>]
+  create                             new folder with the data and a manifest
+  check <folder>                     is it complete and undamaged?
+  ids                                list of account ids only, to find out later who has left
+  after-restore <folder> <ids file>  prints the SQL to run once after restoring that backup
+  restore <folder> --container <name>
+                                     loads it into a server that has our migrations and no accounts; refuses any other`;
+
+export const FOLDER = resolve(import.meta.dirname, '../backups');
+export const CONTAINER = 'supabase_db_the-note';
+const KEEP_DAYS = 7; // promised in docs/PRIVACY.md
+export const sha256 = (data) => createHash('sha256').update(data).digest('hex');
+
+// Database -------------------------------------------------------------------------------------
+
+/** Runs docker, sends `input` (text or stream), returns what it prints or, with `to`, writes it to that stream. */
+export async function docker(args, { input, to, env, quiet = true } = {}) {
+  const p = spawn('docker', args, { stdio: [input ? 'pipe' : 'ignore', 'pipe', 'pipe'], env: { ...process.env, ...env } });
+  const code = new Promise((done, fail) => p.on('error', fail).on('close', done));
+  let out = ''; let err = '';
+  p.stderr.setEncoding('utf8').on('data', (d) => { err += d; });
+  const work = [];
+  // The program may stop reading early; its exit code decides.
+  if (typeof input === 'string') { p.stdin.on('error', () => undefined); p.stdin.end(input); }
+  else if (input) work.push(pipeline(input, p.stdin).catch((e) => { if (!['EPIPE', 'EOF', 'ECONNRESET', 'ERR_STREAM_PREMATURE_CLOSE'].includes(e.code)) throw e; }));
+  if (to) work.push(pipeline(p.stdout, to)); else p.stdout.setEncoding('utf8').on('data', (d) => { out += d; });
+  await Promise.all(work);
+  // Database errors can quote a row, so only their first line is shown, and only when it cannot.
+  if (await code) throw new Error(`docker ${args[0]} failed${quiet ? '' : `: ${err.split('\n').find((l) => /error|refus/i.test(l)) ?? ''}`}`);
+  return out;
+}
+
+const literal = (v) => (v === null || v === undefined ? 'null' : typeof v === 'number' ? String(v)
+  : Array.isArray(v) ? `array[${v.map(literal).join(',')}]` : `'${String(v).replaceAll("'", "''")}'`);
+/** Fills in $1, $2 … as quoted literals. */
+const fill = (text, params = []) => text.replace(/\$(\d+)/g, (m, n) => (n <= params.length ? literal(params[n - 1]) : m));
+
+/** One database session. `run` executes, `rows` reads. Errors carry the SQLSTATE in `code`. */
+export async function connect(container = CONTAINER, user = 'postgres') {
+  const p = spawn('docker', ['exec', '-i', '-e', 'PGCLIENTENCODING=UTF8', '-e', 'PGOPTIONS=-c timezone=UTC -c datestyle=ISO -c extra_float_digits=1 -c search_path=',
+    container, 'psql', '-U', user, '-d', 'postgres', '-XqAt'], { stdio: ['pipe', 'pipe', 'ignore'] });
+  const mark = `done-${process.pid}-${Math.random().toString(36).slice(2)}`;
+  const waiting = [];
+  let lines = [];
+  let dead = null;
+  p.stdin.on('error', () => undefined);
+  p.on('error', (e) => { dead = e; });
+  p.on('close', () => { dead ??= new Error(`No database connection to ${container}`); waiting.splice(0).forEach((w) => w.fail(dead)); });
+  createInterface({ input: p.stdout.setEncoding('utf8'), crlfDelay: Infinity }).on('line', (line) => {
+    if (!line.startsWith(mark)) { lines.push(line); return; }
+    const [, state, ...message] = line.split(' ');
+    const got = lines;
+    lines = [];
+    const w = waiting.shift();
+    if (state === '00000') w.done(got); else w.fail(Object.assign(new Error(message.join(' ')), { code: state }));
+  });
+  const run = (text, params) => new Promise((done, fail) => {
+    if (dead) { fail(dead); return; }
+    waiting.push({ done, fail });
+    // psql forgets the message after the next command, so both are read at once.
+    p.stdin.write(`${fill(text, params)}\n;\n\\if :ERROR\n\\echo ${mark} :LAST_ERROR_SQLSTATE :LAST_ERROR_MESSAGE\n\\else\n\\echo ${mark} 00000\n\\endif\n`);
+  });
+  const rows = async (text, params) =>
+    JSON.parse((await run(`select coalesce(jsonb_agg(to_jsonb(q)), '[]') from (${text}\n) q`, params)).join('\n'));
+  const session = { run, rows, one: async (text, params) => (await rows(text, params))[0], end: () => new Promise((done) => {
+    if (dead) done(); else { p.on('close', done); p.stdin.end(); }
+  }) };
+  await session.run('select 1');
+  return session;
+}
+
+// What is in a database ------------------------------------------------------------------------
+
+/** Rows and a content hash for every table. Independent of row and column order. The auth service looks after its own version table. */
+export async function tableSums(db) {
+  const tables = await db.rows(`select format('%I.%I', nspname, relname) as name from pg_class c join pg_namespace n on n.oid = relnamespace
+    where relkind = 'r' and nspname in ('private', 'auth') and (nspname, relname) <> ('auth', 'schema_migrations') order by 1`);
+  const sums = {};
+  for (const { name } of tables) {
+    sums[name] = await db.one(`select count(*) as rows, encode(sha256(convert_to(coalesce(string_agg(h, '' order by h), ''), 'UTF8')), 'hex') as hash
+      from (select encode(sha256(convert_to(to_jsonb(t)::text, 'UTF8')), 'hex') collate "C" as h from ${name} t) x`);
+  }
+  return sums;
+}
+
+/** Everything that is not data: `kind name` → hash of its definition, owner and rights. */
+export async function catalogue(db) {
+  const acl = (list) => `(select string_agg(concat_ws(':', case grantee when 0 then 'everyone' else grantee::regrole::text end, privilege_type, is_grantable), ','
+    order by grantee::regrole::text collate "C", privilege_type) from aclexplode(${list}))`;
+  const found = await db.rows(`with s as (select oid, nspname, nspacl, nspowner from pg_namespace where nspname in ('private', 'app', 'public', 'auth')),
+    r as (select c.*, nspname from pg_class c join s on s.oid = relnamespace)
+    select 'schema' as kind, nspname::text as name, concat_ws('|', nspowner::regrole, ${acl('nspacl')}) as what from s
+    union all select 'function', p.oid::regprocedure::text, concat_ws('|', case prokind when 'a' then 'aggregate' else pg_get_functiondef(p.oid) end,
+      proowner::regrole, ${acl("coalesce(proacl, acldefault('f', proowner))")}) from pg_proc p join s on s.oid = pronamespace
+    union all select 'table', nspname || '.' || relname, concat_ws('|', relkind, relowner::regrole, relrowsecurity, relforcerowsecurity, ${acl('relacl')})
+      from r where relkind in ('r', 'v', 'S')
+    union all select 'column', nspname || '.' || relname || '.' || attname, concat_ws('|', format_type(atttypid, atttypmod), attnotnull, attidentity,
+      attgenerated, pg_get_expr(adbin, adrelid), ${acl('attacl')})
+      from r join pg_attribute on attrelid = r.oid and attnum > 0 and not attisdropped left join pg_attrdef on adrelid = r.oid and adnum = attnum where relkind in ('r', 'v')
+    union all select 'constraint', nspname || '.' || relname || '.' || conname, concat_ws('|', pg_get_constraintdef(k.oid), convalidated) from pg_constraint k join r on r.oid = conrelid
+    union all select 'index', nspname || '.' || relname, concat_ws('|', pg_get_indexdef(r.oid), indisvalid) from r join pg_index on indexrelid = r.oid
+    union all select 'trigger', nspname || '.' || relname || '.' || tgname, concat_ws('|', pg_get_triggerdef(t.oid), tgenabled) from pg_trigger t join r on r.oid = tgrelid where not tgisinternal
+    union all select 'policy', nspname || '.' || relname || '.' || polname, concat_ws('|', polcmd, polpermissive, polroles::regrole[], pg_get_expr(polqual, polrelid), pg_get_expr(polwithcheck, polrelid))
+      from pg_policy join r on r.oid = polrelid
+    union all select 'type', nspname || '.' || typname, (select string_agg(enumlabel, ',' order by enumsortorder) from pg_enum where enumtypid = t.oid) from pg_type t join s on s.oid = typnamespace where typtype = 'e'
+    union all select 'default rights', concat_ws(' ', defaclrole::regrole, coalesce(nspname, 'everywhere'), defaclobjtype), ${acl('defaclacl')} from pg_default_acl left join s on s.oid = defaclnamespace
+      where defaclnamespace = 0 or nspname is not null
+    union all select 'extension', extname, concat_ws('|', extnamespace::regnamespace, extversion) from pg_extension where extname in ('pgcrypto', 'uuid-ossp')
+    union all select 'role', rolname, concat_ws('|', rolsuper, rolbypassrls, rolcanlogin, (select string_agg(roleid::regrole::text, ',' order by roleid::regrole::text) from pg_auth_members where member = o.oid
+        and roleid::regrole::text in ('anon', 'authenticated', 'service_role')))
+      from pg_roles o where rolname in ('anon', 'authenticated', 'service_role', 'authenticator', 'postgres', 'supabase_auth_admin')
+    -- Next numbers matter too: a counter that starts again collides with restored rows.
+    union all select 'sequence position', schemaname || '.' || sequencename, last_value::text from pg_sequences where schemaname in ('private', 'auth')`);
+  return Object.fromEntries(found.map(({ kind, name, what }) => [`${kind} ${name}`, sha256(what ?? '').slice(0, 16)]).sort());
+}
+
+/** Runs `work` as this person, with the claims the API would set, and takes back whatever it changed. Needs an open transaction. */
+export async function asPerson(db, claims, work, role = 'authenticated') {
+  await db.run('savepoint person');
+  try {
+    await db.run(`set local role ${role}`);
+    await db.run(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ role, ...claims })]);
+    return await work();
+  } finally {
+    await db.run('rollback to savepoint person');
+  }
+}
+
+/** Every letter, state and tombstone that a phone starting from nothing receives. The hash also covers the account. */
+export async function phoneOf(db, claims) {
+  return asPerson(db, claims, async () => {
+    const letters = []; const removed = [];
+    let cursor = null;
+    for (let more = true; more;) {
+      const { r } = await db.one('select public.sync_letters($1) as r', [cursor]);
+      letters.push(...r.letters);
+      removed.push(...r.removed);
+      ({ cursor, has_more: more } = r);
+    }
+    const { account } = await db.one('select public.sync_account() as account');
+    return { letters, removed, cursor, account, hash: sha256(JSON.stringify([letters, removed, cursor, account])) };
+  }).catch((e) => {
+    if (e.code !== 'P0001') throw e;
+    return { refused: e.message, hash: e.message }; // suspended, locked or without a profile: has to stay that way
+  });
+}
+
+/** One live session for each person. */
+export const sessions = (db) => db.rows(`select distinct on (user_id) user_id as sub, id as session_id from auth.sessions
+  where not_after is null or not_after > now() order by user_id, id`);
+
+/** Tells two databases apart without giving the hashing key away. */
+const keyId = async (db) => (await db.one(`select encode(sha256('key id'::bytea || pepper), 'hex') as id from private.settings`))?.id ?? null;
+/** Versions of the applied migrations, from the Supabase command line's list or the pilot server's. Null when there is neither. */
+async function migrationsOf(db) {
+  for (const [table, column] of [['supabase_migrations.schema_migrations', 'version'], ['pilot.migrations', `split_part(name, '_', 1)`]]) {
+    if ((await db.one('select to_regclass($1) is not null as yes', [table])).yes) return (await db.rows(`select ${column} as v from ${table} order by 1`)).map((r) => r.v);
+  }
+  return null;
+}
+const userIds = async (db) => (await db.rows('select id from auth.users order by id')).map((r) => r.id);
+
+/** What differs between a database and the manifest of a backup. */
+export async function differences(db, manifest) {
+  const [tables, objects] = [await tableSums(db), await catalogue(db)];
+  const found = [];
+  for (const name of new Set([...Object.keys(manifest.tables), ...Object.keys(tables)])) {
+    const [a, b] = [manifest.tables[name], tables[name]];
+    if (!a || !b) found.push(`table ${name}: ${a ? 'missing' : 'not in the backup'}`);
+    else if (a.rows !== b.rows) found.push(`table ${name}: ${b.rows} rows instead of ${a.rows}`);
+    else if (a.hash !== b.hash) found.push(`table ${name}: contents differ`);
+  }
+  for (const name of new Set([...Object.keys(manifest.catalogue), ...Object.keys(objects)])) {
+    const [a, b] = [manifest.catalogue[name], objects[name]];
+    if (a !== b) found.push(`${name}: ${!b ? 'missing' : !a ? 'not in the backup' : 'differs'}`);
+  }
+  return found;
+}
+
+// Backup ---------------------------------------------------------------------------------------
+
+const stamp = () => new Date().toISOString().replace(/[:.]/g, '-');
+
+async function prepare(out) {
+  if (existsSync(out)) return;
+  await mkdir(out, { recursive: true, mode: 0o700 });
+  // A new folder keeps itself out of Git, wherever it is.
+  await writeFile(join(out, '.gitignore'), '*\n');
+}
+
+/** Makes and checks a backup; returns its folder, or null when the server does not have our tables yet. Leaves nothing behind when it fails. */
+export async function backup({ container = CONTAINER, out = FOLDER } = {}) {
+  await prepare(out);
+  const path = join(resolve(out), stamp());
+  await mkdir(path, { mode: 0o700 });
+  let db;
+  try {
+    db = await connect(container);
+    if (!(await db.one(`select to_regclass('private.settings') is not null as yes`)).yes) {
+      await rm(path, { recursive: true });
+      return null;
+    }
+    // The dump and the manifest read the same instant, while people go on writing.
+    await db.run('begin isolation level repeatable read');
+    const { snapshot } = await db.one('select pg_export_snapshot() as snapshot');
+    const manifest = {
+      made_at: new Date().toISOString(),
+      server: (await db.one(`select current_setting('server_version') as v`)).v,
+      migrations: await migrationsOf(db),
+      auth_version: (await db.one('select max(version) as v from auth.schema_migrations')).v,
+      key_id: await keyId(db),
+      users: await userIds(db),
+      tables: await tableSums(db),
+      catalogue: await catalogue(db),
+      phones: {},
+    };
+    for (const s of await sessions(db)) manifest.phones[s.sub] = (await phoneOf(db, s)).hash;
+
+    const file = join(path, 'data.dump');
+    await docker(['exec', container, 'pg_dump', '-U', 'postgres', '-d', 'postgres', '--format=custom', `--snapshot=${snapshot}`,
+      ...['private', 'app', 'public', 'auth'].map((s) => `--schema=${s}`), '--exclude-table-data=auth.schema_migrations'],
+    { to: createWriteStream(file, { mode: 0o600 }) });
+    manifest.bytes = (await stat(file)).size;
+    manifest.sha256 = await hashOf(file);
+    await writeFile(join(path, 'manifest.json'), JSON.stringify(manifest, null, 1), { mode: 0o600 });
+    const problems = await checkBackup(path, container);
+    if (problems.length) throw new Error(problems.join('\n'));
+    return path;
+  } catch (e) {
+    await rm(path, { recursive: true, force: true });
+    throw e;
+  } finally {
+    await db?.end();
+  }
+}
+
+async function hashOf(file) {
+  const hash = createHash('sha256');
+  await pipeline(createReadStream(file), hash);
+  return hash.digest('hex');
+}
+
+export const readManifest = async (path) => JSON.parse(await readFile(join(path, 'manifest.json'), 'utf8'));
+
+/** Problems with a backup folder; none when it is complete and undamaged. */
+export async function checkBackup(path, container = CONTAINER) {
+  const manifest = await readManifest(path);
+  const file = join(path, 'data.dump');
+  if ((await stat(file)).size !== manifest.bytes || (await hashOf(file)) !== manifest.sha256) return ['data.dump is not the file that was written'];
+  const problems = [];
+  const contents = await docker(['exec', '-i', container, 'pg_restore', '--list'], { input: createReadStream(file) });
+  const data = new Set([...contents.matchAll(/ TABLE DATA (\S+) (\S+) /g)].map((m) => `${m[1]}.${m[2]}`));
+  for (const table of Object.keys(manifest.tables)) if (!data.has(table)) problems.push(`no data for ${table}`);
+  if (manifest.tables['private.settings']?.rows !== 1 || !manifest.key_id) problems.push('the hashing key is missing');
+  return problems;
+}
+
+// Restore --------------------------------------------------------------------------------------
+
+/**
+ * Loads the data into a server that has our migrations and no accounts, in one transaction: all of it or nothing.
+ * What the migrations put there (settings with a new hashing key, stamps, limits) is replaced by the backup's.
+ */
+export async function restore({ container, path }) {
+  if (!container) throw new Error('Name the container to restore into.');
+  const problems = await checkBackup(path, container);
+  if (problems.length) throw new Error(problems.join('\n'));
+  const db = await connect(container);
+  let tables;
+  try {
+    const ready = await db.one(`select to_regclass('private.profiles') is not null as private, to_regclass('auth.users') is not null as auth`);
+    if (!ready.private || !ready.auth) throw new Error('Start the auth service and apply the migrations first.');
+    if ((await db.one('select exists (select 1 from private.profiles) or exists (select 1 from auth.users) as yes')).yes) {
+      throw new Error('Refused: this server already has accounts.');
+    }
+    tables = (await db.rows(`select format('private.%I', tablename) as name from pg_tables where schemaname = 'private'`)).map((t) => t.name);
+  } finally { await db.end(); }
+
+  // Checked once more inside, with sign-ups shut out. Triggers stay silent, or they would write tombstones and logs of their own.
+  const before = `begin; set local session_replication_role = replica;
+lock table auth.users, private.profiles in share row exclusive mode;
+do $$ begin if exists (select 1 from auth.users) or exists (select 1 from private.profiles) then raise exception 'has accounts'; end if; end $$;
+truncate ${tables.join(', ')};
+delete from auth.audit_log_entries;
+`;
+  await docker(['exec', '-i', '-e', 'BEFORE', container, 'sh', '-c',
+    `{ printf '%s' "$BEFORE"; pg_restore --data-only --schema=private --schema=auth --file=- && echo 'commit;'; } |
+      psql -U postgres -d postgres -Xq -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -o /dev/null`],
+  { input: createReadStream(join(path, 'data.dump')), env: { BEFORE: before }, quiet: false });
+}
+
+/** Who was in the backup but had left by the time of the id list. */
+export function leftSince(manifest, ids) {
+  if (!ids.key_id || ids.key_id !== manifest.key_id) throw new Error('The id list belongs to another database.');
+  if (!(ids.made_at > manifest.made_at)) throw new Error('The id list is older than the backup, so it cannot tell who left since.');
+  if (!ids.users.length) throw new Error('The id list is empty. Take one from before the data was lost.');
+  const still = new Set(ids.users);
+  return manifest.users.filter((id) => !still.has(id));
+}
+
+/** Only for a database that was just restored. */
+export function afterRestoreSql(left) {
+  if (!left.every((id) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id))) throw new Error('Not an account id');
+  return `begin;
+-- People who left after the backup (${left.length}). The app's own function: what they wrote goes from both mailboxes.
+${left.map((id) => `select private.delete_account('${id}');`).join('\n')}
+-- Everybody signs in again. A sign-in ended since the backup, for example on a stolen phone, must not come back, and phones have
+-- to download from the start. First note when each person was last here: the clean-up deletes child accounts unused for a year.
+update auth.users u set last_sign_in_at = x.at from (
+  select user_id, max(greatest(refreshed_at at time zone 'UTC', updated_at, created_at)) as at from auth.sessions group by user_id) x
+where x.user_id = u.id and x.at > coalesce(u.last_sign_in_at, '-infinity');
+delete from auth.sessions;
+delete from auth.one_time_tokens;
+delete from auth.flow_state;
+commit;
+-- What fell due since the backup.
+select public.purge_expired();
+`;
+}
+
+export async function saveIds({ container = CONTAINER, out = FOLDER } = {}) {
+  await prepare(out);
+  const db = await connect(container);
+  try {
+    const file = join(resolve(out), `ids-${stamp()}.json`);
+    await writeFile(file, JSON.stringify({ made_at: new Date().toISOString(), key_id: await keyId(db), users: await userIds(db) }), { mode: 0o600 });
+    return file;
+  } finally { await db.end(); }
+}
+
+// Command line ---------------------------------------------------------------------------------
+
+async function main() {
+  const { values, positionals: [command, path, file] } = parseArgs({
+    allowPositionals: true, options: { container: { type: 'string' }, out: { type: 'string' } } });
+  const { container = CONTAINER, out = FOLDER } = values;
+  if (command === 'create') {
+    const made = await backup({ container, out });
+    if (!made) throw new Error('This server does not have our tables.');
+    const { bytes, tables, users } = await readManifest(made);
+    console.log(`${made}\n${Object.keys(tables).length} tables, ${users.length} accounts, ${Math.round(bytes / 1024)} KB. Prove it: node scripts/restore-check.mjs "${made}" --container ${container}`);
+    for (const name of await readdir(out)) {
+      if (/^(ids-)?\d{4}-\d\d-\d\dT/.test(name) && (await stat(join(out, name))).mtimeMs < Date.now() - KEEP_DAYS * 86_400_000) {
+        console.warn(`Older than ${KEEP_DAYS} days, delete it: ${name}`);
+      }
+    }
+  } else if (command === 'check' && path) {
+    const problems = await checkBackup(resolve(path), container);
+    if (problems.length) throw new Error(problems.join('\n'));
+    console.log('Complete and undamaged.');
+  } else if (command === 'ids') {
+    console.log(await saveIds({ container, out }));
+  } else if (command === 'after-restore' && path && file) {
+    const [manifest, ids] = [await readManifest(resolve(path)), JSON.parse(await readFile(resolve(file), 'utf8'))];
+    const left = leftSince(manifest, ids);
+    console.error(`${left.length} of ${manifest.users.length} accounts in the backup had left by ${ids.made_at}. If that is more than you expect, stop:
+the id list has to be from before the data was lost, or everyone who was lost counts as having left.`);
+    process.stdout.write(afterRestoreSql(left));
+  } else if (command === 'restore' && path && values.container) {
+    await restore({ container, path: resolve(path) });
+    const db = await connect(container);
+    const found = await differences(db, await readManifest(resolve(path))).finally(() => db.end());
+    if (found.length) throw new Error(`Loaded, but not the same as the backup:\n${found.join('\n')}`);
+    console.log('Restored, and the same as the backup. Now run the SQL of `after-restore` before anyone uses it.');
+  } else {
+    console.error(usage);
+    process.exitCode = 2;
+  }
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  await main().catch((e) => { console.error(`Failed: ${e.message}`); process.exitCode = 1; });
+}
