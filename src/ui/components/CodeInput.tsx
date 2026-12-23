@@ -7,6 +7,8 @@ import { Text } from './Text';
 export interface CodeInputProps {
   value: string;
   onChange: (code: string) => void;
+  /** The code comes by email: let the phone suggest it. Default true. */
+  emailed?: boolean;
   /** Called once when the last digit arrives, typed, pasted or autofilled. */
   onComplete?: ((code: string) => void) | undefined;
   /** Default 6. */
@@ -19,7 +21,7 @@ export interface CodeInputProps {
 
 /** One real text field lies invisibly over the cells, so paste, autofill and screen readers behave normally. */
 export function CodeInput({
-  value, onChange, onComplete, length = 6, label = 'Code from the email', error, disabled = false, autoFocus = false,
+  value, onChange, emailed = true, onComplete, length = 6, label = 'Code from the email', error, disabled = false, autoFocus = false,
 }: CodeInputProps) {
   const { colors, radii, fonts } = useTheme();
   const [focused, setFocused] = useState(false);
@@ -53,7 +55,7 @@ export function CodeInput({
         <TextInput
           value={value} onChangeText={change} editable={!disabled} autoFocus={autoFocus}
           accessibilityLabel={`${label}, ${length} digits`} accessibilityHint={error}
-          keyboardType="number-pad" inputMode="numeric" textContentType="oneTimeCode" autoComplete="one-time-code"
+          keyboardType="number-pad" inputMode="numeric" textContentType={emailed ? 'oneTimeCode' : 'none'} autoComplete={emailed ? 'one-time-code' : 'off'}
           autoCorrect={false} caretHidden selectionColor="transparent"
           onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
           style={styles.input}

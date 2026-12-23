@@ -68,7 +68,7 @@ export function GuardianCode({ guardian, wrong, busy, error, confirmLabel, onSub
         {`Ask ${guardian.guardian_name} for the 6-digit code. They can see it in their app and tell you in person.`}
       </Text>
       <CodeInput
-        label="Code from your parent" value={code} error={problem} disabled={busy}
+        label="Code from your parent" emailed={false} value={code} error={problem} disabled={busy}
         onChange={(next) => {
           setAnswered(wrong);
           setCode(next);

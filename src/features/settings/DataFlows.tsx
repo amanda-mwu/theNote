@@ -93,7 +93,11 @@ export function DeleteFlow({ child, onDone }: FlowProps) {
       </Text>
       <Points items={points} />
       {entered ? null : (
-        <Banner tone="warning" message="This can’t be undone. If you’d like to keep the letters, get a copy first." />
+        <Banner
+          tone="warning"
+          // Someone locked or paused has no account here and can't get a copy.
+          message={account ? 'This can’t be undone. If you’d like to keep the letters, get a copy first.' : 'This can’t be undone.'}
+        />
       )}
       <TextField
         label={`Type ${WORD} to confirm`}
