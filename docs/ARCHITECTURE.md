@@ -21,7 +21,8 @@ src/domain           limits, catalogues, errors, types shared with the server co
 - All access goes through one connection and one queue. `withExclusiveTransactionAsync` is not used: it opens a second
   connection without the key.
 - Signing out, a withdrawn consent, a deleted profile and another person signing in delete the key first and then the file. The
-  list of accounts on the device is kept in secure storage, so an interrupted wipe is finished at the next launch. A session ended
+  list of accounts on the device is kept in secure storage, so an interrupted wipe is finished at the next launch. A wipe tries every
+  key and file even when one fails, and an account whose wipe has begun is not opened again before it is complete. A session ended
   from another device counts as signing out, which also removes drafts and unsent letters. A suspended account is only closed.
 - A reply that arrives after a switch finds its database closed. Server calls name the user they are for and are refused locally
   when someone else is signed in.
@@ -49,9 +50,17 @@ query. `tests/data/search.test.ts` prints the figures; a device measurement is s
 ## Signing in
 - The age question comes first. An answer under 13 stays in secure storage until that birthday, also after signing out.
 - Asking for a code gives the same result for every address. Only connection, rate and address-format problems are shown.
-- For the address in `EXPO_PUBLIC_REVIEW_EMAIL` the code step accepts that account's password, for store reviewers.
+- For the address in `EXPO_PUBLIC_REVIEW_EMAIL` the code step accepts that account's password, for store reviewers. Lint refuses
+  every other use of passwords in `src`.
+- A guardian is linked only after the person agreed: `useSession().enrollments`, then `createProfile` or `acceptGuardian`.
 - The store's age signal is read when an account opens. Only a real upper bound is reported; after a "no" the system question
   is not repeated for 30 days.
+- Upper bounds are inclusive: under 13 is 12 at most, in
+  [Apple's sandbox table](https://developer.apple.com/documentation/storekit/testing-age-assurance-in-sandbox) and in
+  [Google's fields](https://developer.android.com/google/play/age-signals/understand-age-signals-responses). Apple's page for
+  `upperBound` reads differently, so on iOS a bound equal to one of our gates (13, 18) counts as one year less. Leave the Play
+  Console's custom age ranges off, or set them to 13 and 18; other ranges can mix 12 and 13. Apple may keep reporting the old range
+  for up to a year after a birthday, so a new 13-year-old can be locked as a child; an appeal lifts that.
 
 ## Builds
 - `APP_VARIANT` is `development`, `preview` or `production`, with one app id each. A production build is refused without real public values.

@@ -155,3 +155,16 @@ Report snapshots and audit rows survive without a link to the profile for the do
 - Exports include the email address, sessions and appeals.
 - NUL characters and lone surrogates are removed from all text on both sides.
 - `seed.sql` refuses to run when any account outside `@example.com` exists.
+
+## Second security round (2026-12-23); replaces earlier wording where it differs
+- **One guardian at a time.** While a child account still belongs to an earlier guardian (consent withdrawn, not yet purged), `enrollments` lists and
+  `accept_guardian` accepts only that guardian's enrolment. `child_release(p_child_id)` lets the earlier guardian free the account for someone else.
+- `enrollments[]` also carries `guardian_email_hint`, the guardian's verified address partly hidden (`mi•••@example.com`), because a name can be faked.
+- `redeem_invitation(p_code, p_adult_confirmed boolean default false)`: when a minor redeems an adult's code without confirming, nothing is created and the reply is
+  `{ok:false, request_id:null, other_is_adult:true}`. The app explains and calls again with `true`. The code stays usable; both calls count as attempts.
+- Filing a `child_safety` report stores the reported person's id and address with it, kept as long as the report. `suspend` works on a report whose subject
+  has left: it refuses the stored address from then on.
+- The refused-address check moves from the sign-up hook to `create_profile` (`not_allowed`), so only the mailbox owner can learn it.
+- A connection to a suspended person is shown as ended while the suspension lasts.
+- Reconnecting creates a new connection id and empty private settings, always.
+- The trigger on `auth.users` also blanks phone numbers. Enrolling the same address again never extends the 30 days.

@@ -2,8 +2,9 @@
 
 Reviewed 2026-12-23 against the local stack only (Auth 2.195.0, PostgREST 16.1, Postgres 17). The hosted project, a phone and the
 screens were not tested. "Tested" below means an attack was run; "read" means the code was only read.
-`tests/db/security.test.mjs` holds the tests for the findings that a test can show. **A failing test there is an open finding.**
-The fixes were made and tested by the database engineer the same day; the reviewer has not looked at them again.
+`tests/db/security.test.mjs` holds the tests for the findings that a test can show. A failing test there is an open finding, but not
+every open finding has a test yet.
+The reviewer attacked the fixes again the same day: the status below is the result. Numbers 12 to 18 are what that round found.
 
 ## What we protect, from whom
 
@@ -51,27 +52,38 @@ unlocked phone, a store reviewer, a moderator, the operator. The app itself is n
 |---|---|---|---|
 | 1 | Critical | Auth accepts passwords. Whoever registers an address with a password first can sign in once its owner has joined | Closed: a trigger on `auth.users` blanks every password, except for the review account |
 | 2 | High | A stolen session can set a password and return after being revoked | Closed: same trigger |
-| 3 | High once age 12 opens | Enrolling the address of an account locked by an age signal, or left by its guardian, makes a stranger its guardian without asking: export and deletion included. For a new child, the first of two guardians wins | Closed in the database: the account holder sees every guardian by name and picks one |
+| 3 | High once age 12 opens | Enrolling the address of an account locked by an age signal, or left by its guardian, makes a stranger its guardian without asking: export and deletion included. For a new child, the first of two guardians wins | Closed: nothing is linked without agreement. What the child agrees to is still weak, see 12 and 13 |
 | 4 | Medium | The password-reset mail contains a sign-in link to `thenote://`, which another app can claim | Closed locally: code-only templates for every mail, no redirects. The hosted project needs them pasted in |
 | 5 | Medium | Someone blocked or removed can write through their display name, and sees later names and pictures | Closed: both are frozen when a connection ends or a block is made |
 | 6 | Medium | Auth's audit log keeps the address after account deletion, without a period | Closed: removed with the account and after 30 days |
 | 7 | Medium | Auth's own endpoints tell whether an address has an account, and whether a child's address is enrolled | **Open.** CAPTCHA and hosted rate limits make it slow; full cure needs our own endpoint in front |
-| 8 | Medium | A suspended person can delete the account and join again. A legal hold keeps an id that no longer leads to anyone | Closed for the same address: hash kept 2 years, address kept in a held report. Another address, or an alias of the same mailbox, still works |
-| 9 | Low | After 30 days an ended connection shows whether the other person kept the letters | Closed: `not_found` as soon as the caller has no letters left |
+| 8 | Medium | A suspended person can delete the account and join again. A legal hold keeps an id that no longer leads to anyone | **Partly open.** Closed once the person is suspended. Someone who deletes the account after a report but before a moderator acts can join again at once, and the report names nobody. Another address, or an alias of the same mailbox, also works |
+| 9 | Low | After 30 days an ended connection shows whether the other person kept the letters | Closed for the calls. A trace is left if both connect again, see 17 |
 | 10 | Low | An open appeal of a deleted account is never removed | Closed: deleted with the account |
 | 11 | Low | Text with a NUL or broken emoji half ends up in the database log (short excerpt) | Closed in the app, which removes both. The database cannot: it refuses such a request before our code runs, and still logs an excerpt when someone calls the API directly |
+| 12 | High once age 12 opens | A child whose guardian withdrew consent can accept any other adult. The parent then loses sight, export and deletion; the new adult can export everything the child wrote before | **Open.** Hold the account for the first guardian until they release it, delete it, or the 30 days end |
+| 13 | High once age 12 opens | Guardians are told apart only by a display name they choose. A stranger can take the parent's name, and the two offers look the same | **Open.** Also show something the adult cannot choose, such as a masked, verified address |
+| 14 | Medium | A teen hears that a code belongs to an adult only after the request is live. If the adult accepts first, cancelling fails and the two stay connected | **Open.** Ask the teen before creating the request, or let cancelling end the connection |
+| 15 | Medium | Sign-up answers 403 for the address of a suspended person who left, and 200 for others. Anyone can test an address for it | **Open.** Move this check from the hook to `create_profile`, after the code |
+| 16 | Low | A contact who is still shown as connected but refuses letters with `not_connected` can only be suspended | **Open.** Show the connection as ended while the suspension lasts |
+| 17 | Low | After purge, connecting again brings back the old connection id and nickname only if the other person had kept letters | **Open.** New id and no preferences when a connection that the person no longer saw starts again |
+| 18 | Low | A signed-in person can store any phone number on the account through Auth, unchecked. It opens nothing while phone sign-in is off | **Open.** Blank `phone` in the password trigger; keep phone sign-in off |
 
 ## Decided
-- An address a guardian enrolled cannot join as a teen or adult. So any guardian can hold up an address for 30 days; support resolves it.
-- A teen who uses an adult's code is told so, and can cancel.
+- An address a guardian enrolled cannot join as a teen or adult. So any guardian can hold up an address, and for longer than 30 days: enrolling it again with
+  the same consent starts the period anew. It also stops a child who turned 13 before joining. Support resolves it.
+- A teen who uses an adult's code is told so, and can cancel until the adult accepts (14).
 - Nothing can be sent to a suspended person; the writer sees "not connected", without the reason.
 
 ## Known and accepted for now
 - An adult who accepts a 12-year-old's request sees "accepted" but no connection, and can conclude the age.
-- A child whose guardian withdrew consent can accept any other adult who enrolled the address with valid consent.
+- Anyone who knows the password of the review account can change it and lock the other reviewers out.
+- `consent_test_approve` runs if the row in `private.settings` is missing; such a consent still does not count.
+- `seed.sql` refuses a database with real accounts, but not a new and empty hosted project.
 
 ## Before release
-- [x] Findings 1 to 6 closed, and `tests/db/security.test.mjs` green without `todo` (local stack)
+- [x] Findings 1, 2, 4, 5 and 6 closed (local stack)
+- [ ] Findings 8, 14 and 15 closed; 12 and 13 before age 12 opens
 - [ ] Hosted project: the three triggers on `auth.users` exist, and a password sign-up for a test address cannot sign in
 - [ ] Hosted project: code-only text in every mail template, no wildcard redirect
 - [ ] Hosted project: hook on, hosted rate limits kept (never push `config.toml`: its limits are for tests), CAPTCHA, `environment = 'production'`
