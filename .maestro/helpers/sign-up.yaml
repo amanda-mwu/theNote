@@ -13,7 +13,7 @@ appId: ${APP_ID}
 - inputText: ${output.email}
 - hideKeyboard
 - tapOn: "Email me a code"
-- extendedWaitUntil: { visible: "Check your email", timeout: 15000 }
+- extendedWaitUntil: { visible: "Code from the email.*", timeout: 15000 }
 - runScript: { file: code.js, env: { EMAIL: "${output.email}" } }
 - inputText: ${output.code}
 - extendedWaitUntil: { visible: "A little about you", timeout: 20000 }
