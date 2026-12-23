@@ -13,7 +13,7 @@ people in one home is ready ([PILOT.md](PILOT.md)). It is not hosted and not pub
 | Design system, artwork, screens, offline storage and sync | done |
 | Security reviews, independent behaviour review, code cleanup, visual refinement | done twice, see [AGENT_REVIEWS.md](AGENT_REVIEWS.md) |
 | Android test build and phone journeys | done on a virtual phone |
-| iPhone: compiles unsigned and opens in the simulator | done on GitHub's Macs |
+| iPhone: compiles unsigned, opens in the simulator, first pages tapped through | done on GitHub's Macs |
 | iPhone: a real phone, TestFlight | waits for an Apple account |
 | Backup and restore | practised with made-up data on this computer; hosted: not yet |
 | Pilot at home: server, test app, guide | ready; needs two Android phones |

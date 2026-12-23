@@ -1,7 +1,7 @@
 # Requirements matrix
 
 An independent comparison of the app with the owner's original brief, made 2026-12-23 on commit `8c54e57`
-and brought up to date the same day, last on `d642cc3`. Section numbers are those of the brief.
+and brought up to date the same day, last on `d642cc3` (later: only the lines named below). Section numbers are those of the brief.
 
 | Status | Means |
 |---|---|
@@ -12,8 +12,8 @@ and brought up to date the same day, last on `d642cc3`. Section numbers are thos
 | Blocked externally | Needs the named account, money, lawyer or hardware |
 | Deferred by decision | Left out on purpose; the place that says so is named |
 
-Six rows were updated once more after the audit, not by the auditor, from looks at the final build: splash, app switcher, external keyboard, friends and
-a stamp, primary screens, PROGRESS. Journeys 01 to 10 passed on that build.
+Seven rows were updated once more after the audit, not by the auditor, from looks at the final build: splash, app switcher, external keyboard, friends and
+a stamp, primary screens, PROGRESS, iPhone. Journeys 01 to 10 passed on that build.
 
 What I ran: the app tests (576 passed, 0 skipped, no server); `npm audit` on `a97e699`, the libraries are the same. "Pictures of the running app"
 are those of the gallery, taken shortly before this commit; I looked at 32 of 118.
@@ -369,7 +369,7 @@ Paths without a folder are in `src/`; `db/`, `data/`, `screens/`, `domain/` foll
 | External keyboard | Verified | Focus ring in `Tap.tsx`; [record] Tab and Enter on Home, the place is clearly marked | One screen tried |
 | Slow connection | Verified | [record] journey 02 at EDGE speed; [run] `data/runtime.test.ts:135` | |
 | Long names, long notes | Verified | [record] looked at: a name of 40, a note of 1,500 characters, also at 200% text | |
-| iPhone | Built, not verified | `.github/workflows/ios.yml`; [record] on `8c54e57` it compiled and opened in the simulator | Newer runs, with taps, never got a Mac from GitHub. The app was never used on iOS |
+| iPhone | Built, not verified | `.github/workflows/ios.yml`; [record] on `23e6289` it compiled, opened in the simulator and was tapped through to the email page | Nothing behind the sign-in was ever used on iOS |
 
 ## 26. Visual review
 

@@ -1,6 +1,6 @@
 # Test results
 
-2026-12-23, on the code of the commit that contains this file. Local server only, no real people.
+2026-12-23, on the app and server code of `286e905`; later commits only change the iPhone check and documents. Local server only, no real people.
 How to repeat each check: [TESTING.md](TESTING.md). GitHub repeats the automated ones, also the live tests, on every push:
 <https://github.com/amanda-mwu/theNote/actions>.
 
@@ -58,8 +58,8 @@ On this computer (Intel i5-14400F, Windows 11, Node 24, SQLite without encryptio
 | Check | Result |
 |---|---|
 | Unsigned release build for the simulator, on GitHub's Macs | Builds; app has its privacy manifest and code |
-| Install, open, still running after 25 s in the simulator | Passed on `8c54e57` |
-| Tap through welcome, age and email page | Not run yet: GitHub had no free Mac for the later runs. It is tried again with every push |
+| Install, open, still running after 25 s in the simulator | Passed on `23e6289` |
+| Tap from the welcome pages through the birth date to the email page; closed and opened again | Passed on `23e6289`, Mac with an Apple chip. There is no server in this run, so nothing behind the sign-in has ever been used on iOS. The Intel Mac failed while installing libraries, before our code |
 | Signed build, real iPhone, VoiceOver | Not run: needs an Apple developer account |
 
 ## Pilot, backup, store
