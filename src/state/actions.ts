@@ -1,4 +1,5 @@
 import type { Api, NewProfile } from '@/data/api';
+import type { EmailChange } from '@/data/auth';
 import type { DraftContent } from '@/data/drafts';
 import type { SendAnswerInput, SendLetterInput } from '@/data/scope';
 import type { ReminderSetting } from '@/data/settings';
@@ -6,6 +7,7 @@ import { ageBand } from '@/domain/age';
 import type { AvatarId } from '@/domain/catalog';
 import { AppError } from '@/domain/errors';
 import { TERMS_VERSION } from '@/domain/limits';
+import { cleanEmail } from '@/domain/text';
 import type { ConnectionPrefs, LetterStatePatch, Preferences, ReportInput } from '@/domain/types';
 
 import { app } from './app';
@@ -54,10 +56,27 @@ export const actions = {
   /** For `reauth_required`: sends a code to the person's own address; finish with `submitCode`. */
   async requestConfirmationCode(): Promise<string> {
     const runtime = app();
-    const { email } = runtime.store.getState().session;
+    // From the session: the address may have been changed on another phone since this one showed it.
+    const email = (await runtime.auth.current())?.email;
     if (!email) throw new AppError('not_signed_in');
     await runtime.auth.requestCode(email, { purpose: 'signIn' });
     return email;
+  },
+  /**
+   * Mails one code to the address in use and one to the new address. Ends the same way when the new one belongs to
+   * somebody (then no mail comes). Asking again replaces both codes. `rate_limited`: too soon after the last ones.
+   */
+  requestEmailChange: (newEmail: string) => app().auth.requestEmailChange(newEmail),
+  /**
+   * Nothing changes until both codes are right; `wrong_code` says that at least one is not. A code that was right may
+   * be entered again. If the app was closed in between, ask for new codes. Letters and drafts on this phone stay.
+   * All other devices are signed out; with `othersSignedOut: false` that failed, so point to Settings, Devices.
+   */
+  async confirmEmailChange(change: EmailChange): Promise<{ othersSignedOut: boolean }> {
+    const runtime = app();
+    const { user, othersSignedOut } = await runtime.auth.confirmEmailChange(change);
+    await runtime.signedIn(user);
+    return { othersSignedOut };
   },
   /** Deletes this device's copy, drafts and unsent letters included. Warn if `useOutbox` has items. */
   signOut: () => app().leave(),
@@ -162,7 +181,7 @@ export const actions = {
   consentTestApprove: (consentId: string) => read((api) => api.consentTestApprove(consentId)),
   consentStatus: (consentId: string) => read((api) => api.consentStatus(consentId)),
   childEnroll: (consentId: string, email: string, displayName: string) =>
-    change((api) => api.childEnroll(consentId, email.trim().toLowerCase(), displayName)),
+    change((api) => api.childEnroll(consentId, cleanEmail(email), displayName)),
   /** The old code stops working. The new one is also in `children[].pairing_code` until the child has joined. */
   childNewPairingCode: (enrollmentId: string) => change((api) => api.childNewPairingCode(enrollmentId)),
   childSetSharing: (childId: string, enabled: boolean) => change((api) => api.childSetSharing(childId, enabled)),

@@ -1,0 +1,7 @@
+# Opens one page of the app by its address and photographs it. Needs PAGE, SEEN (a text on it) and SHOT.
+appId: ${APP_ID}
+---
+- openLink: ${"thenote://" + PAGE}
+- extendedWaitUntil: { visible: "${SEEN}", timeout: 10000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: { path: "shots/${NAME}-${SHOT}" }

@@ -24,6 +24,10 @@ export class ClosedError extends Error {
   }
 }
 
+/** SQLite says that the file itself is broken. "Disk full" or "busy" are something else. */
+export const isDamage = (error: unknown) =>
+  /disk image is malformed|malformed database schema|not a database/i.test(String(error));
+
 /**
  * One connection, one operation at a time. A transaction holds the connection until it ends, so
  * nothing else can slip into it. expo-sqlite's `withExclusiveTransactionAsync` is not used because
@@ -35,6 +39,8 @@ export class Db implements Sql {
   private readonly queue = new Mutex();
   private closed = false;
   private readonly raw: Sql;
+  /** Called when the file turns out to be damaged while it is in use. */
+  onDamage: () => void = () => undefined;
 
   constructor(private readonly driver: SqlDriver) {
     this.raw = {
@@ -46,7 +52,10 @@ export class Db implements Sql {
 
   private enqueue<T>(task: () => Promise<T>): Promise<T> {
     if (this.closed) return Promise.reject(new ClosedError());
-    return this.queue.run(task);
+    return this.queue.run(task).catch((error: unknown) => {
+      if (isDamage(error)) this.onDamage();
+      throw error;
+    });
   }
 
   run(sql: string, params?: SqlValue[]) {

@@ -54,12 +54,13 @@ So you can write on the train and it goes out when you are home. If you live apa
 | "Another program already uses port …" | Close that program, or restart the computer |
 | "Docker Desktop did not become ready" | Open Docker Desktop and read its message |
 | No code arrives | Look at the mailbox address on the computer, not on the phone. Codes work for ten minutes |
-| "Too many tries" | Wait a few minutes. The limits are the real ones |
+| "Too many tries" | Wait a few minutes. All devices in your network share this limit |
 
 ## What is reachable, and what is not
 Only one address is open to your network, and it knows only what the app needs: sign-in, the app's own functions, the policy pages and the
 download. The database, the administration of accounts and the mailbox with the codes are closed; the start script checks that every time and
-stops if one of them answers. Secrets are made on your computer and stay in `.pilot`, which is never uploaded.
+stops if one of them answers. Secrets, and the key that signs the test app, are made on your computer and stay in `.pilot`, which is
+never uploaded. Backups older than 7 days are removed at the next start or stop, so a deleted letter does not live on in them.
 
 The **development** server (`supabase start`) is different: every device in your network can reach its database, and its password is public
 knowledge. Only made-up people belong there. Stop it with `supabase stop` when you don't develop.
@@ -71,3 +72,4 @@ knowledge. Only made-up people belong there. Stop it with `supabase stop` when y
   applied has been edited, the start stops and changes nothing. During a pilot, only add new files to `supabase/migrations`.
 - **Reports** are stored, but nobody watches them in a pilot. Talk to each other.
 - **Starting over** deletes both accounts and every letter: `node scripts/pilot.mjs erase --yes`. Backups stay until you delete them.
+  Then build and install the app again; it installs over the old one.

@@ -1,0 +1,13 @@
+# Finds an opened favorite by a word in it. Needs WORD. Ends on Home.
+appId: ${APP_ID}
+---
+- tapOn: "Archive.*"
+- extendedWaitUntil: { visible: "Search", timeout: 8000 }
+- tapOn: "Search"
+- inputText: ${WORD}
+- hideKeyboard
+- extendedWaitUntil: { visible: "A note from Ada.*${WORD}.*Favorite", timeout: 15000 }
+- tapOn: "Clear search"
+- tapOn: "Favorites"
+- extendedWaitUntil: { visible: "A note from Ada.*${WORD}.*Favorite", timeout: 8000 }
+- tapOn: "Home.*"

@@ -4,7 +4,6 @@ import { StyleSheet, View } from 'react-native';
 import { actions } from '@/data';
 import { LABELS, type LabelId } from '@/domain/catalog';
 import { LIMITS } from '@/domain/limits';
-import { cleanText, textLength } from '@/domain/text';
 import type { Connection, ConnectionPrefs } from '@/domain/types';
 import { Problem, Rows, Section } from '@/features/settings/parts';
 import { useTask } from '@/features/settings/useTask';
@@ -13,6 +12,7 @@ import {
 } from '@/ui/components';
 
 import { labelText } from './labels';
+import { nameError, nameOrNull } from './names';
 
 /** What only this account sees about someone. Works offline. */
 export function PrivateDetails({ person }: { person: Connection }) {
@@ -74,10 +74,10 @@ export function PrivateDetails({ person }: { person: Connection }) {
 function NicknameForm({ person, onDone }: { person: Connection; onDone: () => void }) {
   const [text, setText] = useState(person.nickname ?? '');
   const { run, busy, error } = useTask();
-  const tooLong = textLength(text) > LIMITS.nickname;
+  const problem = nameError(text, LIMITS.nickname);
   const save = () =>
     run(async () => {
-      await actions.setConnectionPrefs(person.id, { nickname: cleanText(text) || null });
+      await actions.setConnectionPrefs(person.id, { nickname: nameOrNull(text) });
       onDone();
     });
   return (
@@ -85,12 +85,12 @@ function NicknameForm({ person, onDone }: { person: Connection; onDone: () => vo
       <TextField
         label={`Your name for ${person.display_name}`}
         helper="Leave it empty to use the name they chose. Only you see this."
-        error={tooLong ? `Please keep it to ${LIMITS.nickname} characters.` : undefined}
+        error={problem}
         value={text} onChangeText={setText} limit={LIMITS.nickname} autoCapitalize="words" returnKeyType="done"
-        onSubmitEditing={tooLong ? undefined : save}
+        onSubmitEditing={problem ? undefined : save}
       />
       <Problem message={error} />
-      <Button label="Save nickname" loading={busy} disabled={tooLong} onPress={save} />
+      <Button label="Save nickname" loading={busy} disabled={problem !== undefined} onPress={save} />
     </>
   );
 }
@@ -99,12 +99,12 @@ function LabelForm({ person, onDone }: { person: Connection; onDone: () => void 
   const [label, setLabel] = useState<LabelId | null>(person.label);
   const [custom, setCustom] = useState(person.label_custom ?? '');
   const { run, busy, error } = useTask();
-  const tooLong = textLength(custom) > LIMITS.customLabel;
-  const invalid = label === 'custom' && (tooLong || textLength(custom) === 0);
+  const problem = nameError(custom, LIMITS.customLabel);
+  const invalid = label === 'custom' && (problem !== undefined || nameOrNull(custom) === null);
   const save = () =>
     run(async () => {
       await actions.setConnectionPrefs(person.id, {
-        label, label_custom: label === 'custom' ? cleanText(custom) : null,
+        label, label_custom: label === 'custom' ? nameOrNull(custom) : null,
       });
       onDone();
     });
@@ -120,7 +120,7 @@ function LabelForm({ person, onDone }: { person: Connection; onDone: () => void 
       {label === 'custom' ? (
         <TextField
           label="Your own label" value={custom} onChangeText={setCustom} limit={LIMITS.customLabel}
-          error={tooLong ? `Please keep it to ${LIMITS.customLabel} characters.` : undefined}
+          error={problem}
         />
       ) : null}
       <Problem message={error} />

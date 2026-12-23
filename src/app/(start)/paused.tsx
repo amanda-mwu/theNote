@@ -3,6 +3,7 @@ import { ReleaseSection } from '@/features/family/Release';
 import { Rows, Section, SiteRow } from '@/features/settings/parts';
 import { Appeal } from '@/features/start/Appeal';
 import { useOwnData } from '@/features/start/ownData';
+import { UpdateNotice } from '@/features/start/UpdateNeeded';
 import { Button, Header, ListRow, Screen, Text } from '@/ui/components';
 import { useRun } from '@/ui/useRun';
 
@@ -14,6 +15,7 @@ export default function Paused() {
   if (page) return page;
   return (
     <Screen header={<Header title="Your account is paused" large />}>
+      <UpdateNotice still="You can still write to our team, and delete your account." />
       <Text>
         Our safety team paused this account because something didn’t fit the guidelines. While it’s paused you can’t read or send
         letters here.

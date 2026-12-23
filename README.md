@@ -28,8 +28,9 @@ The browser is only a preview: its storage is not encrypted and it has no notifi
 | Phone | How |
 |---|---|
 | Android emulator | `npm run build:android:test`, then `adb install -r dist/app-release.apk` |
-| Android phone in the same Wi-Fi | `npm run build:android:test -- http://<address of this computer>:55321`, then copy `dist/app-release.apk` to the phone |
-| iPhone | Needs a Mac (`npm run ios`) or an Expo cloud build, see [docs/RELEASE.md](docs/RELEASE.md) |
+| Two real Android phones at home | Three scripts, no accounts, no cost: [docs/PILOT.md](docs/PILOT.md). It uses a server of its own, not the development one |
+| iPhone simulator | On a Mac: `npm run ios`. Without one, GitHub builds and opens it on every change to the app (`.github/workflows/ios.yml`) |
+| A real iPhone | Needs an Apple Developer account, see [docs/RELEASE.md](docs/RELEASE.md) |
 
 The Android build runs in Docker, because native paths are too long for Windows. The app does not run in Expo Go: it uses an
 encrypted database that Expo Go doesn't have.
@@ -51,10 +52,22 @@ encrypted database that Expo Go doesn't have.
 | `site` | Public pages: privacy, terms, guidelines, support, account deletion |
 | `tests`, `.maestro` | Automated tests and phone journeys |
 
+## See it
+
+Every screen in light and dark: open [docs/gallery/index.html](docs/gallery/index.html) in a browser.
+
+## Go on with the work
+
+1. Read [docs/PROGRESS.md](docs/PROGRESS.md): where things stand, and what comes next. `CLAUDE.md` holds the rules of the project.
+2. `npm ci`, `supabase start`, `supabase db reset`, then `npm run check` and `npm run test:db`. Everything should pass before you change anything.
+3. Server changes: a new file in `supabase/migrations`, never an edit of an old one once a pilot is in use; then [docs/CONTRACT.md](docs/CONTRACT.md).
+4. Run what [docs/TESTING.md](docs/TESTING.md) names for the part you changed, update the documents, commit to `main`.
+
 ## Read more
 
 [Product](docs/PRODUCT.md) · [Architecture](docs/ARCHITECTURE.md) · [Server contract](docs/CONTRACT.md) · [Database](docs/DATABASE.md) ·
 [Design system](docs/DESIGN_SYSTEM.md) · [Security](docs/SECURITY.md) · [Privacy](docs/PRIVACY.md) · [Child safety](docs/CHILD_SAFETY.md) ·
 [Moderation](docs/MODERATION.md) · [Testing](docs/TESTING.md) · [Test results](docs/QA_RESULTS.md) · [Known limitations](docs/KNOWN_LIMITATIONS.md) ·
 [Reviews](docs/AGENT_REVIEWS.md) · [Decisions](docs/DECISIONS.md) · [Deployment](docs/DEPLOYMENT.md) · [Release](docs/RELEASE.md) ·
-[Recovery](docs/RECOVERY.md) · [Costs](docs/OPERATING_COSTS.md) · [Store listing](docs/STORE_LISTING.md)
+[Recovery](docs/RECOVERY.md) · [Pilot at home](docs/PILOT.md) · [Hosted beta](docs/PRIVATE_BETA.md) · [End-to-end encryption](docs/E2EE_ASSESSMENT.md) ·
+[Requirements](docs/REQUIREMENTS_MATRIX.md) · [Costs](docs/OPERATING_COSTS.md) · [Store listing](docs/STORE_LISTING.md)

@@ -22,7 +22,9 @@ Needed for every `eas-cli` command below. Not run yet.
 - Internal test: upload the bundle to Internal testing, add testers by email, share the opt-in link.
 
 ## iPhone
-- iPhone builds need macOS or EAS. From Windows: `npx eas-cli build --profile development --platform ios` (simulator) or `production` (signed, needs an
+- Without an Apple account: `.github/workflows/ios.yml` builds the app for the simulator on every change. It proves that the app compiles and
+  opens, not that it can be installed on an iPhone.
+- A build for a real iPhone needs macOS or EAS, and signing. From Windows: `npx eas-cli build --profile development --platform ios` (simulator) or `production` (signed, needs an
   Apple Developer membership).
 - Requirements: Xcode 26 and iOS 26 SDK, age rating questions, App Privacy, export compliance.
 - Export compliance: the app declares only exempt encryption (HTTPS, Keychain, and SQLCipher built on Apple's own cryptography). The owner confirms this at upload.

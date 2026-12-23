@@ -1,10 +1,12 @@
-import { params, router } from './natives';
+import { holdAnimations, params, router } from './natives';
 
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import Answer from '@/app/answer/[id]';
 import LetterScreen from '@/app/letter/[id]';
 import Sent from '@/app/sent';
+import { actions } from '@/data';
+import { AppError, ERROR_TEXT } from '@/domain/errors';
 import type { Letter } from '@/domain/types';
 import { setAppForTests } from '@/state/app';
 
@@ -50,6 +52,47 @@ describe('a received letter', () => {
     expect(await screen.findByText('A secret')).toBeOnTheScreen();
     await waitFor(() => expect(t.server.mailboxes.get(ANA)?.letters.get(letter.id)?.opened_at).toBeTruthy());
   });
+  it('goes on opening after it was marked as opened', async () => {
+    const letter = makeLetter({ body: 'A secret' });
+    const t = await open(<LetterScreen />, letter);
+    const end = holdAnimations();
+    await press('Note from Ben. Sealed.');
+    await waitFor(() => expect(t.server.mailboxes.get(ANA)?.letters.get(letter.id)?.opened_at).toBeTruthy());
+    await act(async () => tick(30));
+    expect(screen.getByRole('button', { name: 'Note from Ben. Sealed.' })).toBeOnTheScreen();
+    expect(screen.queryByText('A secret', { includeHiddenElements: false })).toBeNull();
+    await act(async () => end());
+    expect(screen.getByText('A secret', { includeHiddenElements: false })).toBeOnTheScreen();
+  });
+  it('says so when putting it away fails', async () => {
+    await open(<LetterScreen />, makeLetter({ opened_at: OPENED }));
+    const save = jest.spyOn(actions, 'setLetterState').mockRejectedValueOnce(new AppError('not_found'));
+    await press('Put away');
+    expect(await screen.findByText(ERROR_TEXT.not_found)).toBeOnTheScreen();
+    expect(router.back).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/^Put away\. You/)).toBeNull();
+    save.mockRestore();
+  });
+  it('says so when "Undo" fails', async () => {
+    await open(<LetterScreen />, makeLetter({ opened_at: OPENED }));
+    await press('Put away');
+    await screen.findByRole('button', { name: 'Undo' });
+    const undo = jest.spyOn(actions, 'setLetterState').mockRejectedValueOnce(new AppError('not_found'));
+    await press('Undo');
+    expect(await screen.findByText(ERROR_TEXT.not_found)).toBeOnTheScreen();
+    undo.mockRestore();
+  });
+  it('is put away with one button, and says so only after leaving', async () => {
+    const letter = makeLetter({ opened_at: OPENED });
+    const t = await open(<LetterScreen />, letter);
+    const archived = () => t.server.mailboxes.get(ANA)?.letters.get(letter.id)?.archived;
+    await press('Put away');
+    await waitFor(() => expect(router.back).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText('Put away. You’ll find it in the Archive.')).toBeOnTheScreen();
+    await waitFor(() => expect(archived()).toBe(true));
+    await press('Undo');
+    await waitFor(() => expect(archived()).toBe(false));
+  });
   it('explains that deleting only removes the own copy', async () => {
     const t = await open(<LetterScreen />, makeLetter({ opened_at: OPENED }));
     await press('More');
@@ -63,6 +106,12 @@ describe('a received letter', () => {
 });
 
 describe('an answer', () => {
+  it('cannot be written while the question is sealed: a link leads to its envelope', async () => {
+    const letter = makeLetter({ kind: 'question', body: 'Where to?' });
+    await open(<Answer />, letter);
+    expect(said()).not.toContain('Where to?');
+    expect(router.replace).toHaveBeenCalledWith(`/letter/${letter.id}`);
+  });
   const WORDS = 'The lake, early.';
   const question = () => makeLetter({ kind: 'question', body: 'Where to?', opened_at: OPENED });
   const write = async () => {
@@ -81,8 +130,10 @@ describe('an answer', () => {
       release();
       await tick(20);
     });
-    await waitFor(() => expect(router.back).toHaveBeenCalledTimes(1));
-    expect(screen.getByText('Tucked away for Ben.')).toBeOnTheScreen();
+    expect(await screen.findByText('Tucked away for Ben.')).toBeOnTheScreen();
+    expect(router.back).not.toHaveBeenCalled();
+    await press('Done');
+    expect(router.back).toHaveBeenCalledTimes(1);
   });
   it('stays on the screen when it is refused', async () => {
     const t = await open(<Answer />, question());

@@ -1,11 +1,14 @@
+import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 
-import { actions, useReminder } from '@/data';
+import { actions, REMINDER_TEXT, useReminder } from '@/data';
+import { endReminderOffer } from '@/features/letters/ReminderOffer';
 import { formatTime } from '@/features/settings/format';
 import { openPhoneSettings, Page, Problem, Rows, Section, WaitingPage } from '@/features/settings/parts';
 import { useTask } from '@/features/settings/useTask';
-import { Banner, Button, Card, Chip, IconButton, SwitchRow, Text, useToast } from '@/ui/components';
+import { Banner, Button, Card, Chip, IconButton, ListRow, SwitchRow, Text, useToast } from '@/ui/components';
+import { routes } from '@/ui/routes';
 
 const STEP = 15;
 const DAY = 24 * 60;
@@ -22,6 +25,7 @@ const inWords = (minutes: number) => formatTime(asTime(minutes).hour, asTime(min
 export default function NotificationsScreen() {
   const [visit, setVisit] = useState(0);
   const away = useRef(false);
+  useEffect(endReminderOffer, []);
   useEffect(() => {
     const listener = AppState.addEventListener('change', (state) => {
       if (state === 'background') away.current = true;
@@ -36,6 +40,7 @@ export default function NotificationsScreen() {
 }
 
 function Notifications() {
+  const router = useRouter();
   const reminder = useReminder();
   const toast = useToast();
   const { run, busy, error } = useTask();
@@ -63,7 +68,7 @@ function Notifications() {
       <Rows>
         <SwitchRow
           title="Daily reminder" icon="bell" value={on} disabled={busy}
-          subtitle="One quiet line a day: “A quiet moment for yourself, if you’d like one.”"
+          subtitle={`One quiet line a day: “${REMINDER_TEXT.body}”`}
           onValueChange={(enabled) => void save(enabled, minutes)}
         />
       </Rows>
@@ -112,6 +117,12 @@ function Notifications() {
           letters are here whenever you feel like looking.
         </Text>
       </Card>
+      <Rows>
+        <ListRow
+          title="One person at a time" icon="bellOff" subtitle="Turn on “Quiet” under “Just for you” on someone’s page, and their letters are kept in a section of their own on Home."
+          accessibilityHint="Opens People" onPress={() => router.navigate(routes.people)}
+        />
+      </Rows>
     </Page>
   );
 }

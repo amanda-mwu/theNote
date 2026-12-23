@@ -1,15 +1,18 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useRef, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { actions, draftSlot, useAccount, useDrafts, useLetter, usePerson, type LocalLetter } from '@/data';
-import { isSealed, letterDate } from '@/features/letters/format';
+import { actions, draftSlot, errorCode, useAccount, useDrafts, useLetter, usePerson, type LocalLetter } from '@/data';
+import { ERROR_TEXT } from '@/domain/errors';
+import { ANSWER_ENVELOPE, isAnswerSealed, isSealed, letterDate, letterOpening, PUT_AWAY_HINT } from '@/features/letters/format';
 import { LetterMenu } from '@/features/letters/LetterMenu';
 import { LetterText } from '@/features/letters/LetterText';
 import { nameOf } from '@/features/letters/people';
-import { Banner, Button, EmptyState, EnvelopeOpening, FavoriteButton, Header, Screen, Skeleton, Text, useToast } from '@/ui/components';
+import { Banner, Button, EmptyState, EnvelopeOpening, FavoriteButton, Header, PutAway, Screen, Skeleton, Text, useToast } from '@/ui/components';
 import { routes } from '@/ui/routes';
 import { useBack } from '@/ui/useBack';
+import { useHardwareBack } from '@/ui/useHardwareBack';
+import { useTheme } from '@/ui/theme';
 import { useHaptic, useRun } from '@/ui/useRun';
 
 export default function LetterScreen() {
@@ -32,73 +35,115 @@ export default function LetterScreen() {
 
 function Letter({ letter }: { letter: LocalLetter }) {
   const back = useBack();
+  const toast = useToast();
   const haptic = useHaptic();
   const { width } = useWindowDimensions();
   const { run } = useRun();
+  const me = useAccount()?.profile.display_name ?? '';
   const name = nameOf(usePerson(letter.other_id));
   const what = letter.kind === 'note' ? 'Note' : 'Question';
   // Decided once: marking it as opened must not cut the animation short.
   const [sealedAtFirst] = useState(isSealed(letter));
   const [visible, setVisible] = useState(!sealedAtFirst);
-
-  // An answer to one's own question counts as seen here. Only this account knows.
-  const newAnswer = letter.mine && letter.answer !== null && letter.opened_at === null;
-  useEffect(() => {
-    if (newAnswer) actions.setLetterState(letter.id, { opened: true }).catch(() => undefined);
-  }, [newAnswer, letter.id]);
+  const [away, setAway] = useState(false);
+  useHardwareBack(() => away); // it leaves by itself; a second step back would go too far
 
   const set = (patch: Parameters<typeof actions.setLetterState>[1]) => void run(() => actions.setLetterState(letter.id, patch));
-  const content = letter.mine ? <Sent letter={letter} name={name} /> : <Received letter={letter} name={name} />;
+  const saved = useRef<Promise<unknown>>(undefined);
+  const putAway = () => {
+    if (away) return;
+    haptic('soft');
+    setAway(true);
+    saved.current = actions.setLetterState(letter.id, { archived: true });
+    saved.current.catch(() => undefined); // `gone` says it
+  };
+  const gone = () => {
+    back();
+    saved.current?.then(
+      () => toast.show({
+        message: 'Put away. You’ll find it in the Archive.',
+        action: { label: 'Undo', onPress: () => set({ archived: false }) },
+      }),
+      (error: unknown) => toast.show({ message: ERROR_TEXT[errorCode(error)], tone: 'error' }),
+    );
+  };
+  const words = (
+    <LetterText
+      kind={letter.kind} body={letter.body} stationery={letter.stationery} caption={letterOpening(letter.kind, name, me)}
+      signature={name}
+    />
+  );
+  // While the page leaves, nothing on it changes any more.
+  const after = <AfterWords letter={away ? { ...letter, archived: false } : letter} me={me} onPutAway={putAway} />;
   return (
-    <Screen
-      header={
-        <Header
-          title={letter.mine ? `For ${name}` : `From ${name}`} subtitle={letterDate(letter.sent_at)} onBack={back}
-          actions={
-            <>
-              {visible ? <FavoriteButton value={letter.favorite} onHaptic={haptic} onChange={(favorite) => set({ favorite })} /> : null}
-              <LetterMenu letter={letter} name={name} />
-            </>
-          }
-        />
-      }
-    >
-      {sealedAtFirst ? (
-        <EnvelopeOpening
-          stationery={letter.stationery} envelope={letter.envelope} seal={letter.seal} width={Math.min(300, width - 48)}
-          label={`${what} from ${name}. Sealed.`} hint="Opens it" prompt="Tap to open, whenever you like." onHaptic={haptic}
-          onOpen={() => set({ opened: true })} onOpened={() => setVisible(true)}
-        >
-          {content}
-        </EnvelopeOpening>
-      ) : content}
-    </Screen>
+    <PutAway away={away} onDone={gone}>
+      <Screen
+        header={
+          <Header
+            title={letter.mine ? `For ${name}` : `From ${name}`} subtitle={letterDate(letter.sent_at)} onBack={back}
+            actions={
+              <>
+                {visible ? <FavoriteButton value={letter.favorite} onHaptic={haptic} onChange={(favorite) => set({ favorite })} /> : null}
+                <LetterMenu letter={letter} name={name} onPutAway={putAway} />
+              </>
+            }
+          />
+        }
+      >
+        {letter.mine ? <Sent letter={letter} name={name} me={me} /> : sealedAtFirst ? (
+          <EnvelopeOpening
+            stationery={letter.stationery} envelope={letter.envelope} seal={letter.seal} stamp={letter.stamp} name={me} width={Math.min(300, width - 48)}
+            label={`${what} from ${name}. Sealed.`} hint="Opens it" prompt="Tap to open, whenever you like." onHaptic={haptic}
+            onOpen={() => set({ opened: true })} onOpened={() => setVisible(true)} after={after}
+          >
+            {words}
+          </EnvelopeOpening>
+        ) : <View style={styles.letters}>{words}{after}</View>}
+      </Screen>
+    </PutAway>
   );
 }
 
 /** One's own letter: the words, and an answer if there is one. Nothing else is known, so nothing else is said. */
-function Sent({ letter, name }: { letter: LocalLetter; name: string }) {
-  const me = useAccount()?.profile.display_name ?? '';
+function Sent({ letter, name, me }: { letter: LocalLetter; name: string; me: string }) {
+  const haptic = useHaptic();
+  const { run } = useRun();
+  const { width } = useWindowDimensions();
   const { answer } = letter;
+  // Stays after the first tap: being marked as opened must not cut the animation short.
+  const [opening, setOpening] = useState(false);
+  const words = answer ? <LetterText kind="answer" body={answer.body} stationery={answer.stationery} caption={`${name} answered`} signature={name} /> : null;
   return (
     <View style={styles.letters}>
       <LetterText
         kind={letter.kind} body={letter.body} stationery={letter.stationery} caption={letter.kind === 'question' ? 'You asked' : `Dear ${name}`}
         signature={me}
       />
-      {answer ? (
-        <LetterText kind="answer" body={answer.body} stationery={answer.stationery} caption={`${name} answered`} signature={name} />
-      ) : null}
+      {answer && (opening || isAnswerSealed(letter)) ? (
+        <EnvelopeOpening
+          {...ANSWER_ENVELOPE} stationery={answer.stationery} width={Math.min(260, width - 48)} label={`Answer from ${name}. Sealed.`} hint="Opens it"
+          prompt="An answer. Tap to open, whenever you like." onHaptic={haptic}
+          onOpen={() => {
+            setOpening(true);
+            void run(() => actions.setLetterState(letter.id, { opened: true }));
+          }}
+        >
+          {words}
+        </EnvelopeOpening>
+      ) : words}
     </View>
   );
 }
 
-function Received({ letter, name }: { letter: LocalLetter; name: string }) {
+interface AfterWordsProps { letter: LocalLetter; me: string; onPutAway: () => void }
+
+/** Below a received letter: the own answer, and what one could do. */
+function AfterWords({ letter, me, onPutAway }: AfterWordsProps) {
   const router = useRouter();
   const toast = useToast();
   const { run } = useRun();
+  const { largeText } = useTheme();
   const person = usePerson(letter.other_id);
-  const me = useAccount()?.profile.display_name ?? '';
   const started = useDrafts()?.some((d) => d.id === draftSlot('answer', letter.id));
   const { answer, answerStatus, later } = letter;
   const open = letter.kind === 'question' && !answer && !answerStatus;
@@ -109,10 +154,6 @@ function Received({ letter, name }: { letter: LocalLetter; name: string }) {
     });
   return (
     <View style={styles.letters}>
-      <LetterText
-        kind={letter.kind} body={letter.body} stationery={letter.stationery} caption={letter.kind === 'question' ? `${name} asks` : `Dear ${me}`}
-        signature={name}
-      />
       {answer ? <LetterText kind="answer" body={answer.body} stationery={answer.stationery} caption="You answered" signature={me} /> : null}
       {answerStatus ? (
         <Banner
@@ -133,9 +174,16 @@ function Received({ letter, name }: { letter: LocalLetter; name: string }) {
             accessibilityHint={later ? 'Takes it out of the kept questions' : 'Finds it again under Questions'} onPress={() => void keep()}
           />
         </View>
-      ) : person?.active ? (
-        <Button variant="quiet" label="Write a note of your own" onPress={() => router.push(routes.write({ to: letter.other_id }))} />
-      ) : null}
+      ) : (
+        <View style={[styles.next, largeText ? styles.stacked : null]}>
+          {person?.active ? (
+            <Button variant="quiet" size="inline" style={styles.centered} label="Write a note of your own" onPress={() => router.push(routes.write({ to: letter.other_id }))} />
+          ) : null}
+          {letter.archived ? null : (
+            <Button variant="quiet" size="inline" style={styles.centered} icon="archive" label="Put away" accessibilityHint={PUT_AWAY_HINT} onPress={onPutAway} />
+          )}
+        </View>
+      )}
     </View>
   );
 }
@@ -143,4 +191,7 @@ function Received({ letter, name }: { letter: LocalLetter; name: string }) {
 const styles = StyleSheet.create({
   letters: { gap: 18 },
   actions: { gap: 10, paddingTop: 6 },
+  next: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 4 },
+  stacked: { flexDirection: 'column', flexWrap: 'nowrap' },
+  centered: { alignSelf: 'center' },
 });

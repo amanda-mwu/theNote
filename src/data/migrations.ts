@@ -71,10 +71,12 @@ export const MIGRATIONS: string[][] = [
   ['ALTER TABLE outbox ADD COLUMN person TEXT'],
 ];
 
+export const newerVersion = () => new Error('This database was made by a newer version of the app.');
+
 export async function migrate(db: Db, steps = MIGRATIONS): Promise<void> {
   const row = await db.first<{ user_version: number }>('PRAGMA user_version');
   const version = row?.user_version ?? 0;
-  if (version > steps.length) throw new Error('This database was made by a newer version of the app.');
+  if (version > steps.length) throw newerVersion();
   for (let i = version; i < steps.length; i++) {
     await db.tx(async (sql) => {
       for (const statement of steps[i]!) await sql.run(statement);

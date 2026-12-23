@@ -28,7 +28,7 @@ test('enrolment: consent first, a 12-year-old joins with the enrolled address on
   assert.deepEqual((await account(guardian)).children.map(({ enrollment_id: e, child_id, display_name, status }) => [e, child_id, display_name, status]),
     [[enrollment_id, null, 'Kit', 'invited']]);
 
-  assert.deepEqual(await rpc(kid, 'my_status'), { state: 'child_enrolled', display_name: 'Kit', children: [],
+  assert.deepEqual(await rpc(kid, 'my_status'), { state: 'child_enrolled', min_app_version: '0.0.0', display_name: 'Kit', children: [],
     enrollments: [{ enrollment_id, guardian_name: 'Guardian', guardian_email_hint: `${guardian.email.slice(0, 2)}•••@example.com`, display_name: 'Kit' }] });
   const other = await signUp('other');
   await fails('guardian_required', createProfile(other, 'Other', born(12)));
@@ -283,7 +283,7 @@ test('a guardian who deletes the account or is suspended has withdrawn consent',
   assert.equal(await value('select status from private.consents where id = $1', [k1.consent]), 'revoked', 'the record outlives the guardian');
   // Another guardian can take over with a consent of their own.
   const { enrollment_id } = await enroll(f1, await grantedConsent(f1), k1.email);
-  assert.deepEqual(await rpc(k1, 'my_status'), { state: 'consent_required', display_name: null, children: [],
+  assert.deepEqual(await rpc(k1, 'my_status'), { state: 'consent_required', min_app_version: '0.0.0', display_name: null, children: [],
     enrollments: [{ enrollment_id, guardian_name: 'Fa', guardian_email_hint: `${f1.email.slice(0, 2)}•••@example.com`, display_name: 'Kid' }] });
   assert.deepEqual(await acceptGuardian(k1, enrollment_id), { ok: true });
   assert.equal((await rpc(k1, 'my_status')).state, 'active');

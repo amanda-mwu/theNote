@@ -13,4 +13,7 @@ export { AvatarPicker, EnvelopePicker, PersonColorPicker, SealPicker, StampPicke
 export { EnvelopeOpening } from './EnvelopeOpening';
 export { EnvelopeSealing } from './EnvelopeSealing';
 export { FavoriteButton, StampUnlock } from './Celebrate';
+export { FadeIn } from './FadeIn';
+export { PutAway } from './PutAway';
+export { PrivacyCover } from './PrivacyCover';
 export type { HapticCue } from './motion';

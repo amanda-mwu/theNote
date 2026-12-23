@@ -1,3 +1,4 @@
+import Constants from 'expo-constants';
 import { addNetworkStateListener, getNetworkStateAsync } from 'expo-network';
 import { AppState as SystemState } from 'react-native';
 
@@ -26,6 +27,7 @@ function create(): Runtime {
     vault: new Vault(keychain, databaseFiles, device.randomKey),
     deviceStore: keychain,
     reminders,
+    version: Constants.expoConfig?.version ?? '',
     ageSignal,
     isFirstLaunch: device.isFirstLaunch,
     markLaunched: device.markLaunched,

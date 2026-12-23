@@ -1,16 +1,17 @@
 import { Redirect } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import { actions, config, RESEND_SECONDS } from '@/data';
 import { ERROR_TEXT } from '@/domain/errors';
+import { EMAIL_CODE_LENGTH } from '@/domain/limits';
+import { sameEmail } from '@/domain/text';
 import { Problem } from '@/features/settings/parts';
+import { ResendButton, useResendWait } from '@/features/settings/ResendButton';
 import { useTask } from '@/features/settings/useTask';
 import { useStartFlow } from '@/features/start/flow';
 import { Button, CodeInput, Header, Screen, Text, TextField, useToast } from '@/ui/components';
 import { routes } from '@/ui/routes';
 import { useBack } from '@/ui/useBack';
-
-const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 export default function Code() {
   const email = useStartFlow((s) => s.email);
@@ -22,17 +23,10 @@ function EnterCode({ email }: { email: string }) {
   const back = useBack();
   const toast = useToast();
   const [code, setCode] = useState('');
-  const [wait, setWait] = useState<number>(RESEND_SECONDS);
+  const [wait, startWait] = useResendWait(RESEND_SECONDS);
   const { run, busy, error, clear } = useTask();
   // The people who review the app for the stores cannot read our mail; their account has a password.
-  const password = config.reviewEmail !== '' && same(email, config.reviewEmail);
-
-  const waiting = wait > 0;
-  useEffect(() => {
-    if (!waiting) return;
-    const timer = setInterval(() => setWait((left) => Math.max(0, left - 1)), 1000);
-    return () => clearInterval(timer);
-  }, [waiting]);
+  const password = config.reviewEmail !== '' && sameEmail(email, config.reviewEmail);
 
   // The session decides which screen comes next.
   const submit = (typed: string) =>
@@ -42,7 +36,8 @@ function EnterCode({ email }: { email: string }) {
   const resend = () =>
     run(async () => {
       await (signUp ? actions.requestSignUpCode(email) : actions.requestSignInCode(email));
-      setWait(RESEND_SECONDS);
+      setCode('');
+      startWait();
       toast.show({ message: 'We’ve sent another code.', tone: 'success' });
     });
   const change = (text: string) => {
@@ -51,7 +46,7 @@ function EnterCode({ email }: { email: string }) {
   };
 
   const wrong = error === ERROR_TEXT.wrong_code ? (password ? 'That password didn’t match.' : error) : undefined;
-  const complete = password ? code !== '' : code.length === 6;
+  const complete = password ? code !== '' : code.length === EMAIL_CODE_LENGTH;
   return (
     <Screen
       header={<Header onBack={back} />}
@@ -66,7 +61,7 @@ function EnterCode({ email }: { email: string }) {
       ) : (
         <>
           <Text tone="muted">
-            {signUp ? `We sent a 6-digit code to ${email}.` : `If ${email} has an account, a 6-digit code is on its way.`}
+            {signUp ? `We sent an ${EMAIL_CODE_LENGTH}-digit code to ${email}.` : `If ${email} has an account, an ${EMAIL_CODE_LENGTH}-digit code is on its way.`}
           </Text>
           <CodeInput value={code} onChange={change} onComplete={(full) => void submit(full)} error={wrong} disabled={busy} autoFocus />
         </>
@@ -77,10 +72,7 @@ function EnterCode({ email }: { email: string }) {
           <Text variant="caption" tone="muted">
             Nothing yet? It can take a minute. Have a look in spam, and check that the address is right.
           </Text>
-          <Button
-            variant="quiet" label={waiting ? `Send a new code in ${wait} s` : 'Send a new code'} accessibilityLabel="Send a new code"
-            accessibilityHint={waiting ? 'Available in less than a minute' : undefined} disabled={waiting || busy} onPress={() => void resend()}
-          />
+          <ResendButton label="Send a new code" wait={wait} disabled={busy} onPress={() => void resend()} />
         </>
       )}
       <Button variant="quiet" label="Use a different address" disabled={busy} onPress={back} />

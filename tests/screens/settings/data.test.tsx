@@ -3,6 +3,7 @@ import '../people/natives';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import FamilyStartScreen from '@/app/family/start';
+import { config } from '@/data/config';
 import { useConsent } from '@/features/family/consent';
 import { NOTICE_VERSION } from '@/features/family/notice';
 import { DeleteFlow } from '@/features/settings/DataFlows';
@@ -31,10 +32,21 @@ describe('deleting', () => {
     const confirm = await screen.findByRole('button', { name: label });
     expect(confirm).toBeDisabled();
     await fireEvent.press(confirm);
-    await fireEvent.changeText(screen.getByLabelText(/6 digits/), '123456');
+    await fireEvent.changeText(screen.getByLabelText(/8 digits/), '12345678');
     expect(t.server.count(rpc)).toBe(0);
     await press(label);
     await waitFor(() => expect(t.server.count(rpc)).toBe(1));
+  });
+  it('takes the password of the store reviewer, however short', async () => {
+    const reviewed = jest.replaceProperty(config as { reviewEmail: string }, 'reviewEmail', 'ana@example.test');
+    try {
+      await show(<DeleteFlow />);
+      await fireEvent.changeText(screen.getByLabelText('Type DELETE to confirm'), 'DELETE');
+      await press('Email me a code');
+      expect(await screen.findByRole('button', { name: 'Delete my account' })).toBeDisabled();
+      await fireEvent.changeText(screen.getByLabelText('Review password'), 'short');
+      expect(screen.getByRole('button', { name: 'Delete my account' })).toBeEnabled();
+    } finally { reviewed.restore(); }
   });
 });
 

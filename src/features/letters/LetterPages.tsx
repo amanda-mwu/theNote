@@ -3,14 +3,16 @@ import { FlatList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { LetterList, SearchHit } from '@/data';
-import { EnvelopeListSkeleton, Skeleton } from '@/ui/components';
+import { EnvelopeListSkeleton, Skeleton, Text } from '@/ui/components';
 
+import { monthName, monthOf } from './format';
 import { LetterCard } from './LetterCard';
 import { usePeople } from './people';
 import { useFirstSync, useRefresh } from './status';
 
 const Gap = () => <View style={styles.gap} />;
 const keyOf = (hit: SearchHit) => hit.letter.id;
+const sentIn = (hit: SearchHit) => monthOf(new Date(hit.letter.sent_at));
 
 export interface LetterPagesProps {
   list: LetterList;
@@ -19,19 +21,31 @@ export interface LetterPagesProps {
   /** Shown when there is certainly nothing. */
   empty: ReactElement;
   query?: string;
+  /** Names the month above its first letter. */
+  months?: boolean;
   insideTabs?: boolean;
 }
 
 /** A list of letters that loads as it is scrolled. Put it in a `Screen` with `scroll={false} padded={false}`. */
-export function LetterPages({ list, header, empty, query = '', insideTabs = false }: LetterPagesProps) {
+export function LetterPages({ list, header, empty, query = '', months = false, insideTabs = false }: LetterPagesProps) {
   const { items, hasMore, loadMore } = list;
   const { name } = usePeople();
   const insets = useSafeAreaInsets();
   const firstSync = useFirstSync();
   const refresh = useRefresh();
   const renderItem = useCallback(
-    ({ item }: { item: SearchHit }) => <LetterCard hit={item} name={name(item.letter.other_id)} query={query} />,
-    [name, query],
+    ({ item, index }: { item: SearchHit; index: number }) => {
+      const card = <LetterCard hit={item} name={name(item.letter.other_id)} query={query} />;
+      const before = index > 0 ? items?.[index - 1] : undefined;
+      if (!months || (before && sentIn(before) === sentIn(item))) return card;
+      return (
+        <View>
+          <Text variant="handSmall" tone="muted" accessibilityRole="header" style={styles.month}>{monthName(sentIn(item))}</Text>
+          {card}
+        </View>
+      );
+    },
+    [name, query, months, items],
   );
   return (
     <FlatList
@@ -50,5 +64,6 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 16, paddingTop: 4, flexGrow: 1 },
   header: { gap: 14, paddingBottom: 14 },
   gap: { height: 14 },
+  month: { marginTop: 6, marginBottom: 8 },
   more: { paddingTop: 14 },
 });

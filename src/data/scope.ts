@@ -8,7 +8,7 @@ import type { Api } from './api';
 import { ClosedError, type Db, type Sql } from './db';
 import { Autosave, getDraft, listDrafts, putDraft, removeDraft, type Draft, type DraftContent } from './drafts';
 import {
-  findLetters, getLetter, putLetter, removeLetter, type LetterFilters, type PageCursor,
+  findLetters, getLetter, putLetter, removeLetter, type FindOptions, type LetterFilters,
 } from './letters';
 import { Mutex } from './mutex';
 import { Outbox, settleOutbox, type CancelResult, type SendResult } from './outbox';
@@ -123,7 +123,7 @@ export class AccountScope {
   letter = (id: string) => getLetter(this.db, id);
   drafts = () => listDrafts(this.db);
 
-  async find(filters: LetterFilters, options: { query?: string; after?: PageCursor | null; limit?: number } = {}) {
+  async find(filters: LetterFilters, options: Omit<FindOptions, 'people'> = {}) {
     const account = options.query?.trim() ? await this.account() : null;
     const people = account?.connections.map((c) => ({
       userId: c.user_id,

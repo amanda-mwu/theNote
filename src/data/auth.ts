@@ -1,6 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { AppError, type ErrorCode } from '@/domain/errors';
+import { EMAIL_CODE_LENGTH } from '@/domain/limits';
+import { cleanEmail, isEmail, sameEmail } from '@/domain/text';
 import type { AgeBand } from '@/domain/types';
 
 import type { Rpc } from './api';
@@ -11,6 +13,15 @@ export interface AuthUser { id: string; email: string }
 
 /** Signing up needs an age band; signing in never creates an account. */
 export type CodeRequest = { purpose: 'signIn' } | { purpose: 'signUp'; ageBand: AgeBand };
+
+/** The codes that were mailed to the address in use and to the new one. */
+export interface EmailChange { newEmail: string; oldCode: string; newCode: string }
+
+export interface EmailChanged {
+  user: AuthUser;
+  /** False: the address is changed, but other devices may still be signed in. */
+  othersSignedOut: boolean;
+}
 
 export interface AuthPort {
   /** Who is signed in according to this device. Needs no network and does not refresh. */
@@ -23,6 +34,10 @@ export interface AuthPort {
    */
   requestCode(email: string, request: CodeRequest): Promise<void>;
   verifyCode(email: string, code: string): Promise<AuthUser>;
+  /** Mails a code to the address in use and one to the new address. Succeeds in the same way when the new one is taken. */
+  requestEmailChange(newEmail: string): Promise<void>;
+  /** Nothing changes until both codes are right. Then this device stays signed in and all others are signed out. */
+  confirmEmailChange(change: EmailChange): Promise<EmailChanged>;
   /** Asks for a new access token; false when the server refuses the session. */
   refresh(): Promise<boolean>;
   /** Ends the session on this device even without a connection, and on the server when possible. */
@@ -64,7 +79,23 @@ export function codeVerifyError(error: AuthFailure): ErrorCode {
   return isRefusal(error) ? 'wrong_code' : 'unknown';
 }
 
-const cleanEmail = (email: string) => email.trim().toLowerCase();
+/** The person is signed in and asks about their own account, so only a taken address is kept quiet. */
+function emailChangeError(error: AuthFailure): ErrorCode | null {
+  if (error.code === 'email_exists' || error.code === 'user_already_exists') return null;
+  if (isOffline(error)) return 'offline';
+  if (error.status === 429) return 'rate_limited';
+  if (error.code === 'validation_failed' || error.code === 'email_address_invalid') return 'invalid_input';
+  if (error.name === 'AuthSessionMissingError' || error.status === 401 || error.status === 403) return 'not_signed_in';
+  return 'unknown';
+}
+
+const MAILED_CODE = new RegExp(`^\\d{${EMAIL_CODE_LENGTH}}$`);
+/** The digits of a code from a mail; people type them with spaces. */
+function mailedCode(typed: string): string {
+  const digits = typed.replace(/\s/g, '');
+  if (!MAILED_CODE.test(digits)) throw new AppError('wrong_code');
+  return digits;
+}
 
 export interface AuthOptions {
   reviewEmail?: string;
@@ -76,7 +107,13 @@ export function createAuth(client: SupabaseClient, storage: KeyValue, { reviewEm
   const { auth } = client;
   const check = async () => (captcha ? { captchaToken: await captcha() } : {});
   // Store reviewers cannot read our mail. For this one address the "code" is the account's password.
-  const isReviewer = (email: string) => reviewEmail !== '' && cleanEmail(email) === cleanEmail(reviewEmail);
+  const isReviewer = (email: string) => reviewEmail !== '' && sameEmail(email, reviewEmail);
+
+  /** Also ends the session that this device had before the change. */
+  async function emailChanged(user: AuthUser): Promise<EmailChanged> {
+    const signOutOthers = async () => !(await auth.signOut({ scope: 'others' })).error;
+    return { user, othersSignedOut: (await signOutOthers()) || (await signOutOthers()) };
+  }
 
   async function current(): Promise<AuthUser | null> {
     // Read directly: `getSession` reports "no session" when an expired token cannot be refreshed
@@ -106,7 +143,7 @@ export function createAuth(client: SupabaseClient, storage: KeyValue, { reviewEm
 
     async requestCode(address, request) {
       const email = cleanEmail(address);
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new AppError('invalid_input');
+      if (!isEmail(email)) throw new AppError('invalid_input');
       if (isReviewer(email)) return;
       const token = await check();
       const { error } = await auth.signInWithOtp({
@@ -129,13 +166,41 @@ export function createAuth(client: SupabaseClient, storage: KeyValue, { reviewEm
         // eslint-disable-next-line no-restricted-syntax -- the only password in the app
         result = await auth.signInWithPassword({ email, password: token, options });
       } else {
-        const digits = token.replace(/\s/g, '');
-        if (!/^\d{6}$/.test(digits)) throw new AppError('wrong_code');
-        result = await auth.verifyOtp({ email, token: digits, type: 'email' });
+        result = await auth.verifyOtp({ email, token: mailedCode(token), type: 'email' });
       }
       if (result.error) throw new AppError(codeVerifyError(result.error));
       if (!result.data.user) throw new AppError('unknown');
       return { id: result.data.user.id, email: result.data.user.email ?? '' };
+    },
+
+    async requestEmailChange(address) {
+      const email = cleanEmail(address);
+      if (!isEmail(email)) throw new AppError('invalid_input');
+      // eslint-disable-next-line no-restricted-syntax -- the address, not a password
+      const { error } = await auth.updateUser({ email });
+      const code = error && emailChangeError(error);
+      if (code) throw new AppError(code);
+    },
+
+    async confirmEmailChange({ newEmail, oldCode, newCode }) {
+      const before = await current();
+      if (!before) throw new AppError('not_signed_in');
+      const email = cleanEmail(newEmail);
+      // An earlier try finished it, but the answer got lost.
+      if (before.email === email) return emailChanged(before);
+      const codes = [[before.email, mailedCode(oldCode)], [email, mailedCode(newCode)]] as const;
+      let problem: ErrorCode | null = null;
+      // Always both: the server takes each code once, and an earlier try may have used up one of them.
+      for (const [address, token] of codes) {
+        const { data, error } = await auth.verifyOtp({ email: address, token, type: 'email_change' });
+        if (data.session) return emailChanged({ id: data.session.user.id, email });
+        if (error && (problem === null || problem === 'wrong_code')) problem = codeVerifyError(error);
+      }
+      if (problem === 'wrong_code') {
+        const { data } = await auth.refreshSession();
+        if (data.session?.user.email === email) return emailChanged({ id: data.session.user.id, email });
+      }
+      throw new AppError(problem ?? 'unknown');
     },
 
     async refresh() {

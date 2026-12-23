@@ -1,17 +1,21 @@
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
+import { View } from 'react-native';
 
 import { actions, config, useAge, useSession } from '@/data';
 import { ageBand } from '@/domain/age';
 import type { AvatarId, StationeryId } from '@/domain/catalog';
 import { LIMITS } from '@/domain/limits';
-import { checkText, cleanText } from '@/domain/text';
+import { cleanName } from '@/domain/text';
 import { GuardianCode } from '@/features/family/GuardianCode';
-import { Problem, Rows, Section, SiteRow } from '@/features/settings/parts';
+import { nameError } from '@/features/people/names';
+import { Problem, Section, SiteLinks } from '@/features/settings/parts';
 import { useTask } from '@/features/settings/useTask';
 import { BirthMonth, birthMonthText, NO_BIRTH_MONTH } from '@/features/start/BirthMonth';
 import { setStartFlow } from '@/features/start/flow';
 import { Guardians, type Offer } from '@/features/start/Guardians';
-import { AvatarPicker, Button, Header, Screen, StationeryPicker, Text, TextField } from '@/ui/components';
+import { AvatarPicker, Button, Header, IconButton, Screen, StationeryPicker, Text, TextField } from '@/ui/components';
+import { routes } from '@/ui/routes';
 import { useRun } from '@/ui/useRun';
 
 /** When a parent has set this up, the child says first whether that is really their parent, and types the parent’s code. */
@@ -32,6 +36,7 @@ export default function Profile() {
 }
 
 function AboutYou({ guardian, onBack }: { guardian: Offer | undefined; onBack: (() => void) | undefined }) {
+  const router = useRouter();
   const { email } = useSession();
   // Unknown when the app was closed after the code: the answer is not stored, so it is asked again.
   const answered = useAge().birthMonth;
@@ -47,8 +52,7 @@ function AboutYou({ guardian, onBack }: { guardian: Offer | undefined; onBack: (
   const [wrong, setWrong] = useState(0);
 
   const birthMonth = answered ?? birthMonthText(birth);
-  const nameProblem = checkText(name, LIMITS.displayName);
-  const nameError = { empty_text: 'What should people call you?', too_long: `Please keep it to ${LIMITS.displayName} characters.` };
+  const nameProblem = nameError(name, LIMITS.displayName, 'What should people call you?');
 
   const create = (pairingCode = code) => {
     setChecked(true);
@@ -59,7 +63,7 @@ function AboutYou({ guardian, onBack }: { guardian: Offer | undefined; onBack: (
       async () => {
         setStartFlow({ welcoming: true });
         try {
-          await actions.createProfile({ displayName: cleanText(name), avatar, birthMonth, ...(enrollmentId && pairingCode ? { enrollmentId, pairingCode } : {}) });
+          await actions.createProfile({ displayName: cleanName(name), avatar, birthMonth, ...(enrollmentId && pairingCode ? { enrollmentId, pairingCode } : {}) });
         } catch (problem) {
           setStartFlow({ welcoming: false });
           throw problem;
@@ -92,12 +96,17 @@ function AboutYou({ guardian, onBack }: { guardian: Offer | undefined; onBack: (
     );
   }
   const incomplete = checked && (nameProblem || !avatar || !birthMonth);
-  const contact = config.supportEmail || 'us. You’ll find how under “Help and contact” above';
+  const contact = config.supportEmail || 'us. You’ll find how behind the question mark at the top';
   const refusal = `We can’t make an account with this address. If you think that’s a mistake, please write to ${contact}.`;
 
   return (
     <Screen
-      header={<Header title="A little about you" onBack={onBack} />}
+      header={
+        <Header
+          title="A little about you" onBack={onBack}
+          actions={<IconButton icon="help" label="Help and contact" onPress={() => router.push(routes.help)} />}
+        />
+      }
       footer={
         <>
           <Problem message={refused ? refusal : (error ?? (incomplete ? 'Something is still missing above.' : undefined))} />
@@ -107,7 +116,7 @@ function AboutYou({ guardian, onBack }: { guardian: Offer | undefined; onBack: (
     >
       <TextField
         label="Your name" helper="The people you connect with see this. A first name is plenty." value={name} limit={LIMITS.displayName}
-        error={checked && nameProblem ? nameError[nameProblem] : undefined} autoComplete="given-name" textContentType="givenName"
+        error={checked ? nameProblem : undefined} autoComplete="given-name" textContentType="givenName"
         onChangeText={(text) => {
           clear();
           setName(text);
@@ -125,14 +134,15 @@ function AboutYou({ guardian, onBack }: { guardian: Offer | undefined; onBack: (
       <Section title="Your favorite paper" subtitle="You can choose another for every letter.">
         <StationeryPicker value={paper} onChange={setPaper} />
       </Section>
-      <Section title="The house rules" subtitle="By continuing you agree to the terms and the guidelines.">
-        <Rows>
-          <SiteRow page="terms" title="Terms of use" icon="note" />
-          <SiteRow page="guidelines" title="Community guidelines" icon="heart" />
-          <SiteRow page="privacy" title="Privacy policy" icon="lock" />
-          <SiteRow page="support" title="Help and contact" icon="help" />
-        </Rows>
-      </Section>
+      <View>
+        <Text variant="caption" tone="muted" align="center">By continuing you agree to the terms and the guidelines.</Text>
+        <SiteLinks
+          pages={[
+            { page: 'terms', title: 'Terms of use' }, { page: 'guidelines', title: 'Community guidelines' },
+            { page: 'privacy', title: 'Privacy policy' },
+          ]}
+        />
+      </View>
       <Text variant="caption" tone="muted" align="center">Signed in as {email}</Text>
       <Button variant="quiet" label="Use a different address" disabled={busy} onPress={() => void run(actions.discardSignup)} />
     </Screen>

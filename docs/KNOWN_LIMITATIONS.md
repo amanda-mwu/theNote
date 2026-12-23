@@ -14,7 +14,9 @@ This is the only list. Other documents point here.
 | A written security program with a named coordinator | Every release |
 | Store age signals tested with real App Store and Google Play accounts. Built, but only tried with made-up signals | **Any US production release**: Texas now, California from 2027-01-01 |
 | A lawyer's view on teens in Tennessee, Nebraska and Virginia ([CHILD_SAFETY.md](CHILD_SAFETY.md)) | US release to people under 18 |
-| An iPhone build. None has been made or tested | iPhone release |
+| A signed iPhone build on a real iPhone. So far the app only ran in Apple's simulator, up to the email page | iPhone release |
+| Any real phone at all: feel of the animations, vibration, TalkBack and VoiceOver by ear, battery | Every release |
+| A backup of the hosted server, restored once | Every release |
 | A parental consent provider, and a lawyer's approval of the notice to parents. The server refuses test consent in production | Age 12 only, which stays closed until then |
 
 ## Accepted for the first version
@@ -27,6 +29,10 @@ This is the only list. Other documents point here.
 - **A child who leaves stays locked for 12 months**, also when they turn 13 in that time. Support can lift it.
 - **A guardian can start the 30-day waiting period again** by removing a child's enrolment and giving consent once more.
 - **A child may stay locked for up to a year after turning 13** if the phone's store keeps reporting the old age range. An appeal lifts it.
+- **The app switcher can show an open letter** when someone goes there straight from it: Android 13 and later hide it only once the app has been left,
+  older versions may not at all. iPhones cover it.
+- **Changing the email address needs both mailboxes.** Whoever has lost the old one needs a person's help.
+- **An app that is too old** still shows its letters, but sends and fetches nothing until it is updated.
 - **Unsent drafts are lost** when the account is signed out from another device, because the phone's copy is erased.
 - **The word filter for names knows English only.**
 - **No push notifications.** New letters appear when the app is opened. The only notification is the optional daily reminder.

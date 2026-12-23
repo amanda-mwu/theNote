@@ -1,15 +1,27 @@
 import { useCallback, useState } from 'react';
 import { RefreshControl } from 'react-native';
 
-import { actions, useSyncStatus } from '@/data';
+import { actions, useSession, useSyncStatus } from '@/data';
 import { ERROR_TEXT } from '@/domain/errors';
+import { UPDATE_TEXT, UPDATE_TITLE } from '@/features/start/UpdateNeeded';
 import { Banner, EnvelopeListSkeleton, ErrorState, OfflineBanner } from '@/ui/components';
 import { useTheme } from '@/ui/theme';
+
+const checkAgain = () => void actions.refreshSession().catch(() => undefined);
 
 /** Why this list may be out of date, in one calm line. */
 export function SyncNotice() {
   const { online, error, lastSyncedAt } = useSyncStatus();
-  if (lastSyncedAt === null) return null; // `FirstSync` says it
+  const { updateNeeded } = useSession();
+  if (lastSyncedAt === null) return null; // `useFirstSync` says it
+  if (updateNeeded) {
+    return (
+      <Banner
+        tone="warning" title={UPDATE_TITLE} message={`${UPDATE_TEXT} You can still read everything here.`}
+        action={{ label: 'Check again', onPress: checkAgain }}
+      />
+    );
+  }
   if (!online || error === 'offline') return <OfflineBanner />;
   if (!error) return null;
   return (
@@ -23,7 +35,9 @@ export function SyncNotice() {
 /** What to show in place of "nothing here" until this device has the letters once. Null after that. */
 export function useFirstSync(): React.ReactElement | null {
   const { online, error, lastSyncedAt, syncing } = useSyncStatus();
+  const { updateNeeded } = useSession();
   if (lastSyncedAt !== null) return null;
+  if (updateNeeded) return <ErrorState title={UPDATE_TITLE} message={UPDATE_TEXT} retryLabel="Check again" onRetry={checkAgain} />;
   const offline = !online || error === 'offline';
   if (!offline && (!error || syncing)) return <EnvelopeListSkeleton />;
   return (

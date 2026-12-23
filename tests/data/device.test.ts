@@ -14,6 +14,7 @@ import { ChunkedStore } from '@/data/secureStore';
 import { toErrorCode } from '@/data/serverErrors';
 import { AppError } from '@/domain/errors';
 import { UnreadableDatabaseError, Vault, WipeError } from '@/data/vault';
+import { isOlder } from '@/data/version';
 
 import { ANA, BEN, MemoryFiles, MemoryStore, STYLE, codeOf } from './helpers';
 
@@ -271,8 +272,10 @@ describe('signing in with a code', () => {
     expect(auth.signInWithOtp).not.toHaveBeenCalled();
     await port.verifyCode('review@b.co', 'long password');
     expect(auth.signInWithPassword).toHaveBeenCalledWith({ email: 'review@b.co', password: 'long password', options: {} });
-    await port.verifyCode('a@b.co', '123 456');
-    expect(auth.verifyOtp).toHaveBeenCalledWith({ email: 'a@b.co', token: '123456', type: 'email' });
+    await port.verifyCode('a@b.co', '1234 5678');
+    expect(auth.verifyOtp).toHaveBeenCalledWith({ email: 'a@b.co', token: '12345678', type: 'email' });
+    for (const short of ['123 456', '123456789', '1234567a']) expect(await codeOf(port.verifyCode('a@b.co', short))).toBe('wrong_code');
+    expect(auth.verifyOtp).toHaveBeenCalledTimes(1);
     expect(await codeOf(port.verifyCode('a@b.co', 'long password'))).toBe('wrong_code');
     const off = setup();
     expect(await codeOf(off.port.verifyCode('', 'password'))).toBe('wrong_code');
@@ -313,6 +316,108 @@ describe('signing in with a code', () => {
     auth.getSession.mockResolvedValue({ data: { session: { user: { id: BEN }, access_token: 't' } }, error: null });
     expect(await codeOf(port.rpcFor(ANA)('sync_account'))).toBe('not_signed_in');
     expect(rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe('changing the address', () => {
+  const [OLD, NEW] = ['11111111', '22222222'];
+  const refused = { status: 403, code: 'otp_expired' };
+  /** Takes each right code once, and changes the address when it has both. */
+  const setup = (failWith: Record<string, object[]> = {}) => {
+    const open = new Set([`a@b.co ${OLD}`, `new@b.co ${NEW}`]);
+    const server = { email: 'a@b.co' };
+    const session = () => ({ access_token: 't', user: { id: ANA, email: server.email } });
+    const storage = new MemoryStore();
+    const save = () => void storage.values.set(SESSION_KEY, JSON.stringify(session()));
+    save();
+    const auth = {
+      updateUser: jest.fn(async () => ({ data: {}, error: failWith.update?.shift() ?? null })),
+      getSession: jest.fn(async () => ({ data: { session: session() }, error: null })),
+      verifyOtp: jest.fn(async ({ email, token }: { email: string; token: string }) => {
+        const no = (error: object) => ({ data: { user: null, session: null }, error });
+        const early = failWith[token]?.shift();
+        if (early) return no(early);
+        if (!open.delete(`${email} ${token}`)) return no(refused);
+        if (open.size === 0) server.email = 'new@b.co';
+        const late = failWith[`after ${token}`]?.shift();
+        if (late) return no(late);
+        if (open.size > 0) return { data: { user: { msg: 'the other one, please' }, session: null }, error: null };
+        save();
+        return { data: { user: session().user, session: session() }, error: null };
+      }),
+      refreshSession: jest.fn(async () => {
+        save();
+        return { data: { session: session() }, error: null };
+      }),
+      signOut: jest.fn(async () => ({ error: failWith.signOut?.shift() ?? null })),
+    };
+    const port = createAuth({ auth } as unknown as SupabaseClient, storage);
+    const confirm = (oldCode: string, newCode: string) => port.confirmEmailChange({ newEmail: ' New@b.co', oldCode, newCode });
+    return { auth, port, confirm, server };
+  };
+
+  const changed = { user: { id: ANA, email: 'new@b.co' }, othersSignedOut: true };
+
+  it('needs both codes, and then signs out every other device', async () => {
+    const { auth, port, confirm } = setup();
+    await port.requestEmailChange(' New@b.co ');
+    expect(auth.updateUser).toHaveBeenCalledWith({ email: 'new@b.co' });
+    expect(await confirm('1111 1111', NEW)).toEqual(changed);
+    expect(auth.signOut.mock.calls).toEqual([[{ scope: 'others' }]]);
+  });
+  it('tries again to sign the others out, and says when it could not; the change counts', async () => {
+    const once = setup({ signOut: [{ status: 0 }] });
+    expect(await once.confirm(OLD, NEW)).toEqual(changed);
+    const { confirm, auth } = setup({ signOut: [{ status: 0 }, { status: 500 }] });
+    expect(await confirm(OLD, NEW)).toEqual({ ...changed, othersSignedOut: false });
+    expect(auth.signOut).toHaveBeenCalledTimes(2);
+    expect(await confirm(OLD, NEW)).toEqual(changed); // asked once more, it finishes what was left
+  });
+  it.each([['old', '99999999', NEW], ['new', OLD, '99999999']])('goes on after a wrong %s code without new mails', async (_, first, second) => {
+    const { confirm, auth, server } = setup();
+    expect(await codeOf(confirm(first, second))).toBe('wrong_code');
+    expect([server.email, auth.signOut.mock.calls.length]).toEqual(['a@b.co', 0]);
+    expect(await confirm(OLD, NEW)).toEqual(changed);
+  });
+  it('does not take a code for right because an earlier one was', async () => {
+    const { confirm, server } = setup();
+    expect(await codeOf(confirm(OLD, '99999999'))).toBe('wrong_code');
+    expect(await codeOf(confirm('99999999', '88888888'))).toBe('wrong_code');
+    expect(server.email).toBe('a@b.co');
+  });
+  it.each([OLD, NEW])('finishes when the answer to %s got lost', async (code) => {
+    const { confirm } = setup({ [`after ${code}`]: [{ status: 0 }] });
+    const first = await codeOf(confirm(OLD, NEW));
+    expect(first).toBe(code === OLD ? 'ok' : 'offline');
+    expect(await confirm(OLD, NEW)).toEqual(changed);
+  });
+  it('says what went wrong rather than "wrong code"', async () => {
+    expect(await codeOf(setup({ [OLD]: [{ status: 0 }], [NEW]: [{ status: 0 }] }).confirm(OLD, NEW))).toBe('offline');
+    expect(await codeOf(setup({ [NEW]: [{ status: 429 }] }).confirm('99999999', NEW))).toBe('rate_limited');
+    const { auth, confirm } = setup();
+    expect(await codeOf(confirm('123456', NEW))).toBe('wrong_code');
+    expect(auth.verifyOtp).not.toHaveBeenCalled(); // no code is used up by a typing mistake
+  });
+  it('keeps quiet about a taken address, and only about that', async () => {
+    const asked = (error: object) => codeOf(setup({ update: [error] }).port.requestEmailChange('new@b.co'));
+    expect(await asked({ status: 422, code: 'email_exists' })).toBe('ok');
+    expect(await asked({ status: 0 })).toBe('offline');
+    expect(await asked({ status: 429, code: 'over_email_send_rate_limit' })).toBe('rate_limited');
+    expect(await asked({ status: 400, code: 'validation_failed' })).toBe('invalid_input');
+    expect(await asked({ status: 400, name: 'AuthSessionMissingError' })).toBe('not_signed_in');
+    expect(await asked({ status: 422, code: 'something_else' })).toBe('unknown');
+    expect(await codeOf(setup().port.requestEmailChange('nobody'))).toBe('invalid_input');
+  });
+});
+
+describe('versions', () => {
+  it.each([
+    ['1.9.0', '1.10.0', true], ['1.10.0', '1.9.0', false], ['1.2.3', '1.2.3', false], ['1.2.3', '2.0.0', true], ['2.0.0', '1.9.9', false],
+    ['0.1.0', '0.0.0', false], ['1.2.3', '1.2.4', true],
+    // Unclear: never lock anybody out.
+    ['1.2.3', undefined, false], ['1.2.3', 'latest', false], ['', '9.9.9', false], [null, '9.9.9', false], ['1.2', '9.9.9', false],
+  ])('%s with a minimum of %s: update %s', (own, minimum, expected) => {
+    expect(isOlder(own, minimum)).toBe(expected);
   });
 });
 

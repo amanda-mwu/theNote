@@ -30,7 +30,7 @@ const post = async (path, body, token) => {
 async function codeFor(email) {
   for (let i = 0; i < 40; i += 1) {
     const { messages } = await (await fetch(`${mail}/search?query=${encodeURIComponent(`to:${email}`)}`)).json();
-    if (messages.length > 0) return /\b\d{6}\b/.exec((await (await fetch(`${mail}/message/${messages[0].ID}`)).json()).Text)[0];
+    if (messages.length > 0) return /\b\d{8}\b/.exec((await (await fetch(`${mail}/message/${messages[0].ID}`)).json()).Text)[0];
     await new Promise((done) => setTimeout(done, 250));
   }
   throw new Error('No code arrived');

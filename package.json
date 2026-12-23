@@ -12,6 +12,7 @@
     "lint": "eslint . --max-warnings 0",
     "test": "jest",
     "test:db": "node --test \"tests/db/*.test.*\"",
+    "test:scripts": "node --test \"tests/scripts/*.test.mjs\"",
     "check:config": "expo config --type public && npx --yes expo-doctor@1.21.9",
     "moderation": "node scripts/moderation.mjs",
     "assets": "node scripts/build-assets.mjs",

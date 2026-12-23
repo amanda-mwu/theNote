@@ -19,7 +19,7 @@ async function code(email, since) {
     // Older messages hold codes from earlier runs.
     if (messages.length && Date.parse(messages[0].Created) >= since) {
       const mail = await (await fetch(`${MAIL}/api/v1/message/${messages[0].ID}`)).json();
-      return mail.HTML.match(/>\s*(\d{6})\s*</)[1];
+      return mail.HTML.match(/>\s*(\d{8})\s*</)[1];
     }
     await new Promise((r) => setTimeout(r, 200));
   }
@@ -89,7 +89,7 @@ test('an enrolled child can sign up; signing out ends the token', async () => {
   const email = address();
   const { enrollment_id, pairing_code } = await rpc(guardian, 'child_enroll', { p_consent_id: await grantedConsent(guardian), p_email: email, p_display_name: 'Kit' });
   const c = await signIn(email, { age_band: 'child' });
-  assert.deepEqual((await c.rpc('my_status')).data, { state: 'child_enrolled', display_name: 'Kit', children: [],
+  assert.deepEqual((await c.rpc('my_status')).data, { state: 'child_enrolled', min_app_version: '0.0.0', display_name: 'Kit', children: [],
     enrollments: [{ enrollment_id, guardian_name: 'Guardian', guardian_email_hint: `${guardian.email.slice(0, 2)}•••@example.com`, display_name: 'Kit' }] });
   const profile = { p_display_name: 'Kit', p_avatar: 'fox', p_birth_month: born(12), p_terms_version: TERMS, p_enrollment_id: enrollment_id };
   // A wrong code looks like any other error to the client, and stays counted.

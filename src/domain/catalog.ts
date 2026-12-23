@@ -1,6 +1,6 @@
 /**
  * Everything a person can choose from. Ids are stored in the database, so never
- * rename one. `collection` leaves room for optional sets later.
+ * rename one.
  */
 export const STATIONERY = [
   { id: 'meadow', name: 'Meadow' },

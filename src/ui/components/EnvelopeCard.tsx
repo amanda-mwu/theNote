@@ -16,7 +16,8 @@ export interface EnvelopeCardProps {
   date: string;
   stationery: StationeryId;
   envelope: EnvelopeId;
-  stamp: StampId;
+  /** Answers have none. */
+  stamp?: StampId | undefined;
   seal: SealId;
   /** Sealed shows the wax seal; opened shows the lining. */
   opened: boolean;
@@ -44,14 +45,14 @@ export const EnvelopeCard = memo(function EnvelopeCard({
   const t = useTheme();
   const c = t.envelope(stationery, envelope);
   const flap = envelope === 'scallop' ? SCALLOP : FLAP;
-  const postage = (
+  const postage = stamp ? (
     <View style={t.largeText ? styles.postageBelow : styles.postage}>
       <Svg width={46} height={30} viewBox="0 0 46 30" style={styles.postmark}>
         <Path d="M1 6q6-5 12 0t12 0 12 0M1 14q6-5 12 0t12 0 12 0M1 22q6-5 12 0t12 0 12 0" stroke={c.ink} strokeOpacity={0.38} strokeWidth={1.5} fill="none" strokeLinecap="round" />
       </Svg>
       <View style={styles.stamp}><StampArt id={stamp} size={48} /></View>
     </View>
-  );
+  ) : null;
   return (
     <Tap
       onPress={onPress}

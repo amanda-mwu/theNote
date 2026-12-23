@@ -12,6 +12,11 @@ export const LIMITS = {
   minimumAge: 12,
 } as const;
 
+/** Digits of a code that comes by email; `otp_length` of the auth service. */
+export const EMAIL_CODE_LENGTH = 8;
+/** Digits of the code a guardian tells their child. */
+export const PAIRING_CODE_LENGTH = 6;
+
 export const TERMS_VERSION = '2026-12-1';
 
 export type LetterKind = 'note' | 'question';

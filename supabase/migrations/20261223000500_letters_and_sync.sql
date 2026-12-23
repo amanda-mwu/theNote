@@ -184,6 +184,10 @@ begin
   if p_cursor is not null then
     if p_cursor !~ '^[0-9]{1,18}$' then raise exception 'invalid_input'; end if;
     v_after := p_cursor::bigint;
+    -- Positions never disappear from a mailbox. One beyond the last comes from before a restore: the phone has to start again.
+    if v_after > 0 and not exists (select 1 from private.mailbox where owner_id = v_uid and seq >= v_after) then
+      raise exception 'invalid_input';
+    end if;
   end if;
   return (
     with found as materialized (

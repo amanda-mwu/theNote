@@ -7,7 +7,7 @@ export interface ReminderPort {
   cancel(): Promise<void>;
 }
 
-/** Shown on the lock screen, so it never mentions people, letters or anything waiting. */
-export const REMINDER_TEXT = { title: 'The Note', body: 'A quiet moment for yourself, if you’d like one.' } as const;
+/** Shown on the lock screen, so it never mentions people or says that anything is waiting. */
+export const REMINDER_TEXT = { title: 'The Note', body: 'Your mailbox is here, if you feel like a look.' } as const;
 
 export const REMINDER_DEFAULT = { enabled: false, hour: 19, minute: 0 } as const;

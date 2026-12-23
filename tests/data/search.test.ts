@@ -1,14 +1,16 @@
-import { findLetters, putLetter, type LetterFilters } from '@/data/letters';
+import { findLetters, getLetter, putLetter, type LetterFilters } from '@/data/letters';
 import { fold, matchRanges, searchTerms } from '@/data/search';
 import type { Letter } from '@/domain/types';
 
 import { BEN, CAM, makeLetter, openDb } from './helpers';
 
+const OPENED = '2026-12-09T00:00:00Z';
 const marked = (text: string, query: string) => matchRanges(text, searchTerms(query)).map(([a, b]) => text.slice(a, b));
 
 async function box(...letters: Partial<Letter>[]) {
   const { db } = await openDb();
-  for (const letter of letters) await putLetter(db, makeLetter(letter));
+  // Opened, unless a test says otherwise: of a sealed letter only the name counts.
+  for (const letter of letters) await putLetter(db, makeLetter({ opened_at: letter.mine ? null : OPENED, ...letter }));
   const people = [
     { userId: BEN, names: ['Benoît', 'Mon petit chou'] },
     { userId: CAM, names: ['캠'] },
@@ -82,6 +84,62 @@ describe('archive', () => {
     expect(await find('캠')).toEqual(['Bonjour']);
   });
 
+  it('finds a sealed letter by the name only, and by its words as soon as it is opened', async () => {
+    const { db, find } = await box({ id: 's', body: 'Benoît hid marmalade', opened_at: null }, { body: 'open marmalade' }, { body: 'my marmalade', mine: true });
+    expect((await find('marmalade')).sort()).toEqual(['my marmalade', 'open marmalade']);
+    expect(await find('chou hid')).toEqual([]);
+    const { items } = await findLetters(db, {}, { query: 'benoit', people: [{ userId: BEN, names: ['Benoît'] }] });
+    expect(items.find((i) => i.letter.id === 's')?.ranges.body).toEqual([]);
+    // Opened just now, without a connection.
+    await db.run(`INSERT INTO outbox (id, kind, target, payload, status, live, created_at) VALUES ('state:s', 'state', 's', ?, 'waiting', 0, 0)`,
+      [JSON.stringify({ opened_at: '2026-12-04T00:00:00.000Z' })]);
+    expect(await find('hid marmalade')).toEqual(['Benoît hid marmalade']);
+  });
+
+  it('says that an answer is there, but nothing of its words, until it was looked at', async () => {
+    const answer = { body: 'By the lake', stationery: 'meadow', answered_at: '2026-12-02T00:00:00Z' } as const;
+    const asked = { id: 'q', kind: 'question', mine: true, body: 'Where to, by train?', answer } as const;
+    const { db, find } = await box(asked, { ...asked, id: 'known', body: 'Seen', opened_at: '2026-12-03T00:00:00Z' }, { body: 'the lake', mine: true });
+    expect(await find('lake')).toEqual(expect.not.arrayContaining(['Where to, by train?']));
+    expect((await find('lake')).sort()).toEqual(['Seen', 'the lake']);
+    expect(await find('train lake')).toEqual([]);
+    expect(await find('by where')).toEqual(['Where to, by train?']); // "by" is in the question as well
+    expect(await find('benoit where')).toEqual(['Where to, by train?']);
+    const { items } = await findLetters(db, { answered: true, opened: false }, { query: 'by' });
+    expect(items).toMatchObject([{ letter: { answer: { body: '', answered_at: '2026-12-02T00:00:00.000Z' } }, ranges: { answer: [] } }]);
+    expect(await getLetter(db, 'q')).toMatchObject({ answer: { body: 'By the lake' } }); // its own page has it
+    // Looked at just now, without a connection.
+    await db.run(`INSERT INTO outbox (id, kind, target, payload, status, live, created_at) VALUES ('state:q', 'state', 'q', ?, 'waiting', 0, 0)`,
+      [JSON.stringify({ opened_at: '2026-12-04T00:00:00.000Z' })]);
+    expect(await find('train lake')).toEqual(['Where to, by train?']);
+  });
+
+  it('puts sealed letters first, page by page, and leaves one that was opened meanwhile in its place', async () => {
+    const seen = { opened_at: '2026-12-09T00:00:00Z' };
+    const day = (n: number) => `2026-12-0${n}T10:00:00Z`;
+    const { db } = await box(
+      { id: 'a', body: 'open 8', sent_at: day(8), ...seen }, { id: 'b', body: 'sealed 3', sent_at: day(3), opened_at: null },
+      { id: 'c', body: 'open 5', sent_at: day(5), ...seen }, { id: 'd', body: 'sealed 6', sent_at: day(6), opened_at: null },
+      { id: 'e', body: 'sealed 3 too', sent_at: day(3), opened_at: null }, { id: 'f', body: 'open 2', sent_at: day(2), ...seen },
+    );
+    const read = async (sealedFirst?: string[]) => {
+      const [ids, tops]: [string[], boolean[]] = [[], []];
+      let after = null;
+      do {
+        const page: Awaited<ReturnType<typeof findLetters>> = await findLetters(db, {}, { after, limit: 1, sealedFirst });
+        ids.push(...page.items.map((i) => i.letter.id));
+        tops.push(...page.items.map((i) => i.top));
+        after = page.next;
+      } while (after && ids.length < 20);
+      return [ids.join(''), tops.filter(Boolean).length];
+    };
+    expect(await read([])).toEqual(['debacf', 3]);
+    expect(await read()).toEqual(['adcebf', 0]);
+    await db.run(`UPDATE letters SET opened_at = '2026-12-10T00:00:00.000Z' WHERE id = 'e'`);
+    expect(await read(['e'])).toEqual(['debacf', 3]);
+    expect(await read([])).toEqual(['dbacef', 2]);
+  });
+
   it('finds nothing for a query of invisible characters', async () => {
     const { find } = await box({ body: 'x' });
     expect(await find('\u200B')).toEqual([]);
@@ -91,7 +149,7 @@ describe('archive', () => {
   it('filters', async () => {
     const { find } = await box(
       { body: 'a', mine: true, favorite: true, sent_at: '2026-01-01T00:00:00Z' },
-      { body: 'b', kind: 'question', archived: true, sent_at: '2026-02-01T00:00:00Z' },
+      { body: 'b', kind: 'question', archived: true, opened_at: null, sent_at: '2026-02-01T00:00:00Z' },
       { body: 'c', kind: 'question', other_id: CAM, opened_at: '2026-03-02T00:00:00Z', sent_at: '2026-03-01T00:00:00Z',
         answer: { body: 'yes', stationery: 'meadow', answered_at: '2026-03-02T00:00:00Z' } },
     );
@@ -133,7 +191,7 @@ it('searches 10,000 letters (Node on this computer, not a phone)', async () => {
   const next = () => (seed = (seed * 48271) % 2147483647);
   const letters = Array.from({ length: 10_000 }, (_, i) =>
     makeLetter({
-      id: `letter-${i}`, body: Array.from({ length: 90 }, () => words[next() % words.length]).join(' ') + (i === 3 ? ' needle' : ''),
+      id: `letter-${i}`, opened_at: OPENED, body: Array.from({ length: 90 }, () => words[next() % words.length]).join(' ') + (i === 3 ? ' needle' : ''),
       sent_at: new Date(1_700_000_000_000 + i * 60_000).toISOString(),
     }),
   );

@@ -31,7 +31,7 @@ on the first day of the month after their birth month. Only `age_band` and `band
 ## Functions callable by a signed-in user
 
 Account
-- `my_status() → {state}`; works without a profile. `state`: `needs_profile | child_enrolled | active | consent_required | suspended`.
+- `my_status() → {state, min_app_version}`; works without a profile. An app older than `min_app_version` (`1.2.3`) asks for an update. `state`: `needs_profile | child_enrolled | active | consent_required | suspended`.
   `child_enrolled` means a guardian enrolled this verified email; also returns `display_name` suggestion.
 - `create_profile(p_display_name, p_avatar, p_birth_month, p_terms_version) → account`
 - `discard_signup()`: deletes the auth user only when it has no profile.
@@ -47,7 +47,7 @@ Sync
     blocked:[{user_id, display_name, avatar, blocked_at}],
     stamps:{giving_days, unlocked:[{stamp, unlocked_at}]}, guardian:null|{display_name, sharing_enabled},
     children:[Child], reports:[{id, created_at, status}]}`
-- `sync_letters(p_cursor text, p_limit int=200) → {letters:[Letter], removed:[uuid], cursor, has_more}`:
+- `sync_letters(p_cursor text, p_limit int=200) → {letters:[Letter], removed:[uuid], cursor, has_more}`; a cursor the server doesn't know gives `invalid_input`, and the app starts again from the beginning:
   incremental, gap-free under concurrent commits; `null` cursor means from the beginning. Opaque cursor.
 
 Types
@@ -86,7 +86,7 @@ Family (caller must be an adult; the child must be theirs)
 - `consent_start() → {consent_id, mode:'test'|'live'|'unavailable', url|null}`; `consent_test_approve(p_consent_id)` works only when
   the database environment is `development`.
 - `consent_status(p_consent_id) → {status:'pending'|'granted'|'declined'|'revoked'}`
-- `child_enroll(p_consent_id, p_email, p_display_name) → {enrollment_id}`: only a hash of the email is kept.
+- `child_enroll(p_consent_id, p_email, p_display_name) → {enrollment_id, pairing_code}` (no code when permission is renewed for a child who had joined): only a hash of the email is kept.
 - `child_set_sharing(p_child_id, p_enabled)`, `child_decide_request(p_request_id, p_approve)`,
   `child_remove_connection(p_child_id, p_connection_id)`, `child_create_invitation(p_child_id) → invitation with code`
 - `child_revoke_consent(p_child_id)` (child immediately loses access and connections), `child_export(p_child_id)`, `child_delete(p_child_id)`

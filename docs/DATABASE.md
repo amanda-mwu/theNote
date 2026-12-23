@@ -22,8 +22,8 @@ Postgres 17 on Supabase. What the functions do is in `CONTRACT.md`; this is how 
 
 Main tables: `profiles`, `connections` (one row per pair, replaced when they reconnect), `requests`, `retired_note_ids`, `letters` and `answers` (content), `mailbox` (one row
 per person per letter: private state or tombstone), `mailbox_counters`, `consents`, `enrollments`, `reports`,
-`appeals`, `refused_addresses`, `age_locked_addresses`, `notices`, `audit`.
-`settings` is one row: environment, terms version, hashing key, consent provider.
+`appeals`, `refused_addresses`, `age_locked_addresses`, `deletions`, `notices`, `audit`.
+`settings` is one row: environment, terms version, hashing key, consent provider, oldest app version that still works.
 
 ## Access
 - Row-level security is on everywhere. `anon` and `service_role` have no table rights; `authenticated` can only read, only its own rows,
@@ -41,6 +41,11 @@ per person per letter: private state or tombstone), `mailbox_counters`, `consent
 - An ended connection keeps the name and picture both people had at that moment (`freeze_names`, on `connections`); a block keeps
   them for the list of blocked people. Reconnecting makes a new row: new id, current names, no nickname or label from before.
 - A connection to a suspended person looks ended in every reply (`sees_active`) and comes back when the suspension is lifted.
+- A request from a suspended person is hidden from the person it went to and from their guardian, and `accept_request` answers `not_found`, as for a
+  cancelled one. A request to a suspended person looks to the sender like any other that waits. What both had already accepted takes effect when
+  the suspension is lifted (`finish_waiting`).
+- Names, nicknames and labels go through `clean_line`: nothing invisible, spaces collapsed. `cleanName` and `checkName` in `src/domain/text.ts` are the
+  same rule. It does not find letters of different alphabets that look alike.
 - An ended connection the caller has no letters of is `not_found` everywhere (`sees_connection`), before and after purge. Any other
   answer would show whether the other person kept the letters.
 - An enrolment is only an offer. The account holder links it, with `create_profile` or `accept_guardian`; nothing else does. While
@@ -49,9 +54,10 @@ per person per letter: private state or tombstone), `mailbox_counters`, `consent
 - Linking also needs the pairing code. It is stored readable, because the guardian can look it up again, and only in
   `enrollments.pairing_code`: the constraint there allows none once a child has joined or after five wrong tries. `pairing_ok`
   counts every miss with the enrolment locked, so tries sent together count one by one.
-- A child account that is deleted by its holder or by purge leaves a hash in `age_locked_addresses`; `create_profile` then refuses teens
-  and adults with that address. It goes when a child joins with a guardian (the account itself says so from then on), when an age appeal is accepted, or after
-  12 months. `child_delete` leaves none. An account that a signal lowered to teen is not a child account and leaves none either.
+- A child account that is deleted by its holder or by purge leaves hashes in `age_locked_addresses`, of its address and of the one the guardian
+  enrolled; `create_profile` then refuses teens and adults with them. An adult whom a store signal lowered to teen leaves one that refuses
+  adults only (`max_band`). It goes when a child joins with a guardian (the account itself says so from then on), when an age appeal is accepted, or after
+  12 months. `child_delete` leaves none. It does not end at the 13th birthday: that would mean keeping the birth month of a child who left.
 - Whether an address is refused is checked in `create_profile`, after the emailed code, so nobody can test other people's addresses.
 - `redeem_invitation`, `create_profile` and `accept_guardian` return a wrong code with HTTP status 400 instead of raising it, so that the attempt stays counted.
   `supabase-js` shows an ordinary error. **Direct SQL callers get the error object as a value.**
@@ -62,14 +68,15 @@ for all of them, for the dashboard and for SQL:
 
 | Trigger | Does |
 |---|---|
-| `no_password` | Blanks the password on every insert and update, except for the review account; blanks phone numbers for everyone |
+| `no_password` | Blanks the password on every insert and update. The review account keeps the one an administrator set in SQL, whatever the auth service is asked. Blanks phone numbers for everyone |
+| `no_user_metadata`, `no_identity_metadata` (on `auth.identities`) | Keep only `age_band` and the two `…_verified` flags of what the client sent; the identity also its own id and address |
 | `no_phone` (on `auth.identities`) | Refuses the copy of a phone number there, which undoes the whole request |
 | `keep_refused` | Keeps the hashed address of a suspended person who is deleted, so that it cannot get a profile again |
 | `follow_address` | Updates the address kept with a `child_safety` report when that person changes theirs |
-| `forget_users` | Removes the person's rows from `auth.audit_log_entries` |
+| `forget_users` | Notes the id in `private.deletions`; removes the person's rows from `auth.audit_log_entries` |
 
 `postgres` may create triggers on `auth.users` (and `auth.identities`) but not drop or disable them, so a later migration changes the function instead.
-After restoring into another project, check that all five exist: they belong to the `auth` schema, which dumps usually leave out.
+After restoring into another project, check that all seven exist: they belong to the `auth` schema, which dumps usually leave out.
 
 **Review account** (app store reviewers cannot read a mailbox). Sign up with a code and create the profile in the app, then run in the
 SQL editor, with a long random password:
@@ -78,7 +85,7 @@ SQL editor, with a long random password:
 update auth.users set raw_app_meta_data = raw_app_meta_data || '{"review": true}',
   encrypted_password = extensions.crypt('<password>', extensions.gen_salt('bf')) where email = '<address>';
 ```
-Its password then signs in, and for 10 minutes counts as a fresh code. End it by removing the flag, which also clears the password:
+Its password then signs in, and for 10 minutes counts as a fresh code. Only the same statement changes it. End it by removing the flag, which also clears the password:
 `update auth.users set raw_app_meta_data = raw_app_meta_data - 'review' where email = '<address>';`
 
 ## Locks
@@ -89,7 +96,8 @@ Whatever changes several people (deletion, consent, suspension) uses `private.lo
 ## Sync
 Each mailbox has a counter. Every change to a mailbox row takes the next position, and the counter row stays locked until commit, so
 positions become visible in order. A reader pages by `(owner_id, seq)`; the cursor is the last position seen. Nothing can appear
-behind it, and a long transaction elsewhere does not delay anyone.
+behind it, and a long transaction elsewhere does not delay anyone. A cursor beyond the end of the mailbox, as after a restore, is
+`invalid_input`, and the app downloads everything again.
 
 Removed letters leave a tombstone (letter id only) for as long as the account exists. Triggers on `letters` and `answers` write them,
 however the row disappears. An existing tombstone is never moved, because that would show what the other person did.
@@ -116,7 +124,8 @@ Measured locally with 10,000 letters: 50 pages of 200 in about 0.6–1.2 s (medi
 | Closed reports, decided appeals | 180 days; appeals also with the account |
 | Id and address of someone reported for `child_safety` | With the report |
 | Hashed address of a suspended person | 2 years after the suspension or the deletion, or when the suspension is lifted |
-| Hashed address of a child account that was left or purged | 12 months, or as described under Access |
+| Hashed address of a child account, or of one lowered to teen, that was left or purged | 12 months, or as described under Access |
+| Id of an ended account, with the date | 35 days, longer than any backup is kept |
 | Pairing code | When the child joins, after five wrong tries, or with the enrolment |
 | Auth's own log | 30 days, or with the account |
 | Audit | 2 years |
@@ -140,14 +149,14 @@ digit swaps, punctuation). It is English only, easy to get around, and **no repl
 Add phrases in a migration, already folded; a constraint checks that.
 
 ## Changing the schema
-1. `supabase migration new <topic>`. Never edit a migration that has reached the hosted project.
+1. `supabase migration new <topic>`. **The migrations are append-only from the private pilot on:** its database holds real letters and refuses to
+   start when a file it has applied was changed. Never edit an existing one, only add.
 2. New table: enable row-level security and revoke everything, as at the end of `…0200`. New function: `set search_path = ''` and an
    explicit grant. `tests/db/access.test.mjs` fails otherwise.
 3. New catalogue item: `alter type private.… add value` in its own migration, and the same id in `src/domain/catalog.ts`.
 4. `supabase db reset`, then `npm run test:db`.
 
-**Rolling back.** There are no down migrations. Before release, fix the file and reset. After release, write a new migration that
-reverses the change; for damaged data restore a backup. Take one before any migration that deletes or rewrites rows.
+**Rolling back.** There are no down migrations. Write a new migration that reverses the change; for damaged data restore a backup. Take one before any migration that deletes or rewrites rows.
 
 `seed.sql` switches the environment to `development`, which makes test consent count. Never run it, or `db push --include-seed`,
 against a hosted project. It refuses when any account outside `@example.com` exists, but an empty hosted project would not stop it.

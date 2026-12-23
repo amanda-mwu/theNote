@@ -261,8 +261,10 @@ test('deleting an account wins over what the same person is doing on another dev
     const { code } = await rpc(b, 'create_invitation');
     const [holder, leaving, acting] = [await transaction(), await transaction(), await transaction()];
     try {
-      // Both calls wait for the other person, the deletion first in line. Then they are let go.
-      await holder.query('select 1 from private.profiles where id = $1 for no key update', [b.id]);
+      // Both calls wait for the same person, the deletion first in line. Then they are let go. Most lock both people, in the
+      // order of their random ids; set_connection_prefs locks only the caller, and would not wait for the other one.
+      const wall = name === 'set_connection_prefs' ? a : b;
+      await holder.query('select 1 from private.profiles where id = $1 for no key update', [wall.id]);
       await leaving.as(withCode(a));
       await acting.as(a);
       const deletion = leaving.rpc('delete_my_account').then(() => leaving.commit()).then(() => 'ok', (e) => e.message);

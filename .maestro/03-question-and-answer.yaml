@@ -38,5 +38,7 @@ tags: [letters]
 - takeScreenshot: { path: "shots/03-answer" }
 - tapOn: "Send my answer"
 - tapOn: "Send to Mina"
-- waitForAnimationToEnd: { timeout: 3000 }
+- extendedWaitUntil: { visible: "Tucked away for Mina.", timeout: 15000 }
 - takeScreenshot: { path: "shots/03-answered" }
+- tapOn: "Done"
+- extendedWaitUntil: { visible: ".*Half of an answer.*", timeout: 8000 }

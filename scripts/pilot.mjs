@@ -5,9 +5,10 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { createSocket } from 'node:dgram';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join, resolve } from 'node:path';
+import { backup, KEEP_DAYS } from './backup.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const NAME = process.env.PILOT_NAME ?? 'the-note-pilot';
@@ -16,6 +17,8 @@ const MAIL_PORT = Number(process.env.PILOT_MAIL_PORT ?? 55424);
 const home = join(root, '.pilot', NAME);
 const www = join(home, 'www');
 const stateFile = join(home, 'server.json');
+/** The key that signs the app, and its password. They outlive the server: with another key, Android would refuse the next app over the old one. */
+const SIGNING = ['app.p12', 'app.pass'];
 const db = `${NAME}-db-1`;
 
 const say = (text = '') => console.log(text);
@@ -153,7 +156,9 @@ async function checkServer(state, address) {
   }
   // Asked as a visitor and in the database, for every function there is.
   const open = psql(`select string_agg(proname, ', ') from pg_proc where pronamespace = 'public'::regnamespace
-    and (has_function_privilege('anon', oid, 'execute') or (proname like 'mod\\_%' and has_function_privilege('authenticated', oid, 'execute')))`);
+    and (has_function_privilege('anon', oid, 'execute')
+      or has_function_privilege('authenticated', oid, 'execute') and (proname like 'mod\\_%' or proname in ('purge_expired', 'consent_record'))
+      or has_function_privilege('authenticated', oid, 'execute') and has_function_privilege('service_role', oid, 'execute'))`);
   if (open) stopWith('Stopped for safety: these functions are open to the wrong people:', open);
   if (await fetch(`http://${address}:${MAIL_PORT}/`, { signal: AbortSignal.timeout(1500) }).then(() => true, () => false)) {
     stopWith('Stopped for safety: the mailbox with the sign-in codes can be reached from the network.');
@@ -172,11 +177,24 @@ a{display:inline-block;padding:.8em 1.2em;border-radius:1em;background:#913552;c
 }
 
 async function backupBefore(reason) {
-  const script = join(root, 'scripts/backup.mjs');
-  if (!existsSync(script)) return;
-  const { backup } = await import(`file:///${script.replaceAll('\\', '/')}`);
-  await backup({ container: db, out: join(root, 'backups', NAME), quiet: true });
-  say(`Backup made (${reason}).`);
+  // By age only: someone who restarts again and again after a mishap must not push out the good ones.
+  const made = await backup({ container: db, out: join(root, 'backups', NAME), days: KEEP_DAYS, warn: say });
+  if (made) say(`Backup made (${reason}).`);
+}
+
+/** A server that failed a check must not stay up, nor come back by itself with the next restart of the computer. */
+async function orStop(work) {
+  try {
+    await work();
+  } catch (error) {
+    const state = readState();
+    if (state && running().length > 0) {
+      error.message += compose(state, ['stop']).status === 0
+        ? '\n\nThe server was stopped again. Accounts and letters are kept.'
+        : '\n\nATTENTION: the server could not be stopped and may still be reachable. Quit Docker Desktop.';
+    }
+    throw error;
+  }
 }
 
 async function start() {
@@ -186,6 +204,11 @@ async function start() {
   if (running().length === 0) {
     for (const port of [PORT, MAIL_PORT]) if (!await isFree(port)) stopWith(`Another program on this computer already uses port ${port}. Close it, then try again.`);
   }
+  await orStop(() => launch(state, address));
+  instructions(state, address);
+}
+
+async function launch(state, address) {
   say('Starting the server …');
   writePage(state);
   const existing = docker(['volume', 'inspect', `${NAME}_db`]).status === 0;
@@ -204,14 +227,13 @@ async function start() {
     await sleep(1000);
   }
   await sleep(existing ? 0 : 3000); // the sign-in service finishes its own tables
-  if (existing) await backupBefore('before starting');
+  if (existing) await backupBefore('before starting').catch((error) => stopWith('No backup could be made, so nothing was changed.', error.message));
   const added = applyMigrations();
   if (added) say(`${added} new server rule file(s) applied.`);
   if (psql('select environment from private.settings') !== 'production') stopWith('Stopped for safety: the pilot database is not in production mode.');
   psql('select public.purge_expired()');
   up('rest');
   await checkServer(state, address);
-  instructions(state, address);
 }
 
 function instructions(state, address) {
@@ -248,6 +270,24 @@ async function stop() {
   say('The Note has stopped. Accounts and letters are kept. Letters written on a phone now are sent after the next start.');
 }
 
+/**
+ * Signs the app with a key of this pilot. The one from the Android template is public: anyone could make an app that installs over it.
+ * Without a network, and after the build, so that no package of the build ever sees the key.
+ */
+function signApp() {
+  const passFile = join(home, SIGNING[1]);
+  if (!existsSync(passFile)) writeFileSync(passFile, randomBytes(24).toString('hex'), { mode: 0o600 });
+  const r = docker(['run', '--rm', '--network', 'none', '-e', 'PASS', '-v', `${join(root, 'dist')}:/in:ro`, '-v', `${home}:/key`,
+    '--entrypoint', 'bash', 'the-note-android', '-c', `set -e
+    [ -f /key/app.p12 ] || keytool -genkeypair -keystore /key/app.p12 -storetype PKCS12 -storepass:env PASS -alias app \
+      -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=The Note pilot"
+    signer=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | tail -1)
+    "$signer" sign --ks /key/app.p12 --ks-pass env:PASS --ks-key-alias app --out /tmp/app.apk /in/app-release.apk
+    "$signer" verify --print-certs /tmp/app.apk | grep "CN=The Note pilot"
+    cp /tmp/app.apk /key/www/the-note.apk`], { env: { ...process.env, PASS: readFileSync(passFile, 'utf8') } });
+  if (r.status !== 0) stopWith('The app was built but could not be signed:', (r.stderr + r.stdout).trim().split('\n').slice(-3).join('\n'));
+}
+
 async function build() {
   await checkTools();
   const address = await localAddress();
@@ -260,7 +300,7 @@ async function build() {
   });
   writeFileSync(log, `${r.stdout}\n${r.stderr}`);
   if (r.status !== 0) stopWith('The app could not be built. The full record is in:', `  ${log}`);
-  copyFileSync(join(root, 'dist/app-release.apk'), join(www, 'the-note.apk'));
+  signApp();
   const commit = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
   state.build = { address, commit, at: new Date().toISOString() };
   saveState(state);
@@ -283,16 +323,19 @@ async function status() {
   const names = running();
   if (names.length === 0) return say('The Note pilot is not running.');
   const state = readState();
-  await checkServer(state, await localAddress());
-  instructions(state, await localAddress());
+  const address = await localAddress();
+  await orStop(() => checkServer(state, address));
+  instructions(state, address);
 }
 
 function erase() {
   if (!process.argv.includes('--yes')) stopWith('This deletes every pilot account and letter on this computer for good. If you mean it, add --yes.');
   const state = readState();
   if (state && compose(state, ['down', '--volumes']).status !== 0) stopWith('Docker could not remove the pilot server.');
-  rmSync(home, { recursive: true, force: true });
-  say('The pilot server and its data are gone. Backups in the backups folder were not touched.');
+  for (const name of existsSync(home) ? readdirSync(home) : []) {
+    if (!SIGNING.includes(name)) rmSync(join(home, name), { recursive: true, force: true });
+  }
+  say('The pilot server and its data are gone. Kept: the backups folder, and the key that signs the app, so that the next app installs over the old one.');
 }
 
 const commands = { start, stop, status, build, browser, erase };

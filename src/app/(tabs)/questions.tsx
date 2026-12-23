@@ -9,7 +9,7 @@ import { Chip, EmptyState, Header, Screen, SegmentedControl } from '@/ui/compone
 import { routes } from '@/ui/routes';
 
 const TABS = [
-  { value: 'toAnswer', label: 'To answer' },
+  { value: 'toAnswer', label: 'For you' },
   { value: 'asked', label: 'Asked' },
   { value: 'answered', label: 'Answered' },
 ] as const satisfies readonly { value: QuestionTab; label: string }[];
@@ -22,7 +22,7 @@ export default function Questions() {
   const [onlyLater, setOnlyLater] = useState(false);
   const all = useQuestions(tab);
   const kept = useArchive('', LATER);
-  const answerDrafts = useDrafts()?.filter((d) => d.kind !== 'note').length ?? 0;
+  const questionDrafts = useDrafts()?.filter((d) => d.kind !== 'note').length ?? 0;
   const later = tab === 'toAnswer' && onlyLater;
   const ask = { label: 'Ask a question', onPress: () => router.push(routes.write({ kind: 'question' })) };
 
@@ -51,7 +51,7 @@ export default function Questions() {
             <SyncNotice />
             <View style={styles.chips}>
               {tab === 'toAnswer' ? <Chip label="Kept for later" icon="clock" selected={onlyLater} onPress={() => setOnlyLater(!onlyLater)} /> : null}
-              {answerDrafts > 0 ? <Chip label={`Drafts (${answerDrafts})`} icon="edit" onPress={() => router.push(routes.drafts)} /> : null}
+              {questionDrafts > 0 ? <Chip label={`Drafts (${questionDrafts})`} icon="edit" onPress={() => router.push(routes.questionDrafts)} /> : null}
               {tab === 'asked' ? <Chip label="Ask a question" icon="plus" onPress={ask.onPress} /> : null}
             </View>
           </>

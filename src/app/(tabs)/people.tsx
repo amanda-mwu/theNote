@@ -90,8 +90,9 @@ export default function PeopleScreen() {
       ) : null}
 
       {requestsOut.length > 0 ? (
-        <Section title="Waiting for an answer" subtitle="You can write once they accept. We never say if someone said no.">
+        <Section title="Waiting for an answer" subtitle="People see a request the next time they open The Note, so you could let them know. We never say if someone said no.">
           <Rows>{requestsOut.map((request) => <SentRequest key={request.id} request={request} />)}</Rows>
+          <Button variant="quiet" icon="write" label="Start a first note" onPress={() => router.push(routes.write())} />
         </Section>
       ) : null}
 

@@ -100,7 +100,8 @@ Made-up people and letters only.
 | 6 | People and safety options | Only people you know |
 
 The Android pictures are in `assets/store/android` (1080 × 2160, taken on a virtual phone with `.maestro/extra/store.yaml` and `store-mina.yaml`).
-**The iPhone pictures are missing**: Apple wants them from an iPhone, so they need the first iPhone build.
+**The iPhone pictures are missing.** Apple accepts them from the simulator, but the free one on GitHub has no server with letters to show. Take them on
+a Mac, or once the hosted server exists.
 
 Confirm sizes in each console. Google Play also asks for a feature graphic: an envelope on ivory with the name.
 
@@ -141,7 +142,7 @@ Definitions: [Apple](https://developer.apple.com/app-store/app-privacy-details/)
 | Location, contacts, photos, browsing, purchases, advertising data | No | Not collected |
 | Diagnostics | No | Change if crash reporting is added |
 
-The manifest also gives reasons for four [required-reason APIs](https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api). Check them against the first iPhone build.
+The manifest also gives reasons for four [required-reason APIs](https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api). Check them against the first signed iPhone build.
 
 ## Google Data safety (draft)
 Definitions: [Google](https://support.google.com/googleplay/android-developer/answer/10787469).

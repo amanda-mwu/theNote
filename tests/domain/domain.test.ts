@@ -1,7 +1,9 @@
+import { readFileSync } from 'node:fs';
+
 import { ageBand } from '@/domain/age';
 import { CODE_ALPHABET, NOTE_ID_PATTERN, STAMPS } from '@/domain/catalog';
 import { ERROR_TEXT, SERVER_ERRORS } from '@/domain/errors';
-import { LIMITS } from '@/domain/limits';
+import { EMAIL_CODE_LENGTH, LIMITS } from '@/domain/limits';
 import { PROMPT_CATEGORIES, PROMPTS } from '@/domain/prompts';
 import { checkText, cleanText, textLength, visibleCount } from '@/domain/text';
 
@@ -22,6 +24,12 @@ describe('ageBand', () => {
     ['1890-01', null],
     ['', null],
   ])('%s is %s', (month, expected) => expect(ageBand(month, today)).toBe(expected));
+});
+
+it('expects as many digits as the servers mail', () => {
+  const setting = (file: string, pattern: RegExp) => Number(pattern.exec(readFileSync(file, 'utf8'))?.[1]);
+  expect(setting('supabase/config.toml', /^otp_length = (\d+)/m)).toBe(EMAIL_CODE_LENGTH);
+  expect(setting('tools/pilot/compose.yaml', /GOTRUE_MAILER_OTP_LENGTH\W+(\d+)/)).toBe(EMAIL_CODE_LENGTH);
 });
 
 describe('text rules', () => {

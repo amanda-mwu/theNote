@@ -1,22 +1,21 @@
-import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState, FlatList, ScrollView, StyleSheet, View } from 'react-native';
 
 import { useAccount, useArchive, useDrafts, useMailbox, type SearchHit } from '@/data';
 import { HomeNotices } from '@/features/letters/HomeNotices';
-import { LetterCard } from '@/features/letters/LetterCard';
+import { AnswerCard, LetterCard } from '@/features/letters/LetterCard';
 import { usePeople } from '@/features/letters/people';
 import { useFirstSync, useRefresh } from '@/features/letters/status';
-import { Rows } from '@/features/settings/parts';
 import {
-  Button, Chip, EmptyState, EnvelopeListSkeleton, Header, IconButton, ListRow, Screen, Skeleton,
+  Button, Chip, EmptyState, EnvelopeListSkeleton, Header, IconButton, ListRow, Screen, Skeleton, Text,
 } from '@/ui/components';
 import { routes } from '@/ui/routes';
 import { useTheme } from '@/ui/theme';
 
 type Row =
   | { type: 'letter'; key: string; hit: SearchHit }
-  | { type: 'moreQuiet' | 'noQuiet' | 'quietEnd'; key: string };
+  | { type: 'moreQuiet' | 'noQuiet' | 'quietEnd' | 'opened'; key: string };
 
 const STEP = 20;
 
@@ -28,10 +27,27 @@ function greeting(hour: number) {
 export default function Home() {
   const router = useRouter();
   const account = useAccount();
-  const { colors, largeText } = useTheme();
+  const { colors } = useTheme();
   const people = usePeople();
   const [person, setPerson] = useState<string>();
-  const { items, hasMore, loadMore } = useMailbox(person ? { personId: person } : {});
+  const { items, hasMore, loadMore, regroup } = useMailbox(person ? { personId: person } : {});
+  // A letter keeps its place while it is read. Coming here anew puts the opened ones together.
+  const reading = useRef(false);
+  const onOpen = useCallback(() => {
+    reading.current = true;
+  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      if (!reading.current) regroup();
+      reading.current = false;
+      let away = false;
+      const listener = AppState.addEventListener('change', (state) => {
+        if (state === 'active' && away) regroup();
+        away = state === 'background' || (away && state !== 'active');
+      });
+      return () => listener.remove();
+    }, [regroup]),
+  );
   // Also for questions that were put away: an answer is news either way.
   const answers = useArchive('', { direction: 'sent', answered: true, opened: false }).items ?? [];
   const drafts = useDrafts();
@@ -54,27 +70,32 @@ export default function Home() {
 
   const rows = useMemo<Row[]>(() => {
     const letters = (hits: SearchHit[]) => hits.map((hit): Row => ({ type: 'letter', key: hit.letter.id, hit }));
-    if (!hasQuiet || !quietOpen) return letters(loud);
+    // A heading where the opened ones begin, only if there are both kinds.
+    const first = loud.findIndex((hit) => !hit.top);
+    const main = letters(loud);
+    if (first > 0) main.splice(first, 0, { type: 'opened', key: 'opened' });
+    if (!hasQuiet || !quietOpen) return main;
     const some = quiet.slice(0, want.quiet);
     return [
       ...letters(some),
       ...(some.length === 0 && !hasMore ? [{ type: 'noQuiet', key: 'noQuiet' } as const] : []),
       ...(quiet.length > want.quiet || (hasMore && some.length > 0) ? [{ type: 'moreQuiet', key: 'moreQuiet' } as const] : []),
       { type: 'quietEnd', key: 'quietEnd' },
-      ...letters(loud),
+      ...main,
     ];
   }, [hasQuiet, quietOpen, loud, quiet, want.quiet, hasMore]);
 
   const renderItem = useCallback(
     ({ item }: { item: Row }) => {
-      if (item.type === 'letter') return <LetterCard envelope hit={item.hit} name={people.name(item.hit.letter.other_id)} />;
+      if (item.type === 'letter') return <LetterCard envelope hit={item.hit} name={people.name(item.hit.letter.other_id)} onOpen={onOpen} />;
       if (item.type === 'moreQuiet') {
         return <Button variant="quiet" label="Show more" onPress={() => setWant((w) => ({ ...w, quiet: w.quiet + 10 }))} />;
       }
+      if (item.type === 'opened') return <Text variant="overline" tone="muted" accessibilityRole="header" style={styles.opened}>Already opened</Text>;
       if (item.type === 'noQuiet') return <ListRow title="Nothing here right now." />;
       return <Button variant="quiet" icon="chevronUp" label="Close quiet people" onPress={() => setQuietOpen(false)} />;
     },
-    [people],
+    [people, onOpen],
   );
 
   if (!account) return null;
@@ -93,7 +114,7 @@ export default function Home() {
       illustration="mailbox" title="A little space for someone to surprise you."
       message={connected ? 'Letters you receive rest here until you feel like opening them.' : 'Add someone you know, and you can leave each other notes.'}
       action={connected ? { label: 'Write a note', onPress: () => router.push(routes.write()) } : { label: 'Add someone', onPress: () => router.push(routes.addPerson) }}
-      secondaryAction={{ label: 'Try a practice letter', onPress: () => router.push(routes.practice) }}
+      secondaryAction={{ label: 'Open a first letter', onPress: () => router.push(routes.firstLetter) }}
     />
   ));
 
@@ -121,16 +142,7 @@ export default function Home() {
         ListHeaderComponent={
           <View style={styles.header}>
             <HomeNotices />
-            {freshAnswers.length > 0 ? (
-              <Rows>
-                {freshAnswers.slice(0, 3).map(({ letter }) => (
-                  <ListRow
-                    key={letter.id} icon={largeText ? undefined : 'envelope'} title={`An answer from ${people.name(letter.other_id)}`} subtitle="To a question you asked"
-                    onPress={() => router.push(routes.letter(letter.id))}
-                  />
-                ))}
-              </Rows>
-            ) : null}
+            {freshAnswers.slice(0, 3).map(({ letter }) => <AnswerCard key={letter.id} letter={letter} name={people.name(letter.other_id)} onOpen={onOpen} />)}
             {/* One line, so the letters themselves start as high as possible. */}
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.strip} contentContainerStyle={styles.stripRow}>
               <Chip icon="send" label="Sent" onPress={() => router.push(routes.sent)} />
@@ -173,5 +185,6 @@ const styles = StyleSheet.create({
   people: { flexDirection: 'row', gap: 8 },
   between: { width: 1, height: 24, marginHorizontal: 4 },
   gap: { height: 14 },
+  opened: { paddingTop: 8 },
   more: { paddingTop: 14 },
 });

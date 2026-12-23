@@ -8,7 +8,8 @@ tags: [people]
 - evalScript: ${output.noor = output.email}
 - tapOn: "Add someone"
 - tapOn: "Make an invitation"
-- extendedWaitUntil: { visible: "Your invitation", timeout: 10000 }
+- extendedWaitUntil: { visible: "Share invitation", timeout: 10000 }
+- scrollUntilVisible: { element: "Copy code" }
 - takeScreenshot: { path: "shots/06-invitation" }
 - copyTextFrom: "Code( [0-9A-Z]){10}"
 - evalScript: ${output.invite = maestro.copiedText.replace(/^Code/, '').replace(/[^0-9A-Z]/g, '')}

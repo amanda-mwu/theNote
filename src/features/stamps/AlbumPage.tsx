@@ -7,6 +7,8 @@ import { useTheme } from '@/ui/theme';
 
 type Stamp = (typeof STAMPS)[number];
 
+/** On the page a few words are enough; the spoken ones stand alone. */
+const comesAfter = (givingDays: number) => (givingDays === 1 ? 'After your first giving day' : `After ${givingDays} giving days`);
 const unlockText = (givingDays: number) =>
   givingDays === 1 ? 'Unlocks after your first day of giving' : `Unlocks after ${givingDays} days of giving`;
 
@@ -30,7 +32,7 @@ export function AlbumPage({ title, stamps, owned, favorite, onChoose }: AlbumPag
     <View
       style={[
         styles.sheet,
-        { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radii.sm, boxShadow: shadows.raised },
+        { backgroundColor: colors.artGround, borderColor: colors.border, borderRadius: radii.sm, boxShadow: shadows.raised },
       ]}
     >
       {/* The binding along the left edge. */}
@@ -45,7 +47,7 @@ export function AlbumPage({ title, stamps, owned, favorite, onChoose }: AlbumPag
           {stamps.map((stamp) => {
             const mine = owned.includes(stamp.id);
             const chosen = mine && stamp.id === favorite;
-            const words = mine ? (chosen ? 'Favorite' : null) : unlockText(stamp.givingDays);
+            const words = mine ? (chosen ? 'Favorite' : null) : comesAfter(stamp.givingDays);
             const inside = (
               <>
                 <View
@@ -86,7 +88,7 @@ export function AlbumPage({ title, stamps, owned, favorite, onChoose }: AlbumPag
                 {inside}
               </Tap>
             ) : (
-              <View key={stamp.id} accessible accessibilityLabel={`${stamp.name}. ${words}`} style={cell}>
+              <View key={stamp.id} accessible accessibilityLabel={`${stamp.name}. ${unlockText(stamp.givingDays)}`} style={cell}>
                 {inside}
               </View>
             );

@@ -1,16 +1,20 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 
+import { EnvelopeArt } from '@/art';
 import { actions, useAccount, useSession } from '@/data';
 import { groupCode, readInviteCode } from '@/features/people/codes';
 import { setPendingInvite } from '@/features/people/pendingInvite';
 import { Page, Points, Problem, WaitingPage } from '@/features/settings/parts';
 import { useTask } from '@/features/settings/useTask';
-import { Banner, Button, EmptyState, ErrorState } from '@/ui/components';
+import { Banner, Button, EmptyState, ErrorState, Text } from '@/ui/components';
 import { routes } from '@/ui/routes';
 import { useBack } from '@/ui/useBack';
 
 const TITLE = 'Invitation';
+/** Plain on purpose: this page doesn't know who the invitation is from. */
+const ENVELOPE = <EnvelopeArt side="front" width={220} stationery="meadow" envelope="classic" name="For you" />;
+const SOON = 'They’ll see your request the next time they open The Note. You could let them know.';
 
 /** Where somebody without an open account carries on. Home is closed to them, so going there would do nothing. */
 const CONTINUE = {
@@ -52,9 +56,9 @@ export default function InviteScreen() {
     return (
       <Page title={TITLE}>
         <EmptyState
-          illustration="leaveNote"
+          illustration={ENVELOPE}
           title="Someone invited you to The Note"
-          message="Sign in or make an account first. We’ll keep the invitation ready while the app is open."
+          message="Sign in or make an account first. We’ll keep the invitation ready for a day."
           action={{
             label: 'Continue',
             onPress: () => {
@@ -109,11 +113,13 @@ export default function InviteScreen() {
           title="Your request is on its way"
           message={
             account.profile.age_band === 'child'
-              ? `The other person and ${account.guardian?.display_name ?? 'your parent or guardian'} both need to say yes. Then you can write to each other.`
-              : 'Once they accept, you can write to each other. There’s nothing else to do.'
+              ? `The other person and ${account.guardian?.display_name ?? 'your parent or guardian'} both need to say yes. ${SOON}`
+              : `Once they accept, you can write to each other. ${SOON}`
           }
-          action={{ label: 'Done', onPress: () => router.replace(routes.people) }}
+          action={{ label: 'Start a first note', onPress: () => router.replace(routes.write()) }}
+          secondaryAction={{ label: 'Done', onPress: () => router.replace(routes.people) }}
         />
+        <Text variant="caption" tone="muted" align="center">A first note stays in your drafts until you’re connected.</Text>
       </Page>
     );
   }
@@ -121,7 +127,7 @@ export default function InviteScreen() {
   return (
     <Page title={TITLE}>
       <EmptyState
-        illustration="leaveNote"
+        illustration={ENVELOPE}
         title="Connect with the person who gave you this code?"
         message={`Code ${groupCode(code)}`}
       />

@@ -28,7 +28,8 @@ after(async () => {
        or appeal_id in (select id from private.appeals where user_id = any($1))`, [ids]);
   for (const { id } of await sql('select id from private.consents where guardian_id = any($1)', [ids])) consents.add(id);
   await pool.query('delete from private.reports where reporter_id = any($1) or reported_id = any($1) or held_reported_id = any($1)', [ids]);
-  await pool.query('delete from auth.users where id = any($1) or email = any($2)', [ids, [...emails]]);
+  const removed = await sql('delete from auth.users where id = any($1) or email = any($2) returning id', [ids, [...emails]]);
+  await pool.query('delete from private.deletions where id = any($1)', [[...ids, ...removed.map((u) => u.id)]]);
   await pool.query('delete from private.consents where id = any($1)', [[...consents]]);
   const addresses = [...emails, ...testAddresses];
   for (const table of ['refused_addresses', 'age_locked_addresses']) {

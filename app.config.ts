@@ -138,6 +138,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   web: { bundler: 'metro', output: 'single', favicon: image('favicon') },
   plugins: [
+    './plugins/private-recents.js',
     ['expo-router', { root: './src/app' }],
     ['expo-sqlite', { useSQLCipher: true, enableFTS: false }],
     // Biometrics are not used, so no Face ID text is added.

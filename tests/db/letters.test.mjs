@@ -242,3 +242,21 @@ test('sync pages through everything once, in order, and then only what changed',
   assert.equal((await sync(x, null, -5)).letters.length, 1);
   for (const bad of ['abc', '-1', '', '1e9', '9'.repeat(40)]) await fails('invalid_input', sync(x, bad));
 });
+
+test('a position the mailbox has not reached, as after a restore, is refused; the last one is not, even when that letter is gone', async () => {
+  const [x, y] = await Promise.all([adult(), adult()]);
+  const c = await connect(x, y);
+  await fails('invalid_input', sync(x, '1'));
+  assert.deepEqual((await sync(x, '0')).letters, []);
+  await send(y, c);
+  const last = await send(y, c);
+  const { cursor } = await sync(x);
+  const nothingNew = { letters: [], removed: [], cursor, has_more: false };
+  assert.deepEqual(await sync(x, cursor), nothingNew);
+  await fails('invalid_input', sync(x, String(Number(cursor) + 1)));
+  await setState(x, last.id, { deleted: true });
+  const gone = await sync(x, cursor);
+  assert.deepEqual(gone.removed, [last.id]);
+  assert.deepEqual(await sync(x, gone.cursor), { ...nothingNew, cursor: gone.cursor });
+  await fails('invalid_input', sync(x, String(Number(gone.cursor) + 1)));
+});

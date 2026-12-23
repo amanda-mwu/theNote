@@ -39,9 +39,12 @@ export default function FirstSteps() {
             ? { label: 'Open the invitation', onPress: () => finish() }
             : { label: 'Add someone', onPress: () => finish(routes.addPerson) }
         }
-        secondaryAction={{ label: 'Try a practice letter', onPress: () => finish(routes.practice) }}
+        secondaryAction={{ label: 'Open a first letter', onPress: () => finish(routes.firstLetter) }}
       />
       {invited ? null : <Button variant="quiet" label="Look around" onPress={() => finish()} />}
+      <Text variant="caption" tone="muted" align="center">
+        Letters arrive without a sound, so nobody’s phone buzzes. They’re found whenever someone looks in.
+      </Text>
     </Screen>
   );
 }

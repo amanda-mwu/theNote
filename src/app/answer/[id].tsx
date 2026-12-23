@@ -1,4 +1,4 @@
-import { Redirect, useLocalSearchParams } from 'expo-router';
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 
 import { actions, draftSlot, useAccount, useDraft, useLetter, useOutbox, usePerson, type LocalLetter } from '@/data';
@@ -6,18 +6,18 @@ import type { StationeryId } from '@/domain/catalog';
 import { ERROR_TEXT, type ErrorCode } from '@/domain/errors';
 import { LIMITS } from '@/domain/limits';
 import { checkText, cleanText } from '@/domain/text';
-import { mayHaveArrived } from '@/features/letters/format';
+import { ANSWER_ENVELOPE, isSealed, mayHaveArrived } from '@/features/letters/format';
 import { KeptWords, type KeptReason } from '@/features/letters/KeptWords';
 import { LetterText } from '@/features/letters/LetterText';
 import { nameOf } from '@/features/letters/people';
 import { Problem, Section } from '@/features/settings/parts';
 import { useTask } from '@/features/settings/useTask';
+import { Sending, type SendingProps } from '@/features/write/Sending';
 import { WritingPaper } from '@/features/write/WritingPaper';
 import { Button, ConfirmDialog, Header, Screen, Skeleton, StationeryPicker, useToast } from '@/ui/components';
 import { routes } from '@/ui/routes';
 import { useBack } from '@/ui/useBack';
 import { useHardwareBack } from '@/ui/useHardwareBack';
-import { useHaptic } from '@/ui/useRun';
 
 export default function Answer() {
   const { id, draft } = useLocalSearchParams<{ id: string; draft?: string }>();
@@ -31,7 +31,8 @@ export default function Answer() {
   const [question, setQuestion] = useState<LocalLetter>();
   const loaded = letter !== undefined && saved !== undefined && waiting !== undefined;
   // Checked once on entering: while the answer is being sent this screen has to stay.
-  const possible = letter?.kind === 'question' && !letter.mine && !letter.answer && !letter.answerStatus;
+  const sealed = letter ? isSealed(letter) : false;
+  const possible = !sealed && letter?.kind === 'question' && !letter.mine && !letter.answer && !letter.answerStatus;
   if (loaded && possible && !question) setQuestion(letter);
   if (question) {
     return (
@@ -40,6 +41,8 @@ export default function Answer() {
       />
     );
   }
+  // A link can lead here before the question was opened. Its words wait in the envelope; a draft stays where it is.
+  if (loaded && sealed) return <Redirect href={routes.letter(id)} />;
   if (!loaded || possible) return <Screen header={<Header onBack={back} />}><Skeleton height={220} radius={6} /></Screen>;
   if (!saved?.body) return <Redirect href={routes.letter(id)} />;
   return (
@@ -62,7 +65,7 @@ interface WriteAnswerProps {
 function WriteAnswer({ letter, now, firstSlot, initial }: WriteAnswerProps) {
   const back = useBack();
   const toast = useToast();
-  const haptic = useHaptic();
+  const router = useRouter();
   const [slot, setSlot] = useState(firstSlot);
   const { save } = useDraft(slot);
   const name = nameOf(usePerson(letter.other_id));
@@ -71,6 +74,8 @@ function WriteAnswer({ letter, now, firstSlot, initial }: WriteAnswerProps) {
   const [picked, setPicked] = useState(initial.stationery);
   const [confirming, setConfirming] = useState(false);
   const [problem, setProblem] = useState<ErrorCode>();
+  /** While the answer is on its way; without a result until the server answered. */
+  const [sending, setSending] = useState<Pick<SendingProps, 'result'>>();
   const { run, busy, error, clear } = useTask();
   const stationery = picked ?? favorite;
 
@@ -82,6 +87,10 @@ function WriteAnswer({ letter, now, firstSlot, initial }: WriteAnswerProps) {
     back();
   };
   useHardwareBack(() => {
+    if (sending) {
+      if (sending.result) back();
+      return true;
+    }
     leave();
     return true;
   });
@@ -95,6 +104,7 @@ function WriteAnswer({ letter, now, firstSlot, initial }: WriteAnswerProps) {
     setConfirming(false);
     void run(
       async () => {
+        setSending({ result: undefined });
         const result = await actions.sendAnswer({ letterId: letter.id, body, stationery, draftId: slot });
         if (result.status === 'attention') {
           // Refused: take it back as a draft at once, so it can be changed right here.
@@ -105,22 +115,29 @@ function WriteAnswer({ letter, now, firstSlot, initial }: WriteAnswerProps) {
               if (taken.maybeArrived) toast.show({ message: mayHaveArrived(name) });
             }
             setProblem(result.error);
+            setSending(undefined);
             return;
           }
         }
         // An earlier try that seemed to fail can have arrived after all.
-        const sent = result.status !== 'waiting';
-        if (sent) haptic('success');
-        toast.show(
-          sent
-            ? { message: `Tucked away for ${name}.`, tone: 'success' }
-            : { message: 'Saved, not sent yet. It goes out by itself when we can reach our server.' },
-        );
-        back();
+        setSending({ result: result.status === 'attention' ? { status: 'sent', newStamp: null } : result });
       },
-      () => store(body, picked), // it never left this screen
+      () => {
+        // It never left this screen.
+        store(body, picked);
+        setSending(undefined);
+      },
     );
   };
+
+  if (sending) {
+    return (
+      <Sending
+        style={{ ...ANSWER_ENVELOPE, stationery }} what="answer" name={name} result={sending.result} onDone={back}
+        onSeeWaiting={() => router.replace(routes.sent)}
+      />
+    );
+  }
 
   // The own answer that just arrived is not a reason to stop.
   const elsewhere = now?.answer && now.answer.body !== cleanText(body);

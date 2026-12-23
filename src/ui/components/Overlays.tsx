@@ -6,6 +6,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { Icon, type IconName } from '../../art';
 import { MAX_CONTENT_WIDTH, useTheme } from '../theme';
 import { Button, IconButton } from './Button';
+import { PrivacyCover } from './PrivacyCover';
 import { Tap } from './Tap';
 import { Text } from './Text';
 
@@ -63,6 +64,7 @@ export function Sheet({ visible, onClose, title, children, footer }: SheetProps)
           {footer ? <View style={styles.sheetFoot}>{footer}</View> : null}
         </Animated.View>
       </KeyboardAvoidingView>
+      <PrivacyCover />
     </Modal>
   );
 }
@@ -113,6 +115,7 @@ export function ConfirmDialog({
           </ScrollView>
         </Animated.View>
       </View>
+      <PrivacyCover />
     </Modal>
   );
 }

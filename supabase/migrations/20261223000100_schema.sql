@@ -48,7 +48,9 @@ create table private.settings (
   pepper bytea not null default extensions.gen_random_bytes(32),
   -- Filled in when a parental consent provider is chosen. `{consent_id}` in the address is replaced.
   consent_provider text check (consent_provider <> 'test'),
-  consent_url text
+  consent_url text,
+  -- Older apps are asked to update; see my_status.
+  min_app_version text not null default '0.0.0' check (min_app_version ~ '^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}$')
 );
 insert into private.settings (terms_version) values ('2026-12-1');
 
@@ -364,10 +366,12 @@ create table private.refused_addresses (
 );
 create index refused_addresses_user on private.refused_addresses (user_id);
 
--- Addresses of child accounts that were deleted by their holder or by purge, as keyed hashes: leaving is no way to come
--- back older. Kept for 12 months.
+-- Addresses of accounts that were in the child band, or that a store age signal had lowered to teen, when their holder or
+-- purge deleted them, as keyed hashes: leaving is no way to come back older. Kept for 12 months.
 create table private.age_locked_addresses (
   email_hash bytea primary key,
+  -- The oldest band that may join with this address; a child also needs a guardian.
+  max_band private.age_band not null default 'child' check (max_band <> 'adult'),
   created_at timestamptz not null default now()
 );
 
@@ -412,3 +416,10 @@ create table private.audit (
   note text
 );
 create index audit_report on private.audit (report_id);
+
+-- Ids of accounts that ended, however they ended, so that restoring a backup does not bring people back (docs/RECOVERY.md).
+-- Written by a trigger. Kept for 35 days, longer than any backup.
+create table private.deletions (
+  id uuid primary key,
+  deleted_on date not null default (now() at time zone 'UTC')::date
+);

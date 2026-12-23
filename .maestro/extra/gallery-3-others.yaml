@@ -1,0 +1,38 @@
+# Pictures for docs/gallery, 3 of 3: writing without a connection, and what a 12-year-old sees first. NAME is light or dark.
+appId: ${APP_ID}
+tags: [gallery]
+---
+- launchApp: { clearState: true, clearKeychain: true }
+- extendedWaitUntil: { visible: "I have an account", timeout: 20000 }
+- runFlow: { file: ../helpers/sign-in.yaml, env: { EMAIL: "sam@example.com" } }
+- setAirplaneMode: enabled
+- tapOn: "Write.*"
+- tapOn: "Who is it for\\?.*"
+- tapOn: "Ada.*"
+- tapOn: "Your note"
+- inputText: "Writing this on the train. The hills are blue today."
+- hideKeyboard
+- tapOn: "Choose an envelope"
+- tapOn: "Seal and send"
+- tapOn: "Send to Ada"
+- extendedWaitUntil: { visible: "Sealed, not sent yet.", timeout: 30000 }
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: { path: "shots/${NAME}-offline" }
+- tapOn: "See what’s waiting"
+- extendedWaitUntil: { visible: "Not sent yet", timeout: 8000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: { path: "shots/${NAME}-offline-list" }
+- setAirplaneMode: disabled
+- extendedWaitUntil: { notVisible: "Not sent yet", timeout: 60000 }
+- launchApp: { clearState: true, clearKeychain: true }
+- extendedWaitUntil: { visible: "Some things are worth writing down.", timeout: 20000 }
+- tapOn: "Skip the introduction"
+- tapOn: "Create an account"
+- tapOn: "Jan.*"
+- tapOn: "Year"
+- inputText: ${String(new Date().getFullYear() - 12)}
+- hideKeyboard
+- tapOn: "Continue"
+- extendedWaitUntil: { visible: "Ask a parent or guardian", timeout: 8000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: { path: "shots/${NAME}-permission" }

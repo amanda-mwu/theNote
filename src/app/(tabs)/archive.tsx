@@ -1,10 +1,10 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { matchRanges, searchTerms, useArchive } from '@/data';
 import { FilterSheet } from '@/features/archive/FilterSheet';
-import { NO_FILTERS, periods, SECTIONS, toLetterFilters, type ArchiveSection } from '@/features/archive/filters';
+import { NO_FILTERS, periodName, SECTIONS, toLetterFilters, type ArchiveSection } from '@/features/archive/filters';
 import { isSealed } from '@/features/letters/format';
 import { LetterPages } from '@/features/letters/LetterPages';
 import { usePeople } from '@/features/letters/people';
@@ -62,7 +62,7 @@ export default function Archive() {
     filters.direction !== 'any' && { label: filters.direction === 'sent' ? 'Sent' : 'Received', off: { direction: 'any' as const } },
     filters.answered !== 'any' && section !== 'notes'
       && { label: filters.answered === 'yes' ? 'With an answer' : 'Without an answer', off: { answered: 'any' as const } },
-    filters.period !== 'any' && { label: periods(undefined).find((p) => p.id === filters.period)?.name ?? filters.period, off: { period: 'any' as const } },
+    filters.period !== 'any' && { label: periodName(filters.period), off: { period: 'any' as const } },
     filters.putAway && { label: 'Put away', off: { putAway: false } },
   ].filter((f) => f !== false && f !== null && f !== '');
   const narrowed = active.length > 0 || query.trim() !== '';
@@ -89,7 +89,7 @@ export default function Archive() {
   return (
     <Screen insideTabs scroll={false} padded={false} header={<Header large title="Archive" subtitle="Every letter you have, also the ones on Home" />}>
       <LetterPages
-        insideTabs list={list} query={query} empty={empty}
+        insideTabs months={query.trim() === ''} list={list} query={query} empty={empty}
         header={
           <>
             <TextField
@@ -102,9 +102,11 @@ export default function Archive() {
                 </>
               }
             />
-            <View accessibilityRole="radiogroup" accessibilityLabel="Show" style={styles.chips}>
-              {SECTIONS.map((s) => <Chip key={s.id} label={s.name} role="radio" selected={section === s.id} onPress={() => setSection(s.id)} />)}
-            </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={styles.strip}>
+              <View accessibilityRole="radiogroup" accessibilityLabel="Show" style={styles.chips}>
+                {SECTIONS.map((s) => <Chip key={s.id} label={s.name} role="radio" selected={section === s.id} onPress={() => setSection(s.id)} />)}
+              </View>
+            </ScrollView>
             {active.length > 0 ? (
               <View style={styles.filters}>
                 <Text variant="label" tone="muted">Only:</Text>
@@ -125,6 +127,7 @@ export default function Archive() {
 }
 
 const styles = StyleSheet.create({
-  chips: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 8 },
+  strip: { marginHorizontal: -16, flexGrow: 0 },
+  chips: { flexDirection: 'row', gap: 8, paddingHorizontal: 16 },
   filters: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8 },
 });

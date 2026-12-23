@@ -10,6 +10,7 @@ import { openSite } from '@/ui/site';
 import { useTheme } from '@/ui/theme';
 import { useRun } from '@/ui/useRun';
 
+import { ReminderOffer } from './ReminderOffer';
 import { SyncNotice } from './status';
 import { isUnsent } from './UnsentItem';
 
@@ -44,7 +45,7 @@ export function HomeNotices() {
       {requests.length > 0 ? (
         <Banner
           icon="personAdd"
-          message={requests.length === 1 ? `${requests[0]!.display_name} would like to trade notes with you.` : 'A few people would like to trade notes with you.'}
+          message={requests.length === 1 ? `${requests[0]!.display_name} would like to write with you.` : 'A few people would like to write with you.'}
           action={{ label: 'Open People', onPress: () => router.push(routes.people) }}
         />
       ) : null}
@@ -61,6 +62,7 @@ export function HomeNotices() {
           onDismiss={() => void actions.dismissNewStamp()}
         />
       ) : null}
+      <ReminderOffer />
     </>
   );
 }

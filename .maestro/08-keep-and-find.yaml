@@ -1,0 +1,44 @@
+# Sam opens a note from Ada, loves it, puts it away and finds it by a word. Then the same on an empty phone, with the stamp book.
+appId: ${APP_ID}
+tags: [letters]
+---
+- launchApp: { clearState: true, clearKeychain: true }
+- extendedWaitUntil: { visible: "I have an account", timeout: 20000 }
+- runFlow: { file: helpers/sign-in.yaml, env: { EMAIL: "ada@example.com" } }
+- evalScript: ${output.word = 'marmalade' + Date.now()}
+- tapOn: "Write.*"
+- tapOn: "Who is it for\\?.*"
+- tapOn: "Sam.*"
+- tapOn: "Your note"
+- inputText: ${'A jar of ' + output.word}
+- hideKeyboard
+- tapOn: "Choose an envelope"
+- tapOn: "Seal and send"
+- tapOn: "Send to Sam"
+- extendedWaitUntil: { visible: "Tucked away for Sam.", timeout: 15000 }
+- waitForAnimationToEnd: { timeout: 3000 }
+- tapOn: "Done"
+- extendedWaitUntil: { visible: "Good (morning|afternoon|evening).*", timeout: 8000 }
+- runFlow: helpers/sign-out.yaml
+- runFlow: { file: helpers/sign-in.yaml, env: { EMAIL: "sam@example.com" } }
+- extendedWaitUntil: { visible: "A note from.*Ada.*", timeout: 15000 }
+- tapOn: { text: "A note from.*Ada.*", index: 0 }
+- tapOn: "Note from Ada.*Sealed\\."
+- extendedWaitUntil: { visible: ".*${output.word}.*", timeout: 8000 }
+- tapOn: "Favorite"
+- tapOn: "Put away"
+- extendedWaitUntil: { visible: "Put away\\. You’ll find it in the Archive\\.", timeout: 8000 }
+- assertNotVisible: ".*${output.word}.*"
+- takeScreenshot: { path: "shots/08-put-away" }
+- runFlow: { file: helpers/find-in-archive.yaml, env: { WORD: "${output.word}" } }
+# A new phone: nothing on it but the app.
+- launchApp: { clearState: true, clearKeychain: true }
+- extendedWaitUntil: { visible: "I have an account", timeout: 20000 }
+- runFlow: { file: helpers/sign-in.yaml, env: { EMAIL: "sam@example.com" } }
+- runFlow: { file: helpers/find-in-archive.yaml, env: { WORD: "${output.word}" } }
+- runFlow: helpers/sign-out.yaml
+# Ada sent a letter, so the stamps of her first giving day are in her book.
+- runFlow: { file: helpers/sign-in.yaml, env: { EMAIL: "ada@example.com" } }
+- tapOn: "Stamp book"
+- extendedWaitUntil: { visible: "\\d+ giving days? so far", timeout: 8000 }
+- takeScreenshot: { path: "shots/08-stamps" }

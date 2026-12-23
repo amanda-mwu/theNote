@@ -5,11 +5,12 @@ import { StyleSheet, View } from 'react-native';
 
 import { actions, useAccount } from '@/data';
 import { LIMITS } from '@/domain/limits';
-import { cleanText, textLength } from '@/domain/text';
+import { cleanEmail, cleanName, isEmail } from '@/domain/text';
 import { AdultsOnly } from '@/features/family/AdultsOnly';
 import { useConsent, type Consent } from '@/features/family/consent';
 import { NOTICE, NOTICE_VERSION } from '@/features/family/notice';
 import { PairingCode } from '@/features/family/PairingCode';
+import { nameError } from '@/features/people/names';
 import { Page, Points, Problem, Rows, SiteRow, WaitingPage } from '@/features/settings/parts';
 import { useTask } from '@/features/settings/useTask';
 import { Banner, Button, Card, EmptyState, Text, TextField } from '@/ui/components';
@@ -176,13 +177,8 @@ function Enroll({ consentId, onDone }: { consentId: string; onDone: (child: Enro
   const [refused, setRefused] = useState<string>();
   const { run, busy, error } = useTask();
 
-  const nameProblem =
-    textLength(name) === 0
-      ? 'Please enter a name.'
-      : textLength(name) > LIMITS.displayName
-        ? `Please keep it to ${LIMITS.displayName} characters.`
-        : undefined;
-  const emailProblem = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ? undefined : 'Please enter your child’s email address.';
+  const nameProblem = nameError(name, LIMITS.displayName, 'Please enter a name.');
+  const emailProblem = isEmail(cleanEmail(email)) ? undefined : 'Please enter your child’s email address.';
 
   const save = async () => {
     setShown(true);
@@ -190,8 +186,8 @@ function Enroll({ consentId, onDone }: { consentId: string; onDone: (child: Enro
     if (nameProblem || emailProblem) return;
     await run(
       async () => {
-        const { enrollment_id: id, pairing_code: code } = await actions.childEnroll(consentId, email, cleanText(name));
-        onDone({ id, code: code ?? null, name: cleanText(name), email: email.trim().toLowerCase() });
+        const { enrollment_id: id, pairing_code: code } = await actions.childEnroll(consentId, email, cleanName(name));
+        onDone({ id, code, name: cleanName(name), email: cleanEmail(email) });
         useConsent.setState({ current: null });
       },
       (code) => {

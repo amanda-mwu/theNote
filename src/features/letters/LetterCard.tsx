@@ -3,12 +3,12 @@ import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Icon, StampArt } from '@/art';
-import { matchRanges, searchTerms, type SearchHit } from '@/data';
+import { matchRanges, searchTerms, type LocalLetter, type SearchHit } from '@/data';
 import { EnvelopeCard, Tap, Text } from '@/ui/components';
 import { routes } from '@/ui/routes';
 import { useTheme } from '@/ui/theme';
 
-import { isSealed, letterCaption, letterDate } from './format';
+import { ANSWER_ENVELOPE, isAnswerSealed, isSealed, letterCaption, letterDate } from './format';
 import { excerpt, Marked } from './Marked';
 
 export interface LetterCardProps {
@@ -18,17 +18,38 @@ export interface LetterCardProps {
   query?: string;
   /** Always as an envelope, without any of the text. */
   envelope?: boolean;
+  /** Just before its page opens. */
+  onOpen?: () => void;
+}
+
+/** An answer that just came, as its own envelope. It leads to the question it belongs to. */
+export function AnswerCard({ letter, name, onOpen }: { letter: LocalLetter; name: string; onOpen?: () => void }) {
+  const router = useRouter();
+  if (!letter.answer) return null;
+  const open = () => {
+    onOpen?.();
+    router.push(routes.letter(letter.id));
+  };
+  return (
+    <EnvelopeCard
+      {...ANSWER_ENVELOPE} name={name} caption="An answer from" date={letterDate(letter.answer.answered_at)} stationery={letter.answer.stationery}
+      opened={false} status="Sealed" onPress={open}
+    />
+  );
 }
 
 /**
  * One letter in a list. A sealed one is an envelope and says nothing about its text; the others show
  * the beginning on their own paper. A sent letter never shows anything about the other person.
  */
-export const LetterCard = memo(function LetterCard({ hit, name, query = '', envelope = false }: LetterCardProps) {
+export const LetterCard = memo(function LetterCard({ hit, name, query = '', envelope = false, onOpen }: LetterCardProps) {
   const router = useRouter();
   const theme = useTheme();
   const { letter } = hit;
-  const open = () => router.push(routes.letter(letter.id));
+  const open = () => {
+    onOpen?.();
+    router.push(routes.letter(letter.id));
+  };
   const caption = letterCaption(letter);
   const date = letterDate(letter.sent_at);
   const sealed = isSealed(letter);
@@ -49,11 +70,12 @@ export const LetterCard = memo(function LetterCard({ hit, name, query = '', enve
   const question = letter.kind === 'question';
   const { status, statusIcon } = ownStatus(hit);
   const body = excerpt(letter.body, hit.ranges.body);
-  const answer = letter.answer && excerpt(letter.answer.body, hit.ranges.answer, 140);
+  const sealedAnswer = isAnswerSealed(letter);
+  const answer = !sealedAnswer && letter.answer && excerpt(letter.answer.body, hit.ranges.answer, 140);
   return (
     <Tap
       onPress={open}
-      accessibilityLabel={[`${caption} ${name}`, date, body.text, status, letter.favorite ? 'Favorite' : null].filter(Boolean).join(', ')}
+      accessibilityLabel={[`${caption} ${name}`, date, body.text, sealedAnswer ? 'An answer is here' : null, status, letter.favorite ? 'Favorite' : null].filter(Boolean).join(', ')}
       style={[styles.card, { backgroundColor: paper.paper, borderColor: paper.paperEdge, borderRadius: theme.radii.paper, boxShadow: theme.shadows.paper }]}
       pressedStyle={styles.pressed}
     >
@@ -70,6 +92,12 @@ export const LetterCard = memo(function LetterCard({ hit, name, query = '', enve
         <View style={[styles.answer, { borderLeftColor: paper.accent }]}>
           <Text variant="caption" color={paper.inkMuted}>{letter.mine ? 'Their answer' : 'Your answer'}</Text>
           <Marked color={paper.ink} numberOfLines={2} {...answer} markColor={paper.accent} />
+        </View>
+      ) : null}
+      {sealedAnswer ? (
+        <View style={styles.status}>
+          <Icon name="envelope" size={18} color={paper.accent} />
+          <Text variant="label" color={paper.accent}>An answer is here</Text>
         </View>
       ) : null}
       <View style={styles.foot}>

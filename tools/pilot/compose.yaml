@@ -34,7 +34,7 @@ services:
       GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: "false"
       GOTRUE_MAILER_AUTOCONFIRM: "false"
       GOTRUE_MAILER_SECURE_EMAIL_CHANGE_ENABLED: "true"
-      GOTRUE_MAILER_OTP_LENGTH: "6"
+      GOTRUE_MAILER_OTP_LENGTH: "8"
       GOTRUE_MAILER_OTP_EXP: "600"
       GOTRUE_SMTP_HOST: mail
       GOTRUE_SMTP_PORT: "1025"
@@ -51,7 +51,7 @@ services:
       GOTRUE_MAILER_TEMPLATES_CONFIRMATION: *template
       GOTRUE_MAILER_TEMPLATES_RECOVERY: *template
       GOTRUE_MAILER_TEMPLATES_REAUTHENTICATION: *template
-      GOTRUE_MAILER_TEMPLATES_EMAIL_CHANGE: *template
+      GOTRUE_MAILER_TEMPLATES_EMAIL_CHANGE: http://gateway:8088/email-change.html
       GOTRUE_SECURITY_REFRESH_TOKEN_ROTATION_ENABLED: "true"
       GOTRUE_SECURITY_REFRESH_TOKEN_REUSE_INTERVAL: "10"
       GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_REAUTHENTICATION: "true"
@@ -84,7 +84,8 @@ services:
       - ../../supabase/templates:/templates:ro
       - ../../site:/site:ro
       - ${PILOT_WWW}:/www:ro
-    ports: ["${PILOT_PORT}:80"]
+    # Not on IPv6, where a home network may be reachable from outside.
+    ports: ["0.0.0.0:${PILOT_PORT}:80"]
     healthcheck: { test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:8088/code.html"], interval: 2s, timeout: 2s, retries: 15 }
 
 volumes:

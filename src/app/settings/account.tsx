@@ -1,10 +1,12 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
+import { StyleSheet } from 'react-native';
 
 import { actions, useAccount, useSession } from '@/data';
 import { LIMITS } from '@/domain/limits';
-import { cleanText, textLength } from '@/domain/text';
+import { cleanName } from '@/domain/text';
 import type { Account } from '@/domain/types';
+import { nameError } from '@/features/people/names';
 import { NoteIdSection } from '@/features/settings/NoteIdSection';
 import { Page, Problem, Rows, Section, WaitingPage } from '@/features/settings/parts';
 import { useTask } from '@/features/settings/useTask';
@@ -25,18 +27,12 @@ function AccountForm({ account }: { account: Account }) {
   const [avatar, setAvatar] = useState(profile.avatar);
   const { run, busy, error } = useTask();
 
-  const length = textLength(name);
-  const problem =
-    length === 0
-      ? 'Please enter a name.'
-      : length > LIMITS.displayName
-        ? `Please keep it to ${LIMITS.displayName} characters.`
-        : undefined;
-  const changed = cleanText(name) !== profile.display_name || avatar !== profile.avatar;
+  const problem = nameError(name, LIMITS.displayName, 'Please enter a name.');
+  const changed = cleanName(name) !== profile.display_name || avatar !== profile.avatar;
   const save = () =>
     run(async () => {
-      await actions.updateProfile(cleanText(name), avatar);
-      setName(cleanText(name));
+      await actions.updateProfile(cleanName(name), avatar);
+      setName(cleanName(name));
       toast.show({ message: 'Saved.', tone: 'success' });
     });
 
@@ -64,7 +60,10 @@ function AccountForm({ account }: { account: Account }) {
 
       <Section title="Signing in">
         <Rows>
-          <ListRow title="Email" subtitle={email ?? undefined} icon="envelope" />
+          <ListRow
+            title="Email" subtitle={email ?? undefined} icon="envelope" accessibilityHint="Opens the page to change it"
+            onPress={() => router.push(routes.settingsPage('email'))}
+          />
           <ListRow
             title="Devices" subtitle="See where you’re signed in" icon="device"
             onPress={() => router.push(routes.settingsPage('devices'))}
@@ -75,18 +74,23 @@ function AccountForm({ account }: { account: Account }) {
           <Text>
             There’s no password to remember. On another phone, enter your email and the code we send you, and your letters
             are back. Then sign out the lost phone under Devices. Drafts exist only on the phone you wrote them on. Keep
-            your email account safe: whoever can read it can sign in here.
+            your email account safe: whoever can read it can sign in here. If you’re giving up that address, change it here
+            first, while you can still open its mailbox.
           </Text>
         </Card>
       </Section>
 
       {guardian ? (
         <Section title="Your parent or guardian">
-          <Card variant="sunken">
+          <Card variant="sunken" style={styles.words}>
             <Text>
               {guardian.display_name} set up this account with you. They say yes to new people and can pause sending. They
               can’t open your mailbox, but they can ask for a copy of what you wrote.
               {guardian.sharing_enabled ? '' : ' Sending is paused right now.'}
+            </Text>
+            <Text>
+              This ends at 13, on the first day of the month after your birthday. From then on you decide about new
+              people and sending yourself, and they can’t ask for a copy anymore. Your letters and people stay.
             </Text>
           </Card>
         </Section>
@@ -94,3 +98,5 @@ function AccountForm({ account }: { account: Account }) {
     </Page>
   );
 }
+
+const styles = StyleSheet.create({ words: { gap: 10 } });

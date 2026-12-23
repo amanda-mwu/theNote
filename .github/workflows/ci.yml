@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        check: [typecheck, lint, test, check:config]
+        check: [typecheck, lint, test, test:scripts, check:config]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
@@ -52,6 +52,10 @@ jobs:
       - run: supabase db reset
       - run: supabase db lint --level error --fail-on error
       - run: npm run test:db
+      - name: The app against the server, with nothing skipped
+        run: |
+          npx jest --selectProjects live --json --outputFile=live.json
+          node -e "const r = require('./live.json'); console.log(r.numPassedTests, 'passed,', r.numPendingTests, 'skipped'); process.exit(r.numPassedTests > 0 && r.numPendingTests === 0 ? 0 : 1)"
 
   # The server as a plain installation, reached only through its network door. The Supabase CLI hides some dangerous defaults.
   pilot:

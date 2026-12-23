@@ -61,6 +61,13 @@ $$;
 
 -- Text -----------------------------------------------------------------------------------------
 
+-- Characters that show nothing: joiners, marks for direction and style, fillers, tags. Also in src/domain/text.ts.
+create function private.invisible() returns text
+language sql immutable set search_path = '' as $$
+  select E'\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u202a-\u202e\u2060-\u206f\u2800\u3164\ufe00-\ufe0f\ufeff\uffa0'
+    || E'\ufff0-\ufffb\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0000-\U000e0fff'
+$$;
+
 -- Trims what JavaScript's trim() trims, normalises to NFC and counts code points.
 create function private.clean_text(p_text text, p_max integer) returns text
 language plpgsql immutable set search_path = '' as $$
@@ -71,21 +78,32 @@ begin
   if char_length(p_text) > 20000 then raise exception 'too_long'; end if;
   v := btrim(normalize(btrim(p_text, c_space), NFC), c_space);
   -- Text made only of invisible characters is empty too.
-  if v is null or btrim(v, c_space || E'\u200b\u200c\u200d\u200e\u200f\u2060') = '' then
+  if v is null or v ~ ('^[' || c_space || private.invisible() || ']*$') then
     raise exception 'empty_text';
   end if;
   if char_length(v) > p_max then raise exception 'too_long'; end if;
   return v;
 end $$;
 
--- One line, without characters that could disguise a name (control and text-direction characters).
+-- One line, in which nothing is hidden: two names that look the same should be the same. Spaces of every kind and number
+-- become one. Control and invisible characters are refused, except where writing needs them: inside emoji, and joiners
+-- between letters of the scripts that use them (Arabic, Persian, the scripts of India). Same as cleanName and checkName in src/domain/text.ts.
+-- Letters of different alphabets that look alike are not found.
 create function private.clean_line(p_text text, p_max integer) returns text
 language plpgsql immutable set search_path = '' as $$
-declare v text := private.clean_text(p_text, p_max);
+declare
+  c_joined constant text := E'\u0600-\u06ff\u0750-\u077f\u08a0-\u08ff\u0900-\u0dff\u2190-\u2bff\U0001f000-\U0001faff';
+  c_symbol constant text := E'\u00a9\u00ae\u203c-\u2bff\u3030\u303d\u3297\u3299\U0001f000-\U0001faff';
+  v text := regexp_replace(private.clean_text(p_text, 20000), E'[ \u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]+', ' ', 'g');
+  v_rest text;
 begin
-  if v ~ E'[\u0001-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]' then
-    raise exception 'invalid_input';
-  end if;
+  if char_length(v) > p_max then raise exception 'too_long'; end if;
+  -- Flags such as Scotland's, keycaps, emoji style, joiners. What is left may hold nothing invisible.
+  v_rest := regexp_replace(v, E'\U0001f3f4[\U000e0030-\U000e0039\U000e0061-\U000e007a]{1,6}\U000e007f', E'\U0001f3f4', 'g');
+  v_rest := regexp_replace(v_rest, E'([0-9#*])\ufe0f\u20e3', E'\\1\u20e3', 'g');
+  v_rest := regexp_replace(v_rest, '(?<=[' || c_joined || E'\ufe0f])[\u200c\u200d](?=[' || c_joined || '])', '', 'g');
+  v_rest := regexp_replace(v_rest, '([' || c_symbol || E'])\ufe0f', E'\\1', 'g');
+  if v_rest ~ (E'[\u0001-\u001f\u007f-\u009f\u2028\u2029' || private.invisible() || ']') then raise exception 'invalid_input'; end if;
   return v;
 end $$;
 
@@ -316,7 +334,8 @@ begin
   select * into r from private.requests where id = p_id for update;
   select * into v_from from private.profiles where id = r.from_id;
   select * into v_to from private.profiles where id = r.to_id;
-  if v_from.id is null or v_to.id is null or r.accepted_at is null or r.declined_at is not null
+  -- While one of them is suspended it goes on waiting; see private.finish_waiting.
+  if v_from.status is distinct from 'active' or v_to.status is distinct from 'active' or r.accepted_at is null or r.declined_at is not null
      or r.cancelled_at is not null or r.connected_at is not null or r.expires_at <= now()
      or (private.band_now(v_from) = 'child' and r.from_guardian_at is null)
      or (private.band_now(v_to) = 'child' and r.to_guardian_at is null)
@@ -327,10 +346,24 @@ begin
   return true;
 end $$;
 
+-- Acceptances that could not take effect before: a guardian was missing, or somebody was suspended. Everyone in
+-- p_locked is locked; requests with anyone else have to wait.
+create function private.finish_waiting(p_user uuid, p_locked uuid[]) returns void
+language plpgsql volatile set search_path = '' as $$
+declare v_request uuid;
+begin
+  for v_request in select id from private.requests
+    where p_user in (from_id, to_id) and from_id = any (p_locked) and to_id = any (p_locked)
+      and accepted_at is not null and connected_at is null
+  loop
+    perform private.finish_request(v_request);
+  end loop;
+end $$;
+
 -- Moves someone to their next age band when the date has passed.
 create function private.update_band(p_user uuid) returns void
 language plpgsql volatile set search_path = '' as $$
-declare p private.profiles; v_band private.age_band; v_ids uuid[]; v_request uuid;
+declare p private.profiles; v_band private.age_band; v_ids uuid[];
 begin
   select * into p from private.profiles where id = p_user;
   if p.id is null or private.band_now(p) = p.age_band then return; end if;
@@ -354,13 +387,7 @@ begin
   where id = p_user;
   update private.enrollments set ended_at = now() where child_id = p_user and ended_at is null;
 
-  -- Acceptances that only waited for the guardian take effect now.
-  for v_request in select id from private.requests
-    where p_user in (from_id, to_id) and from_id = any (v_ids) and to_id = any (v_ids)
-      and accepted_at is not null and connected_at is null
-  loop
-    perform private.finish_request(v_request);
-  end loop;
+  perform private.finish_waiting(p_user, v_ids);
 end $$;
 
 -- Enrolments with valid consent for this person's verified address that nobody has joined yet. They are only
@@ -446,11 +473,40 @@ end $$;
 create function private.no_password() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
-  if not private.is_review(new.raw_app_meta_data) then new.encrypted_password := ''; end if;
+  if not private.is_review(new.raw_app_meta_data) then
+    new.encrypted_password := '';
+  elsif session_user = 'supabase_auth_admin' then
+    -- Through the auth service everyone who knows the review password could change it. Only SQL can.
+    new.encrypted_password := case when tg_op = 'UPDATE' then old.encrypted_password else '' end;
+  end if;
   new.phone := null; new.phone_confirmed_at := null; new.phone_change := '';
   return new;
 end $$;
 create trigger no_password before insert or update on auth.users for each row execute function private.no_password();
+
+-- Signed-in people can store anything in their user metadata, at sign-up also in the identity. Only what the auth service
+-- itself needs stays, and only as the short values it writes. The address and id in the identity are its own.
+create function private.known_metadata(p_data jsonb) returns jsonb
+language sql immutable set search_path = '' as $$
+  select coalesce(jsonb_object_agg(key, value), '{}') from jsonb_each(case when jsonb_typeof(p_data) = 'object' then p_data else '{}' end)
+  where (key = 'age_band' and value in ('"child"', '"teen"', '"adult"'))
+     or (key in ('email_verified', 'phone_verified') and jsonb_typeof(value) = 'boolean')
+$$;
+create function private.no_user_metadata() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  new.raw_user_meta_data := private.known_metadata(new.raw_user_meta_data);
+  return new;
+end $$;
+create trigger no_user_metadata before insert or update on auth.users for each row execute function private.no_user_metadata();
+create function private.no_identity_metadata() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  new.identity_data := private.known_metadata(new.identity_data)
+    || jsonb_strip_nulls(jsonb_build_object('sub', new.user_id, 'email', left(new.identity_data ->> 'email', 320)));
+  return new;
+end $$;
+create trigger no_identity_metadata before insert or update on auth.identities for each row execute function private.no_identity_metadata();
 
 -- The auth service copies a phone number into two more places. Refusing the first undoes the whole request.
 create function private.no_phone() returns trigger
@@ -484,10 +540,12 @@ end $$;
 create trigger follow_address after update on auth.users for each row
   when (new.email is not null and new.email is distinct from old.email) execute function private.after_address_changed();
 
--- The auth service logs addresses and never removes them.
+-- However an account ends: its id is noted, for a restore from a backup. And the auth service logs addresses and never
+-- removes them.
 create function private.after_users_deleted() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
+  insert into private.deletions (id) select id from gone on conflict do nothing;
   delete from auth.audit_log_entries l using gone g
   where g.id::text in (l.payload ->> 'actor_id', l.payload #>> '{traits,user_id}')
      or lower(g.email) in (lower(l.payload ->> 'actor_username'), lower(l.payload #>> '{traits,user_email}'));

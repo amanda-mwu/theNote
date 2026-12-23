@@ -12,7 +12,7 @@ const id = encodeURIComponent;
 
 export type SettingsPage =
   | 'account' | 'devices' | 'appearance' | 'notifications' | 'accessibility' | 'privacy' | 'blocked' | 'export' | 'delete'
-  | 'reports';
+  | 'reports' | 'email';
 
 /** Every address in the app. People are always named by user id (`Connection.user_id`, `letter.other_id`). */
 export const routes = {
@@ -29,10 +29,16 @@ export const routes = {
   answer: (letterId: string, draft?: string) =>
     to(`/answer/${id(letterId)}`, { draft: draft === `answer:${letterId}` ? undefined : draft }),
   drafts: to('/drafts'),
+  /** Only questions and answers. */
+  questionDrafts: to('/drafts', { kind: 'question' }),
   sent: to('/sent'),
   practice: to('/practice'),
+  /** A letter from us, to open before anyone else has written. */
+  firstLetter: to('/practice', { start: 'receive' }),
 
   person: (userId: string) => to(`/person/${id(userId)}`),
+  /** Nickname, label, color, paper: what only this account sees. */
+  justForYou: (userId: string) => to(`/just-for-you/${id(userId)}`),
   addPerson: to('/add-person'),
   invite: (code: string) => to(`/invite/${id(code)}`),
   report: (options: { person: string; letter?: string } | { request: string }) => to('/report', options),

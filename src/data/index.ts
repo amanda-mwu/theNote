@@ -11,9 +11,13 @@
  *   suspended        submitAppeal, exportMyData, deleteMyAccount, and childRelease for `children`
  *   ready            everything else; with `needsTerms` show the new terms first (acceptTerms)
  *
+ * With `updateNeeded` (in any state after signing in) ask for an update from the store. While `ready` the letters on this
+ * phone can still be read; `actions.refreshSession` asks the server again.
+ *
  * Reading (live, from the encrypted local database, always the open account):
  *   useAccount, usePreferences, usePerson(userId), useAge, useSyncStatus
  *   useMailbox(filters), useQuestions(tab), useArchive(query, filters): `{ items, hasMore, loadMore }`
+ *     useMailbox: sealed letters first (`hit.top`), and `regroup` when Home is entered again
  *   useLetter(id), useNewStamp, useDrafts, useDraft(id), useOutbox, useReminder
  *
  * Doing: `actions.*`. They reject with `AppError`; show `ERROR_TEXT[error.code]`.
@@ -29,7 +33,7 @@ export { CaptchaGate } from '@/state/CaptchaGate';
 export {
   personName, useAccount, useAge, useAppStart, useArchive, useDraft, useDrafts, useLetter, useMailbox,
   useNewStamp, useOutbox, usePerson, usePreferences, useQuestions, useReminder, useSession, useSyncStatus,
-  type LetterList, type QuestionTab,
+  type LetterList, type Mailbox, type QuestionTab,
 } from '@/state/hooks';
 export type { SessionState } from '@/state/runtime';
 export type { Enrollment } from './api';
@@ -37,7 +41,9 @@ export { RESEND_SECONDS } from './auth';
 export { config } from './config';
 export { draftSlot, type Draft, type DraftContent } from './drafts';
 export type { LetterFilters, LocalLetter, SearchHit } from './letters';
+export { keychain } from './platform/keychain';
 export type { OutboxItem, SendResult } from './outbox';
 export { practiceAnswer, practiceLetter } from './practice';
+export { REMINDER_TEXT } from './reminders';
 export { matchRanges, searchTerms, type Range } from './search';
 export { errorCode } from './serverErrors';

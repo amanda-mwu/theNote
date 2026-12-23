@@ -2,10 +2,11 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useAccount } from '@/data';
+import { monthName, type Month } from '@/features/letters/format';
 import { usePeople } from '@/features/letters/people';
-import { Button, Chip, Sheet, SwitchRow, Text } from '@/ui/components';
+import { Button, Chip, IconButton, Sheet, SwitchRow, Text } from '@/ui/components';
 
-import { NO_FILTERS, periods, type ArchiveFilters } from './filters';
+import { allMonths, monthsOf, nextMonth, NO_FILTERS, periods, type ArchiveFilters, type Period } from './filters';
 
 export interface FilterSheetProps {
   visible: boolean;
@@ -20,6 +21,9 @@ export function FilterSheet({ visible, value, onChange, onClose, withAnswers }: 
   const people = usePeople();
   const since = useAccount()?.profile.created_at;
   const set = (patch: Partial<ArchiveFilters>) => onChange({ ...value, ...patch });
+  const months = monthsOf(value.period);
+  const [first, last] = allMonths(since);
+  const own: Period = months ? value.period : `${first}..${last}`;
   return (
     <Sheet
       visible={visible} onClose={onClose} title="Narrow it down"
@@ -43,7 +47,16 @@ export function FilterSheet({ visible, value, onChange, onClose, withAnswers }: 
           options={[{ id: 'any', name: 'All' }, { id: 'yes', name: 'With an answer' }, { id: 'no', name: 'Without an answer' }]}
         />
       ) : null}
-      <Choice label="When" value={value.period} onChange={(period) => set({ period })} options={periods(since)} />
+      <Choice
+        label="When" value={value.period} onChange={(period) => set({ period })}
+        options={[...periods(since), { id: own, name: 'Choose months' }]}
+      />
+      {months ? (
+        <View>
+          <MonthStep label="From" value={months[0]} min={first} max={months[1]} onChange={(from) => set({ period: `${from}..${months[1]}` })} />
+          <MonthStep label="To" value={months[1]} min={months[0]} max={last} onChange={(to) => set({ period: `${months[0]}..${to}` })} />
+        </View>
+      ) : null}
       <View style={styles.bleed}>
         <SwitchRow
           title="Only letters I put away" subtitle="The ones you took off Home" value={value.putAway}
@@ -51,6 +64,19 @@ export function FilterSheet({ visible, value, onChange, onClose, withAnswers }: 
         />
       </View>
     </Sheet>
+  );
+}
+
+interface MonthStepProps { label: string; value: Month; min: Month; max: Month; onChange: (month: Month) => void }
+
+/** One end of the range, a month at a time. It can't pass the other end. */
+function MonthStep({ label, value, min, max, onChange }: MonthStepProps) {
+  return (
+    <View style={styles.step}>
+      <Text accessibilityLiveRegion="polite" style={styles.month}>{`${label} ${monthName(value)}`}</Text>
+      <IconButton icon="minus" label={`${label}: one month earlier`} disabled={value <= min} onPress={() => onChange(nextMonth(value, -1))} />
+      <IconButton icon="plus" label={`${label}: one month later`} disabled={value >= max} onPress={() => onChange(nextMonth(value, 1))} />
+    </View>
   );
 }
 
@@ -77,4 +103,6 @@ function Choice<T extends string | null>({ label, value, options, onChange }: Ch
 const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 8 },
   bleed: { marginHorizontal: -16 },
+  step: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  month: { flex: 1 },
 });

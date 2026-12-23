@@ -160,6 +160,7 @@ begin
 
   select child_id into v_id from private.enrollments where guardian_id = v_uid and email_hash = v_hash;
   perform private.lock_people(v_uid, v_id);
+  perform private.require_adult(); -- a suspension or the store's age signal may have come in while waiting
   select * into c from private.consents where id = p_consent_id and guardian_id = v_uid for update;
   if c.id is null then raise exception 'not_found'; end if;
   if not private.consent_counts(c.id) then raise exception 'consent_required'; end if;
@@ -239,7 +240,8 @@ begin
     and private.band_now(k) = 'child' and private.consent_counts(e.consent_id);
   -- For what the child sent, the other person's "no" changes nothing here: this guardian must not learn of it.
   v_from := coalesce(v_from, false) and r.from_refused_at is null;
-  v_to := coalesce(v_to, false) and r.declined_at is null;
+  v_to := coalesce(v_to, false) and r.declined_at is null
+    and exists (select 1 from private.profiles where id = r.from_id and status = 'active');
   if not v_from and not v_to then raise exception 'not_found'; end if;
 
   -- The child may have asked the same person more than once; only one of those arrived. One decision covers them all.

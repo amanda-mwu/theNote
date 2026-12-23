@@ -32,7 +32,7 @@ async function mailTo(email, since) {
   }
   throw new Error('No mail arrived');
 }
-const codeIn = (mail) => mail.match(/>\s*(\d{6})\s*</)[1];
+const codeIn = (mail) => mail.match(/>\s*(\d{8})\s*</)[1];
 /** What the app does: ask for a code, read the mail, enter the code. Returns the access token. */
 async function signInWithCode(email) {
   await pause(1100); // one mail per second for each address
@@ -137,6 +137,22 @@ test('the review account signs in with its password, which counts as a fresh cod
   assert.equal((await passwordSignIn(email)).status, 400);
 });
 
+test('the review password can only be changed in SQL', async () => {
+  const email = address();
+  await signInWithCode(email);
+  await sql(`update auth.users set raw_app_meta_data = raw_app_meta_data || '{"review": true}',
+    encrypted_password = extensions.crypt($2, extensions.gen_salt('bf')) where email = $1`, [email, PASSWORD]);
+  const { body } = await passwordSignIn(email);
+  // Whoever knows the password cannot change it, with a session or a fresh code. An administrator can, in SQL.
+  const other = `${PASSWORD}-other`;
+  await http('PUT', '/auth/v1/user', { password: other }, body.access_token);
+  await http('PUT', '/auth/v1/user', { password: other }, await signInWithCode(email));
+  assert.equal((await http('POST', '/auth/v1/token?grant_type=password', { email, password: other })).status, 400);
+  assert.equal((await passwordSignIn(email)).status, 200);
+  await sql(`update auth.users set encrypted_password = extensions.crypt($2, extensions.gen_salt('bf')) where email = $1`, [email, other]);
+  assert.equal((await http('POST', '/auth/v1/token?grant_type=password', { email, password: other })).status, 200);
+});
+
 test('a stolen session cannot move the account to another address', async () => {
   const [email, other] = [address(), address()];
   const token = await signInWithCode(email);
@@ -154,7 +170,10 @@ test('every kind of mail is configured to hold a code and no link', () => {
     const path = config.match(new RegExp(`\\[auth\\.email\\.template\\.${kind}\\]\\r?\\nsubject = .*\\r?\\ncontent_path = "\\./supabase/(.+)"`))?.[1];
     assert.ok(path, kind);
     const mail = readFileSync(new URL(`../../supabase/${path}`, import.meta.url), 'utf8');
-    assert.deepEqual(mail.match(/\{\{.*?\}\}/g), ['{{ .Token }}'], kind);
+    // Moving an account names both addresses, so that nobody agrees to it unknowingly. Any other field could be a link.
+    const fields = kind === 'email_change' ? ['{{ .Email }}', '{{ .NewEmail }}', '{{ .Token }}'] : ['{{ .Token }}'];
+    assert.deepEqual(mail.match(/\{\{[^]*?\}\}/g), fields, kind);
+    assert.doesNotMatch(mail, /href|https?:/i, kind);
   }
   assert.match(config, /additional_redirect_urls = \[\]/);
 });
@@ -389,7 +408,7 @@ test('a child cannot replace the guardian who withdrew consent; that guardian ca
   await fails('not_allowed', release(parent, kid.id));
   await revoke(parent, kid.id);
 
-  assert.deepEqual(await rpc(kid, 'my_status'), { state: 'consent_required', display_name: null, enrollments: [], children: [] });
+  assert.deepEqual(await rpc(kid, 'my_status'), { state: 'consent_required', min_app_version: '0.0.0', display_name: null, enrollments: [], children: [] });
   for (const id of [offer, null, uuid(), kid.enrollment]) await fails('not_found', accept(kid, id));
   await fails('not_found', release(other, kid.id));
   await fails('not_found', rpc(withCode(other), 'child_export', { p_child_id: kid.id }));
@@ -781,7 +800,7 @@ test('the question about an adult is asked alike when the adult blocked the mino
 
 test('the triggers on the auth tables are there and switched on', async () => {
   assert.deepEqual((await sql(`select tgname, tgenabled from pg_trigger where tgrelid in ('auth.users'::regclass, 'auth.identities'::regclass) and not tgisinternal order by 1`))
-    .map((r) => [r.tgname, r.tgenabled]), [['follow_address', 'O'], ['forget_users', 'O'], ['keep_refused', 'O'], ['no_password', 'O'], ['no_phone', 'O']]);
+    .map((r) => [r.tgname, r.tgenabled]), ['follow_address', 'forget_users', 'keep_refused', 'no_identity_metadata', 'no_password', 'no_phone', 'no_user_metadata'].map((n) => [n, 'O']));
   const { id, email } = await signUp();
   const copy = await value(`insert into auth.users (id, email, encrypted_password) values (gen_random_uuid(), 'copy-' || $1::text, 'hash')
     returning encrypted_password`, [email]);
@@ -1079,4 +1098,217 @@ test('a guardian who is a minor after all, or suspended, can still let the child
       await fails(refusal, rpc(withCode(guardian), fn, args));
     }
   }
+});
+
+test('a guardian who is suspended or called a minor while enrolling a child enrols nobody', async () => {
+  const ways = {
+    suspended: async (g) => {
+      const reporter = await adult('Reporter');
+      await connect(reporter, g);
+      const id = await report(reporter, g, 'spam');
+      return ['service_role', (t) => t.rpc('mod_act', { p_report_id: id, p_moderator: 'maya', p_action: 'suspend', p_note: null })];
+    },
+    not_allowed: async (g) => [g, (t) => t.rpc('apply_age_signal', { p_max_age: 15 })],
+  };
+  for (const [refusal, prepare] of Object.entries(ways)) {
+    const guardian = await adult('Guardian');
+    const consent = await grantedConsent(guardian);
+    const [who, lower] = await prepare(guardian);
+    const { error } = await race(who, lower, guardian, (t) => t.rpc('child_enroll', { p_consent_id: consent, p_email: address(), p_display_name: 'Kid' }));
+    assert.equal(error?.message, refusal);
+    assert.equal(await value('select count(*)::int from private.enrollments where guardian_id = $1', [guardian.id]), 0);
+  }
+});
+
+const suspended = (who, yes = true) => sql(`update private.profiles set status = $2 where id = $1`, [who.id, yes ? 'suspended' : 'active']);
+
+test('a request of someone who was suspended is gone, and comes back when the suspension is lifted', async () => {
+  const [bad, ann] = [await adult('Bad'), await adult('Ann')];
+  const request = await ask(bad, ann);
+  const calm = await ask(await adult('Calm'), ann);
+  const shown = async () => (await account(ann)).requests_in.map((r) => r.id);
+  assert.deepEqual(await shown(), [request, calm]);
+  await suspended(bad);
+  assert.deepEqual(await shown(), [calm]);
+  await fails('not_found', rpc(ann, 'accept_request', { p_id: request }));
+  // The same answers as for a request that was cancelled.
+  const cancelled = await ask(await adult('Changed'), ann);
+  await sql('update private.requests set cancelled_at = now() where id = $1', [cancelled]);
+  await fails('not_found', rpc(ann, 'accept_request', { p_id: cancelled }));
+  await suspended(bad, false);
+  assert.deepEqual(await shown(), [request, calm]);
+  assert.equal(await value('select count(*)::int from private.connections where $1 in (user_a, user_b)', [ann.id]), 0);
+  await rpc(ann, 'accept_request', { p_id: request });
+  assert.equal((await account(ann)).connections[0].active, true);
+});
+
+test('suspended while the other person says yes: no connection', async () => {
+  const [bad, ann, reporter] = [await adult('Bad'), await adult('Ann'), await adult('Reporter')];
+  await connect(reporter, bad);
+  const [request, id] = [await ask(bad, ann), await report(reporter, bad, 'spam')];
+  const { error } = await race('service_role', (t) => t.rpc('mod_act', { p_report_id: id, p_moderator: 'maya', p_action: 'suspend', p_note: null }),
+    ann, (t) => t.rpc('accept_request', { p_id: request }));
+  assert.equal(error?.message, 'not_found');
+});
+
+test('a guardian neither sees nor approves the request of someone suspended', async () => {
+  const [bad, guardian] = [await adult('Bad'), await adult('Guardian')];
+  const kid = await child(guardian);
+  const request = await ask(bad, kid);
+  await rpc(kid, 'accept_request', { p_id: request });
+  const pending = async () => (await account(guardian)).children[0].pending.map((r) => r.id);
+  assert.deepEqual(await pending(), [request]);
+  await suspended(bad);
+  assert.deepEqual(await pending(), []);
+  await fails('not_found', rpc(guardian, 'child_decide_request', { p_request_id: request, p_approve: true }));
+  await suspended(bad, false);
+  await rpc(guardian, 'child_decide_request', { p_request_id: request, p_approve: true });
+  assert.equal((await account(kid)).connections.length, 1);
+});
+
+test('a child who asked someone, now suspended after saying yes, sees what it would see of any request, until the suspension is lifted', async () => {
+  const views = [];
+  for (const how of ['ignored', 'suspended']) {
+    const [bob, reporter, guardian] = [await adult('Bob'), await adult('Reporter'), await adult('Guardian')];
+    await connect(reporter, bob);
+    const kid = await child(guardian);
+    const request = await ask(kid, bob);
+    if (how === 'suspended') {
+      await rpc(bob, 'accept_request', { p_id: request });
+      await act(await report(reporter, bob, 'spam'), 'suspend');
+    }
+    const view = async () => {
+      const [k, g] = [await account(kid), await account(guardian)];
+      return { out: k.requests_out.map((r) => r.hint), connections: k.connections.length, pending: g.children[0].pending.map((r) => r.display_name), theirs: g.children[0].connections.length };
+    };
+    const before = await view();
+    assert.deepEqual(await rpc(guardian, 'child_decide_request', { p_request_id: request, p_approve: true }), { ok: true });
+    views.push([before, await view()]);
+    if (how === 'suspended') {
+      const { id } = await rpc(bob, 'submit_appeal', { p_text: 'Please' });
+      await rpc('service_role', 'mod_decide_appeal', { p_id: id, p_moderator: 'maya', p_uphold: false });
+      await sql('delete from private.audit where appeal_id = $1', [id]);
+      assert.deepEqual(await view(), { out: [], connections: 1, pending: [], theirs: 1 });
+    }
+  }
+  assert.deepEqual(views[0], views[1]);
+});
+
+test('nobody can keep data of their own in the sign-in record', async () => {
+  const email = address();
+  const secret = `canary-${randomUUID()}`;
+  await http('POST', '/auth/v1/otp', { email, create_user: true, data: { age_band: 'adult', secret, nested: { secret } } });
+  const token = await signInWithCode(email);
+  assert.equal((await http('PUT', '/auth/v1/user', { data: { secret, note: 'x'.repeat(100_000), age_band: secret, email_verified: secret } }, token)).status, 200);
+  const row = async () => (await sql(`select u.raw_user_meta_data as meta, i.identity_data as identity, u.id, u.email_confirmed_at is not null as confirmed
+    from auth.users u join auth.identities i on i.user_id = u.id where u.email = $1`, [email]))[0];
+  const { meta, identity, id, confirmed } = await row();
+  assert.ok(confirmed);
+  for (const kept of [meta, identity]) assert.ok(!JSON.stringify(kept).includes(secret), JSON.stringify(kept));
+  for (const k of Object.keys(meta)) assert.ok(['age_band', 'email_verified', 'phone_verified'].includes(k), k);
+  assert.deepEqual([identity.sub, identity.email], [id, email]);
+  assert.equal((await http('PUT', '/auth/v1/user', { data: { age_band: 'teen' } }, token)).status, 200);
+  assert.equal((await row()).meta.age_band, 'teen');
+  await sql(`update auth.users set raw_user_meta_data = '[1]' where id = $1`, [id]);
+  assert.deepEqual((await row()).meta, {});
+  // An address change still works all the way, and reaches the identity.
+  const next = address();
+  await pause(1100);
+  const since = Date.now() - 100;
+  assert.equal((await http('PUT', '/auth/v1/user', { email: next }, token)).status, 200);
+  for (const e of [email, next]) assert.equal((await http('POST', '/auth/v1/verify', { type: 'email_change', email: e, token: codeIn(await mailTo(e, since)) })).status, 200);
+  assert.equal(await value('select identity_data ->> \'email\' from auth.identities where user_id = $1', [id]), next);
+  await signInWithCode(next);
+});
+
+test('an adult whom the store called a teen cannot leave and come back as an adult', async () => {
+  const lowered = await adult('Lowered');
+  await rpc(lowered, 'apply_age_signal', { p_max_age: 15 });
+  await rpc(withCode(lowered), 'delete_my_account');
+  await fails('not_allowed', comeBack(lowered, 30));
+  await removeAgain(lowered.email);
+  const back = await comeBack(lowered, 15);
+  assert.equal(back.profile.age_band, 'teen');
+  // Leaving as that teen does not undo it.
+  const id = await value('select id from auth.users where email = $1', [lowered.email]);
+  await rpc(withCode({ id, session: await value('select id from auth.sessions where user_id = $1', [id]) }), 'delete_my_account');
+  await fails('not_allowed', comeBack(lowered, 30));
+  await removeAgain(lowered.email);
+  await sql(`update private.age_locked_addresses set created_at = now() - interval '12 months 1 day' where email_hash = private.email_hash($1)`, [lowered.email]);
+  await purge();
+  assert.equal((await comeBack(lowered, 30)).profile.age_band, 'adult');
+
+  // The stricter lock wins, in either order.
+  for (const ages of [[12, 15], [15, 12]]) {
+    const email = address();
+    for (const p_max_age of ages) {
+      const one = await adult('One');
+      await sql('update auth.users set email = $2 where id = $1', [one.id, email]);
+      await rpc(one, 'apply_age_signal', { p_max_age });
+      await rpc(withCode(one), 'delete_my_account');
+    }
+    await fails('guardian_required', comeBack({ email }, 15));
+  }
+});
+
+test('the address the guardian enrolled is locked too when the child leaves under another one', async () => {
+  const guardian = await adult('Guardian');
+  for (const by of ['child', 'guardian']) {
+    const kid = await child(guardian);
+    const next = address();
+    await sql('update auth.users set email = $2 where id = $1', [kid.id, next]);
+    if (by === 'child') await rpc(withCode(kid), 'delete_my_account');
+    else await rpc(withCode(guardian), 'child_delete', { p_child_id: kid.id });
+    for (const email of [kid.email, next]) {
+      if (by === 'child') await fails('guardian_required', comeBack({ email }, 15));
+      else assert.equal((await comeBack({ email }, 15)).profile.age_band, 'teen');
+    }
+  }
+});
+
+test('every way an account ends is noted by its id, for 35 days, and nobody can read that', async () => {
+  const noted = (id) => value('select deleted_on = private.utc_day(now()) from private.deletions where id = $1', [id]);
+  const guardian = await adult('Guardian');
+  const [own, byGuardian, purged, byHand, unfinished, forgotten] = [await adult('Own'), await child(guardian), await child(guardian), await adult('Hand'),
+    await signUp('unfinished'), await signUp('forgotten')];
+  await rpc(withCode(own), 'delete_my_account');
+  await rpc(withCode(guardian), 'child_delete', { p_child_id: byGuardian.id });
+  await revoke(guardian, purged.id);
+  await sql(`update private.profiles set consent_lost_at = now() - interval '31 days' where id = $1`, [purged.id]);
+  await sql(`update auth.users set created_at = now() - interval '2 days', last_sign_in_at = null where id = $1`, [forgotten.id]);
+  await purge();
+  await sql('delete from auth.users where id = $1', [byHand.id]);
+  await rpc(unfinished, 'discard_signup');
+  for (const who of [own, byGuardian, purged, byHand, unfinished, forgotten]) assert.equal(await noted(who.id), true);
+  assert.equal(await noted(guardian.id), undefined);
+
+  await sql('update private.deletions set deleted_on = deleted_on - 35 where id = $1', [own.id]);
+  await sql('update private.deletions set deleted_on = deleted_on - 36 where id = $1', [byHand.id]);
+  await purge();
+  assert.deepEqual([await noted(own.id), await noted(byHand.id)], [false, undefined]);
+
+  for (const role of ['anon', guardian, 'service_role']) {
+    const t = await transaction();
+    try {
+      await t.as(role);
+      await assert.rejects(t.query('select * from private.deletions'), (e) => e.code === '42501');
+    } finally { await t.rollback(); }
+  }
+});
+
+test('my_status names the oldest app that still works, also before there is a profile', async () => {
+  const [ann, fresh] = [await adult('Ann'), await signUp('fresh')];
+  const t = await transaction();
+  try {
+    for (const who of [ann, fresh]) {
+      await t.as(who);
+      assert.equal((await t.rpc('my_status')).min_app_version, '0.0.0');
+      await t.admin();
+    }
+    await t.query(`update private.settings set min_app_version = '1.12.3'`);
+    await t.as(ann);
+    assert.equal((await t.rpc('my_status')).min_app_version, '1.12.3');
+    await t.admin();
+    await assert.rejects(t.query(`update private.settings set min_app_version = 'latest'`), (e) => e.code === '23514');
+  } finally { await t.rollback(); }
 });

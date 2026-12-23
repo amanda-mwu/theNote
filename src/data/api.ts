@@ -33,7 +33,13 @@ export interface Redeemed {
   /** Only known to people under 18. */
   otherIsAdult: boolean | null;
 }
-export interface MyStatus { state: AccountState; enrollments?: Enrollment[]; children?: Child[] }
+export interface MyStatus {
+  state: AccountState;
+  /** `1.2.3`. An app older than this has to be updated. */
+  min_app_version?: string;
+  enrollments?: Enrollment[];
+  children?: Child[];
+}
 export interface NewProfile {
   displayName: string;
   avatar: AvatarId;
@@ -120,7 +126,8 @@ export function createApi(rpc: Rpc) {
     consentTestApprove: (consentId: string) => act('consent_test_approve', { p_consent_id: consentId }),
     consentStatus: (consentId: string) => call<{ status: ConsentStatus }>('consent_status', { p_consent_id: consentId }),
     childEnroll: (consentId: string, email: string, displayName: string) =>
-      call<{ enrollment_id: string; pairing_code: string }>('child_enroll', {
+      // No code when consent is renewed for a child who joined before.
+      call<{ enrollment_id: string; pairing_code: string | null }>('child_enroll', {
         p_consent_id: consentId, p_email: email, p_display_name: displayName,
       }),
     childNewPairingCode: (enrollmentId: string) =>

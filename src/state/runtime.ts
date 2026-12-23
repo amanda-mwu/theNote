@@ -12,6 +12,7 @@ import type { KeyValue } from '@/data/secureStore';
 import { errorCode } from '@/data/serverErrors';
 import { readSetting, writeSetting, type ReminderSetting } from '@/data/settings';
 import type { Vault } from '@/data/vault';
+import { isOlder } from '@/data/version';
 import { AppError, type ErrorCode } from '@/domain/errors';
 import { TERMS_VERSION } from '@/domain/limits';
 import type { Account, AgeBand, Child } from '@/domain/types';
@@ -29,6 +30,11 @@ export interface SessionView {
   children: Child[];
   /** Set while `loading` cannot finish, for example without a connection on a new device. */
   error: ErrorCode | null;
+  /**
+   * This version is too old for the server. It can come with any state but `signedOut`. While `ready`, letters on this
+   * device stay readable and new ones wait here. Of everything else only `WHILE_TOO_OLD` still works.
+   */
+  updateNeeded: boolean;
 }
 
 export interface AppState {
@@ -52,13 +58,17 @@ export interface RuntimeDeps extends Omit<ScopeDeps, 'online'> {
   /** Secure storage that outlives accounts: the age answer and the age-signal pause. */
   deviceStore: KeyValue;
   reminders: ReminderPort;
+  /** Version of this app, `1.2.3`. */
+  version: string;
   ageSignal: AgeSignalPort;
   /** True on the first launch after installing. */
   isFirstLaunch: () => Promise<boolean>;
   markLaunched: () => Promise<void>;
 }
 
-const SIGNED_OUT: SessionView = { state: 'signedOut', userId: null, email: null, enrollments: [], children: [], error: null };
+const SIGNED_OUT: SessionView = {
+  state: 'signedOut', userId: null, email: null, enrollments: [], children: [], error: null, updateNeeded: false,
+};
 const IDLE: SyncStatus = { syncing: false, lastSyncedAt: null, error: null };
 const NO_CHANGES: Record<Topic, number> = { letters: 0, account: 0, drafts: 0, outbox: 0, settings: 0 };
 const HIDDEN = { scope: null, account: null, needsTerms: false, sync: IDLE };
@@ -67,6 +77,16 @@ const shown = (account: Account | null) => ({
   account,
   needsTerms: account !== null && account.profile.terms_version !== TERMS_VERSION,
 });
+
+/** What must never wait for an update: safety, one's own data, and agreeing to the terms that lead there. */
+const WHILE_TOO_OLD = new Set([
+  'block_user', 'unblock_user', 'report', 'remove_connection', 'decline_request', 'cancel_request', 'revoke_invitation',
+  'set_note_id_lookup', 'rotate_note_id', 'list_sessions', 'revoke_session', 'revoke_other_sessions', 'export_my_data',
+  'delete_my_account', 'discard_signup', 'submit_appeal', 'accept_terms', 'child_set_sharing', 'child_remove_connection',
+  'child_revoke_consent', 'child_release', 'child_export', 'child_delete',
+]);
+/** How often an app that is never closed asks what it may still do. */
+const ASK_AGAIN_MS = 3_600_000;
 
 /**
  * Decides which account is open. Changes of account run one after another in `lane`; `epoch` moves
@@ -82,6 +102,8 @@ export class Runtime {
   private open: AccountScope | null = null;
   private stopAuth: (() => void) | null = null;
   private signalChecked: string | null = null;
+  /** When the server last answered `my_status`. */
+  private askedAt = 0;
 
   constructor(private readonly deps: RuntimeDeps) {
     this.ageGate = new AgeGate(deps.deviceStore, deps.now);
@@ -164,7 +186,9 @@ export class Runtime {
     if (this.store.getState().session.state === 'loading' && !this.open && (await this.deps.vault.has(user.id))) {
       const scope = await this.openScope(user);
       const state = await readSetting(scope.db, 'state');
+      const minVersion = await readSetting(scope.db, 'minVersion');
       if (epoch !== this.epoch) return;
+      this.checkVersion(minVersion);
       if (state === 'suspended') {
         await this.closeScope();
         this.show({ state: 'suspended' });
@@ -183,7 +207,13 @@ export class Runtime {
       user.id,
       db,
       createApi(this.deps.auth.rpcFor(user.id)),
-      { ...this.deps, online: () => this.store.getState().online },
+      {
+        ...this.deps,
+        online: () => {
+          const { online, session } = this.store.getState();
+          return online && !session.updateNeeded;
+        },
+      },
       {
         changed: (topics) => void this.changed(scope, topics),
         status: (sync) => {
@@ -288,10 +318,12 @@ export class Runtime {
       return;
     }
     if (epoch !== this.epoch) return;
+    this.askedAt = this.deps.now();
+    this.checkVersion(status.min_app_version);
     const { reminders, vault } = this.deps;
     switch (status.state) {
       case 'active':
-        return this.activate(user, epoch);
+        return this.activate(user, epoch, status.min_app_version);
       case 'needs_profile':
       case 'child_enrolled':
         await this.closeScope();
@@ -329,10 +361,20 @@ export class Runtime {
     }
   }
 
-  private async activate(user: AuthUser, epoch: number) {
+  private checkVersion(minimum: string | null | undefined) {
+    const before = this.store.getState().session.updateNeeded;
+    const updateNeeded = isOlder(this.deps.version, minimum);
+    if (updateNeeded === before) return;
+    this.store.setState((s) => ({ session: { ...s.session, updateNeeded } }));
+    if (!updateNeeded) void this.store.getState().scope?.sync({ fresh: true });
+  }
+
+  private async activate(user: AuthUser, epoch: number, minVersion: string | undefined) {
     const scope = this.open ?? (await this.openScope(user));
     const wasPaused = (await readSetting(scope.db, 'state')) !== 'active';
     await writeSetting(scope.db, 'state', 'active');
+    // So that the next launch knows it before anything is sent.
+    await writeSetting(scope.db, 'minVersion', minVersion ?? null);
     if (!(await scope.account())) {
       try {
         await scope.pullAccount();
@@ -386,9 +428,12 @@ export class Runtime {
   }
 
   private async wake() {
-    const { scope, session } = this.store.getState();
-    if (scope) await scope.resume();
-    else if (session.state !== 'signedOut') await this.refresh();
+    const { scope, session, online } = this.store.getState();
+    if (session.state === 'signedOut') return;
+    // Also when the clock was set back.
+    const due = Math.abs(this.deps.now() - this.askedAt) >= ASK_AGAIN_MS;
+    if (!scope || session.updateNeeded || (due && online)) await this.refresh();
+    await this.store.getState().scope?.resume();
   }
 
   // ---- For actions ----
@@ -406,7 +451,13 @@ export class Runtime {
     if (!user) throw new AppError('not_signed_in');
     if (!this.store.getState().online) throw new AppError('offline');
     const epoch = this.epoch;
-    const result = await task(createApi(this.deps.auth.rpcFor(user.id)));
+    const rpc = this.deps.auth.rpcFor(user.id);
+    const api = createApi(async (name, args) => {
+      const refusal = name === 'child_decide_request' && args?.p_approve === false;
+      if (this.store.getState().session.updateNeeded && !WHILE_TOO_OLD.has(name) && !refusal) throw new AppError('update_needed');
+      return rpc(name, args);
+    });
+    const result = await task(api);
     if (epoch !== this.epoch) throw new AppError('not_signed_in');
     return result;
   }

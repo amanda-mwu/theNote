@@ -30,11 +30,10 @@ export default function StampBookScreen() {
       <View style={styles.head}>
         <Illustration id="stampBook" width={200} />
         <Text variant="hand" tone="primary" align="center">
-          {days === 1 ? '1 giving day so far' : `${days} giving days so far`}
+          {days === 0 ? 'Your first stamps' : days === 1 ? '1 giving day so far' : `${days} giving days so far`}
         </Text>
         <Text tone="muted" align="center">
-          {owned.length} of {STAMPS.length} stamps are yours. Tap one to make it your favorite. It goes on your letters
-          unless you pick another.
+          Tap a stamp to make it your favorite. It goes on your letters unless you pick another.
         </Text>
       </View>
       <Problem message={error} />

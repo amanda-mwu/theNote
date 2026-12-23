@@ -10,7 +10,9 @@ those and tested them with the reviewer's scenarios. The reviewer attacked those
 the same day and found 13, 19 and 20 and the gaps in 8 and 16 closed.
 
 A fifth pass on the same day, by a reviewer who had seen none of the earlier rounds, covered the whole system at commit `391ced4`. It found 21 to 27.
-Those are recommendations until their row says otherwise.
+
+A sixth pass, also on 2026-12-23, attacked the fixes for 21 to 27, the pilot server and the backup scripts on a pilot server of its own. It found 28 to 33.
+Another device in the Wi-Fi was not used: the server was called through its network address from the same computer.
 
 ## What we protect, from whom
 
@@ -77,13 +79,19 @@ unlocked phone, a store reviewer, a moderator, the operator. The app itself is n
 | 18 | Low | A signed-in person can store any phone number on the account through Auth, unchecked. It opens nothing while phone sign-in is off | Closed: blanked on the user, and the copy in `auth.identities` is refused, which undoes the request |
 | 19 | High | A child whose guardian withdrew consent, or an account locked by an age signal, deletes itself and signs up again as a teen with the same address | Closed for the same address: hash kept 12 months, only joining with a guardian works. Another address still works. So does leaving after a signal that lowered an adult to teen |
 | 20 | High | A sender can tell a block from a removal: a request by Note ID that never arrived stayed in their list after they blocked that person or connected again, a delivered one went. The same gap showed a changed Note ID, a hidden or suspended person, and showed a child's guardian that a request was declined or blocked | Closed: every request keeps its real target in the database and is settled by it; old Note IDs keep their owner. `tests/db/promise.test.mjs` compares nine reasons with seven later actions |
-| 21 | High before hosting | An emailed code has six digits. The sign-in service limits wrong tries per network address, not per account, and a wrong try does not use the code up. That is thin protection against a determined attack on one person | **Open.** Use eight digits. Tested locally: the code survives many wrong tries. The effect under hosted limits is calculated, not tested |
-| 22 | Medium once age 12 opens | A guardian who is suspended, or found to be a minor, in the same moment as they enrol a child keeps that enrolment, and the child can join | **Open.** Tested. The enrolment has to check the guardian again after waiting |
-| 23 | Low | A request from someone who is suspended stays in the other person's list. Saying yes shows nothing, but the two are connected once the suspension is lifted | **Open.** Tested |
-| 24 | Low | A name can be invisible, or hold invisible characters that make it look like another name | **Open.** Tested |
-| 25 | Low | Signed-in people can store free data with their own sign-in record. Nobody else sees it, but it is not in the export | **Open.** Tested |
+| 21 | High before hosting | An emailed code had six digits. The sign-in service limits wrong tries per network address, not per account, and a wrong try does not use the code up | Closed locally: eight digits, in the local settings and the pilot. The code still survives wrong tries (88 tested). The hosted project needs the setting |
+| 22 | Medium once age 12 opens | A guardian who is suspended, or found to be a minor, in the same moment as they enrol a child keeps that enrolment, and the child can join | Closed: the guardian is checked again after waiting. Tested with both |
+| 23 | Low | A request from someone who is suspended stays in the other person's list. Saying yes shows nothing, but the two are connected once the suspension is lifted | Closed: hidden and refused while the suspension lasts. Lifting it at the same moment as accepting, blocking, declining, deleting or a guardian's decision was tested, 8 to 12 times each: no deadlock, nobody connected without a yes |
+| 24 | Low | A name can be invisible, or hold invisible characters that make it look like another name | Mostly closed: invisible characters are refused. What is left is 33 |
+| 25 | Low | Signed-in people can store free data with their own sign-in record | Closed: only the age group and two yes/no values stay. Sign-up, refresh, sign-in and change of address still work. Tested |
 | 26 | Low | Lowering the age through the store signal needs no fresh code. Someone with an unlocked phone can lock the account, which is then deleted after 30 days unless its owner appeals | Accepted, see below. Tested |
-| 27 | Low, hosted only | Hosted projects switch on services the app does not use (two-step enrolment, realtime, file storage) | **Open.** Switch them off, see "Before release". Not tested |
+| 27 | Low, hosted only | Hosted projects switch on services the app does not use (two-step enrolment, realtime, file storage) | **Open.** Switch them off, see "Before release". Not tested. The pilot does not have them |
+| 28 | Medium | Building the Android app copies the whole project folder into the Docker volume `the-note-android-work`: also `backups/` (letters, addresses, hashing key) and `.pilot/` (database password, signing secret). `erase` does not remove them, and the build's downloaded packages can read them while they have internet access | **Open.** Found there: six backups and the trial server's secrets. They are not in the app. Leave both folders out of the copy, hide them from the build and delete the volume once |
+| 29 | Low | The pilot keeps its newest 14 backups however old they are. The privacy policy says deleted data leaves the backups after 7 days | **Open.** Read. Also remove by age |
+| 30 | Low | Behind Docker every device looks like the same address to the pilot, so all share one limit of two sign-in calls a second. The sign-in service sets no limit of its own there. One device can lock everyone out of signing in | Accepted for the pilot, see below. The shared address was seen; a second device is inferred |
+| 31 | Low | The test app is signed with the "Android Debug" certificate, whose key is probably the public one of the template, and is downloaded without encryption. Someone in the Wi-Fi could offer a changed app that installs over the real one | **Open.** The certificate was seen, the origin of its key is inferred. Sign with a key of our own before real letters |
+| 32 | Low | The mail for a change of address reads like a sign-in mail and does not say that the address is about to change, or to what. Other sessions go on afterwards, also a stolen one | **Open.** Tested. Own mail text; end the other sessions |
+| 33 | Low | Two names can still look the same: a joiner between two emoji or between Arabic letters that do not join, an emoji style mark, hidden tags behind a black flag, a few rare signs, letters of other alphabets | Accepted, see below. Tested |
 
 ## Decided
 - An address a guardian enrolled cannot join as a teen or adult. So any guardian can hold up an address for 30 days. Enrolling it again does not extend
@@ -102,26 +110,31 @@ Reviewed one by one on 2026-12-23, together with the "Accepted" list in [KNOWN_L
 | Not end-to-end encrypted | Medium | Moderation, recovery and new phones need readable letters | No | The operator, or whoever takes over the server or its key, can read letters | Keep saying so. Few people with access, two-step sign-in for them |
 | An address can be tested for an account (finding 7) | Medium | The sign-in service answers differently | Partly | Someone who knows an address can learn that it has an account | CAPTCHA and hosted limits at launch; our own endpoint in front later |
 | A suspended person returns with another address | Medium | Without identity checks there is no cure | No | Moderation has to act again. They must be accepted by people again | Accept. Blocks and reports are the answer |
-| An adult lowered to teen by the store can leave and join again as an adult | Medium | The lock covers child accounts only | Yes | A teen can get adult features until the next signal | Keep the address hash for this case too, before a US release |
+| An adult lowered to teen by the store changes the address, leaves and joins again as an adult with the earlier one. Tested | Low | The lock knows the last address only; without a change of address it holds | Yes | A teen can get adult features until the next signal | Lock the earlier address when a lowered account changes it, before a US release |
 | Lowering the age needs no fresh code (26) | Low | A code would let a child refuse the signal | No | An unlocked phone can cost someone the account; an appeal stops the deletion | Accept. Send an email when an account is locked, once there is a sender |
 | Removing a letter or warning someone can hint at a report | Low | An action that works can be noticed | No | The writer may guess who reported | Accept; `MODERATION.md` tells moderators to weigh it |
 | An adult can conclude that someone is 12 from an accepted request without a connection | Low | The guardian has to agree first | Yes | Only once age 12 opens | Before that: tell every sender that a connection can take a while |
-| The age lock knows the last address only | Low | Earlier addresses are not kept | Yes | A child can return with an earlier address | Before age 12 opens: also lock the address the guardian enrolled |
+| The age lock knows the last address and the enrolled one, not those in between | Low | Earlier addresses are not kept | Yes | A child locked by the store can return with an earlier address | As above, before age 12 opens |
 | A child who left stays locked for 12 months, also past 13 | Low | Otherwise leaving would lift the lock | Yes | A few support requests | Keep the date of the 13th birthday with the hash and end the lock then |
 | A guardian can hold up an address by enrolling it again | Low | Guardians must be able to start over | Yes | A nuisance for one address; needs a paid or checked consent each time | Accept. Support removes it |
 | A child can stay locked after 13 while the store reports an old age | Low | The store's word can only lower | No | An appeal is needed | Accept |
 | An account can move to a locked or refused address | Low | It already existed, so it gains nothing | Yes | None known | Accept |
 | A guardian sees name and age group of someone their child asked, and that the request ends when that account is deleted | Low | The guardian decides about that person | No | Shows no other action of that person | Accept |
 | A legal hold keeps the address from the day it began | Low | Evidence should not change | Yes | A later address is missing from the hold | Accept. A child-safety report follows the change by itself |
-| Whoever knows the review password can change it | Low | A made-up account without real letters | Yes | Store reviewers are locked out until it is set again | Let the trigger keep the password unless an administrator changes it |
+| Whoever knows the review password can delete the review account. Changing the password is closed. Tested | Low | A made-up account without real letters | Yes | Store reviewers are locked out until it is made again | Accept |
 | `seed.sql` does not refuse a new, empty hosted project | Low | It never runs by itself | Partly | Test consent would count, so age 12 would be open | Check `environment = 'production'` after every deployment |
 | Drafts are lost when another device ends the session | Low | A lost phone must be wiped | No | Lost drafts, no exposure | Accept; the app warns first |
 | The word filter knows English only | Low | A small net, not moderation | Yes | Abuse in other languages is found by reports only | Add phrases with each new language |
 | The browser preview is not encrypted | Low | For development only | – | None: production builds leave it out | Accept |
+| Someone who says they are a teen can leave and join again as an adult. Tested | Low | The age is what people say; only the store or a guardian contradicts it | Yes | A teen can get adult features, as with a wrong first answer | Decide before a public release whether to keep the address hash here too |
+| A request that comes back after a suspension shows that its sender was suspended | Low | A cancelled one never comes back | No | Shows a decision of the moderators, nothing a recipient did | Accept |
+| Names that look alike (33) | Low | Emoji and some scripts need these characters | Partly | Someone can copy the look of a name | Accept. Nobody connects without a yes; blocks and reports help |
+| The pilot has one shared limit for sign-in (30) | Low | Two people at home. About 1,200 tries for each code of eight digits, or one chance in 80,000 | Partly | None, pilot only. A hosted project has its own limits | Accept. Change "The limits are the real ones" in `PILOT.md` |
+| Inside the Wi-Fi the pilot is not encrypted | Medium in a shared Wi-Fi | A certificate for a home address is hard to set up | Partly | None: production builds refuse `http` | At home only, as `PILOT.md` says |
 
 Two entries of that list, no push notifications and English only, are not about security.
 
-**Libraries.** `npm audit --omit=dev` lists 36 entries (15 high, none critical) from five packages. `plist`, `glob` and `minimatch` belong to build and
+**Libraries.** `npm audit --omit=dev` lists 24 entries (2 high, none critical) from four packages. The number changes as advisories do. `glob` and `minimatch` belong to build and
 test tools and read only our own files. `css-what` and `domutils` come with `react-native-svg` for style sheets inside SVG files, which the app
 does not use. Nobody outside can reach any of them. The offered fix goes back to old major versions; wait for new ones instead.
 
@@ -130,10 +143,12 @@ does not use. Nobody outside can reach any of them. The offered fix goes back to
 - [x] Findings 8 and 12 to 20 closed (local stack)
 - [x] The reviewer has checked the second round (8, 9, 12 to 18)
 - [x] The reviewer has checked the third round (13, 19, 20, and the changes to 8, 12 and 16)
-- [ ] Hosted project: the five triggers listed in `DATABASE.md` exist, and a password sign-up for a test address cannot sign in
+- [ ] Hosted project: the triggers on `auth.users` and `auth.identities` listed in `DATABASE.md` exist, and a password sign-up for a test address cannot sign in
 - [ ] Hosted project: code-only text in every mail template, no wildcard redirect
 - [ ] Hosted project: hook on, hosted rate limits kept (never push `config.toml`: its limits are for tests), CAPTCHA, `environment = 'production'`
-- [ ] Findings 21 to 25 closed. 21 before anybody uses a hosted project, 22 before age 12 opens
+- [x] Findings 21 to 25 closed (local stack), checked by the reviewer
+- [ ] Findings 28, 29, 31 and 32 closed. 28 before the pilot holds real letters
+- [ ] Every later migration that adds a function checks the rights again. The check in the last migration runs once and misses a moderator function given to signed-in people only
 - [ ] Hosted project: codes of eight digits; two-step enrolment, realtime and file storage off; only the schema `public` in the data API
 - [ ] `consent-webhook` deployed with `--no-verify-jwt`, like `report-alert`; otherwise the provider's calls are refused
 - [ ] `purge_expired()` scheduled and checked; nothing runs it today, so no retention period holds yet

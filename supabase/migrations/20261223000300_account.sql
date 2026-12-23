@@ -31,7 +31,8 @@ begin
         'other_is_adult', case when me.age_band <> 'adult' then private.band_now(o) = 'adult' end
       ) order by r.created_at, r.id), '[]')
       from private.requests r join private.profiles o on o.id = r.from_id
-      where r.to_id = p_user and r.accepted_at is null and r.declined_at is null and r.cancelled_at is null
+      -- What a suspended person sent is gone for the other one, until the suspension is lifted.
+      where r.to_id = p_user and o.status = 'active' and r.accepted_at is null and r.declined_at is null and r.cancelled_at is null
         and r.connected_at is null and r.expires_at > now()),
     'requests_out', (
       select coalesce(jsonb_agg(jsonb_build_object(
@@ -70,7 +71,7 @@ begin
           join private.profiles o on o.id = case when r.from_id = k.id then r.target_id else r.from_id end
           -- What the child sent stays here until the guardian decides, whether or not it arrived or was declined.
           where ((r.from_id = k.id and r.from_guardian_at is null and r.from_refused_at is null)
-              or (r.to_id = k.id and r.to_guardian_at is null and r.declined_at is null))
+              or (r.to_id = k.id and o.status = 'active' and r.to_guardian_at is null and r.declined_at is null))
             and r.cancelled_at is null and r.connected_at is null and r.expires_at > now())
       ) order by e.created_at, e.id), '[]')
       from private.enrollments e left join private.profiles k on k.id = e.child_id
@@ -137,7 +138,7 @@ begin
     into v from private.open_enrollments(v_uid) e join private.profiles g on g.id = e.guardian_id
     join auth.users u on u.id = g.id;
   end if;
-  return jsonb_build_object('state', v_state, 'enrollments', v, 'children', private.people_view(v_uid) -> 'children',
+  return jsonb_build_object('state', v_state, 'min_app_version', (select min_app_version from private.settings), 'enrollments', v, 'children', private.people_view(v_uid) -> 'children',
     'display_name', case when v_state = 'child_enrolled' then v #>> '{0,display_name}' end);
 end $$;
 
@@ -172,6 +173,7 @@ returns jsonb language plpgsql volatile security definer set search_path = '' as
 declare
   v_uid uuid := private.require_user();
   v_name text; v_age record; e private.enrollments;
+  v_max private.age_band;
   v_address bytea := (select private.email_hash(email) from auth.users where id = v_uid);
 begin
   if exists (select 1 from private.profiles where id = v_uid) then raise exception 'profile_exists'; end if;
@@ -188,10 +190,15 @@ begin
     e := private.lock_enrollment(v_uid, p_enrollment_id);
     if e.id is null then raise exception 'guardian_required'; end if;
     if not private.pairing_ok(e, p_pairing_code) then return private.soft_error('wrong_code'); end if;
-  elsif exists (select 1 from private.open_enrollments(v_uid))
-     or exists (select 1 from private.age_locked_addresses where email_hash = v_address) then
-    -- A guardian says a child uses this address, or it belonged to a child's account until lately. Support sorts out mistakes.
-    raise exception 'guardian_required';
+  else
+    select max_band into v_max from private.age_locked_addresses where email_hash = v_address;
+    if v_max = 'child' or exists (select 1 from private.open_enrollments(v_uid)) then
+      -- A guardian says a child uses this address, or it belonged to a child's account until lately. Support sorts out mistakes.
+      raise exception 'guardian_required';
+    elsif v_age.band > v_max then
+      -- The store called the last account with this address a teen's.
+      raise exception 'not_allowed';
+    end if;
   end if;
 
   insert into private.profiles (id, display_name, avatar, age_band, band_changes_on, note_id, note_id_lookup, terms_version,

@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useWindowDimensions } from 'react-native';
 
@@ -7,6 +7,7 @@ import { ERROR_TEXT } from '@/domain/errors';
 import { LIMITS, type LetterKind } from '@/domain/limits';
 import { cleanText, letterLimit } from '@/domain/text';
 import type { Letter, LetterStyle } from '@/domain/types';
+import { letterOpening } from '@/features/letters/format';
 import { LetterText } from '@/features/letters/LetterText';
 import { Problem, Section } from '@/features/settings/parts';
 import { resolveStyle, unlockedStamps } from '@/features/write/compose';
@@ -18,16 +19,22 @@ import { useBack } from '@/ui/useBack';
 import { useHardwareBack } from '@/ui/useHardwareBack';
 import { useHaptic } from '@/ui/useRun';
 
-type Step = 'write' | 'envelope' | 'sealing' | 'receive';
+type Step = 'first' | 'write' | 'envelope' | 'sealing' | 'receive';
 
-/** Writing and opening a letter without sending anything: it lives and ends on this screen. */
+/** The first letter anyone can open. It comes from us and says so. */
+const FIRST: Omit<LetterStyle, 'stationery'> = { envelope: 'airmail', stamp: 'moon', seal: 'flower' };
+const FIRST_WORDS =
+  'This is how a note arrives. Nobody knows when you open it, and nobody is waiting. Keep it, answer it, or simply enjoy it.';
+
+/** Opening and writing a letter without sending anything: it lives and ends on this screen. `start=receive` opens one first. */
 export default function Practice() {
   const router = useRouter();
   const back = useBack();
   const haptic = useHaptic();
   const { width } = useWindowDimensions();
   const account = useAccount();
-  const [step, setStep] = useState<Step>('write');
+  const { start } = useLocalSearchParams<{ start?: string }>();
+  const [step, setStep] = useState<Step>(start === 'receive' ? 'first' : 'write');
   const [kind, setKind] = useState<LetterKind>('note');
   const [body, setBody] = useState('');
   const [picked, setPicked] = useState<Partial<LetterStyle>>({});
@@ -62,7 +69,7 @@ export default function Practice() {
     setOpened(false);
     setLetter(undefined);
   };
-  const reminder = <Banner icon="sparkle" message="Practice. Nothing here is sent or saved." />;
+  const reminder = <Banner icon="sparkle" message="Just for you. Nothing here is sent or saved." />;
 
   if (step === 'sealing') {
     return (
@@ -73,20 +80,43 @@ export default function Practice() {
     );
   }
 
-  if (step === 'receive' && letter) {
+  const connected = account.connections.some((c) => c.active);
+  const real = (
+    <Button label={connected ? 'Write a real one' : 'Add someone'} onPress={() => router.replace(connected ? routes.write({ kind }) : routes.addPerson)} />
+  );
+
+  if (step === 'first') {
+    const { stationery } = account.preferences;
     return (
       <Screen
-        header={<Header title="How it feels to open one" onClose={back} />}
-        footer={opened ? <><Button label={account.connections.some((c) => c.active) ? 'Write a real one' : 'Add someone'} onPress={() => router.replace(account.connections.some((c) => c.active) ? routes.write({ kind }) : routes.addPerson)} /><Button variant="quiet" label="Practice again" onPress={again} /></> : undefined}
+        key="first" header={<Header title="A first letter" onClose={back} />}
+        footer={opened ? <>{real}<Button variant="quiet" label="Write a practice letter" onPress={again} /></> : undefined}
       >
         {reminder}
         <EnvelopeOpening
-          {...style} width={Math.min(300, width - 48)} label="Practice letter from you. Sealed." hint="Opens it" prompt="Tap to open, whenever you like." onHaptic={haptic}
+          {...FIRST} stationery={stationery} name={me} width={Math.min(300, width - 48)} label="Note from The Note. Sealed." hint="Opens it"
+          prompt="Tap to open, whenever you like." onHaptic={haptic} onOpened={() => setOpened(true)}
+        >
+          <LetterText kind="note" body={FIRST_WORDS} stationery={stationery} caption={letterOpening('note', 'The Note', me)} signature="The Note" />
+        </EnvelopeOpening>
+      </Screen>
+    );
+  }
+
+  if (step === 'receive' && letter) {
+    return (
+      <Screen
+        key="receive" header={<Header title="How it feels to open one" onClose={back} />}
+        footer={opened ? <>{real}<Button variant="quiet" label="Practice again" onPress={again} /></> : undefined}
+      >
+        {reminder}
+        <EnvelopeOpening
+          {...style} name={me} width={Math.min(300, width - 48)} label="Practice letter from you. Sealed." hint="Opens it" prompt="Tap to open, whenever you like." onHaptic={haptic}
           onOpened={() => setOpened(true)}
         >
           <LetterText
             kind={letter.kind} body={letter.body} stationery={letter.stationery} signature={me}
-            caption={letter.kind === 'question' ? `${me} asks` : 'Dear you'}
+            caption={letterOpening(letter.kind, me, 'you')}
           />
         </EnvelopeOpening>
         {opened && letter.answer ? (
@@ -110,7 +140,7 @@ export default function Practice() {
   if (step === 'envelope') {
     return (
       <Screen
-        header={<Header title="Practice envelope" onBack={() => setStep('write')} />}
+        key="envelope" header={<Header title="Practice envelope" onBack={() => setStep('write')} />}
         footer={<Button label="Seal it" onPress={() => setStep('sealing')} />}
       >
         {reminder}
@@ -121,7 +151,7 @@ export default function Practice() {
 
   return (
     <Screen
-      header={<Header title="Practice" onClose={back} />}
+      key="write" header={<Header title="Practice" onClose={back} />}
       footer={
         <>
           <Problem message={problem} />

@@ -319,10 +319,10 @@ test('deleting an account removes everything that person wrote, from both mailbo
   assert.equal(await exists('private.letters', unread.id), false, 'a letter nobody can read any more is gone');
   assert.equal(await exists('private.requests', request), false);
 
-  // Nothing links back to the profile, apart from ids on letters that belong to their writer.
+  // Nothing links back to the profile, apart from ids on letters that belong to their writer, and the bare id for a restore.
   const tables = await sql(`select c.oid::regclass::text as t from pg_class c where relnamespace = 'private'::regnamespace and relkind = 'r'`);
   for (const { t } of tables) {
-    if (['private.letters', 'private.mailbox'].includes(t)) continue;
+    if (['private.letters', 'private.mailbox', 'private.deletions'].includes(t)) continue;
     assert.equal(await value(`select count(*)::int from ${t} x where to_jsonb(x)::text like '%' || $1 || '%'`, [a.id]), 0, t);
   }
   assert.equal(await value('select count(*)::int from auth.sessions where user_id = $1', [a.id]), 0);

@@ -101,8 +101,8 @@ Tests ran against the local server. Nothing here has run on a hosted server, on 
 | **G8** Store age signals | See above | `device.test.ts`, `account.test.mjs`, `live.test.ts`, with made-up signals | **Both real stores**, and which upper bound iOS sends |
 | **G9** Guardian leaves or is suspended | Counts as consent withdrawn; the delete screen says so | `family.test.mjs`, `release.test.tsx` | – |
 
-At 13, guardian control ends automatically. The guardian reads this in Family and in the notice. **Nothing tells the child
-beforehand**; add that before age 12 opens.
+At 13, guardian control ends automatically. The guardian reads this in Family and in the notice, the child in
+their own settings. The database ends it on the first day of the month after the birthday, because only the month is known.
 
 ## Child safety standards
 Google's child safety standards policy covers apps in the **Social** and **Dating** categories, plus anonymous and random chat

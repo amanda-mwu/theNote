@@ -34,6 +34,13 @@ it('keeps the invitation and goes to the start when signed out', async () => {
   expect(t.server.count('redeem_invitation')).toBe(0);
 });
 
+it('is taken up once, by whoever is signed in', async () => {
+  await act(async () => setPendingInvite(CODE));
+  await show(<Kept />);
+  expect(await screen.findByRole('button', { name: /send request/i })).toBeOnTheScreen();
+  expect(screen.getByTestId('kept')).toHaveTextContent('');
+});
+
 const SENT = { ok: true, request_id: 'req-9', other_is_adult: null };
 const redeemed = (t: Awaited<ReturnType<typeof show>>) =>
   t.server.calls.filter((c) => c.name === 'redeem_invitation').map((c) => c.args.p_adult_confirmed ?? false);

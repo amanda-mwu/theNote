@@ -1,0 +1,26 @@
+# On the iPhone simulator of GitHub, without a server: the pages before an account. Age comes before the email address.
+appId: ${APP_ID}
+tags: [ios]
+---
+- launchApp: { clearState: true, clearKeychain: true }
+- extendedWaitUntil: { visible: "Some things are worth writing down.", timeout: 60000 }
+- takeScreenshot: { path: "shots/ios-1-welcome" }
+- tapOn: "Skip the introduction"
+- extendedWaitUntil: { visible: "Create an account", timeout: 10000 }
+- takeScreenshot: { path: "shots/ios-2-start" }
+- tapOn: "Create an account"
+- extendedWaitUntil: { visible: "When were you born\\?", timeout: 10000 }
+- tapOn: "March"
+- tapOn: "Year"
+- inputText: "1994"
+- takeScreenshot: { path: "shots/ios-3-age" }
+- pressKey: Enter
+- runFlow:
+    when: { visible: "Continue" }
+    commands: [{ tapOn: "Continue" }]
+- extendedWaitUntil: { visible: "What’s your email\\?", timeout: 10000 }
+- takeScreenshot: { path: "shots/ios-4-email" }
+# The encrypted database and the keychain start with the app; a fault there ends in an error page instead of the welcome pages.
+- killApp
+- launchApp
+- extendedWaitUntil: { visible: "I have an account", timeout: 60000 }

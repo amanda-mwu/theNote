@@ -22,17 +22,20 @@ end $$;
 
 -- Deletion -------------------------------------------------------------------------------------
 
--- Removes one account and everything it wrote. The delete triggers tell the other mailboxes. A child's address stays
--- locked for teens and adults, unless the guardian is the one who deletes.
+-- Removes one account and everything it wrote. The delete triggers tell the other mailboxes. A child's address, and the one the
+-- guardian enrolled, stay locked for teens and adults, unless the guardian is the one who deletes. The address of an adult whom the
+-- store called a teen stays locked for adults.
 create function private.delete_account(p_user uuid, p_keep_age_lock boolean default true) returns void
 language plpgsql volatile set search_path = '' as $$
 begin
   perform private.lock_with_related(array[p_user]);
   if p_keep_age_lock then
-    insert into private.age_locked_addresses (email_hash)
-    select private.email_hash(u.email) from auth.users u join private.profiles p on p.id = u.id
-    where u.id = p_user and u.email is not null and private.band_now(p) = 'child'
-    on conflict (email_hash) do update set created_at = now();
+    insert into private.age_locked_addresses as a (email_hash, max_band)
+    select distinct h.email_hash, private.band_now(p) from private.profiles p cross join lateral (
+      select private.email_hash(email) as email_hash from auth.users where id = p.id and email is not null
+      union select email_hash from private.enrollments where child_id = p.id and private.band_now(p) = 'child') h
+    where p.id = p_user and (private.band_now(p) = 'child' or (private.band_now(p) = 'teen' and p.band_before_signal = 'adult'))
+    on conflict (email_hash) do update set created_at = now(), max_band = least(a.max_band, excluded.max_band);
   end if;
   perform private.withdraw_consent(null, p_user);
   delete from private.answers where author_id = p_user;
@@ -187,12 +190,13 @@ declare v_user uuid; a private.appeals; p private.profiles;
 begin
   if p_uphold is null then raise exception 'invalid_input'; end if;
   select user_id into v_user from private.appeals where id = p_id;
-  perform private.lock_people(v_user);
+  perform private.lock_with_related(array_remove(array[v_user], null));
   select * into a from private.appeals where id = p_id and status = 'open' for update;
   if a.id is null then raise exception 'not_found'; end if;
 
   if not p_uphold and a.kind = 'suspension' then
     update private.profiles set status = 'active' where id = v_user;
+    perform private.finish_waiting(v_user, private.related_people(array[v_user]));
   elsif not p_uphold then
     select * into p from private.profiles where id = v_user;
     -- The person may have accepted a guardian since; then it is theirs to manage.
@@ -289,6 +293,8 @@ begin
   get diagnostics n = row_count; v := v || jsonb_build_object('refused_addresses', n);
   delete from private.age_locked_addresses where created_at < now() - interval '12 months';
   get diagnostics n = row_count; v := v || jsonb_build_object('age_locked_addresses', n);
+  delete from private.deletions where deleted_on < private.utc_day(now()) - 35;
+  get diagnostics n = row_count; v := v || jsonb_build_object('deletions', n);
   delete from auth.audit_log_entries where created_at < now() - interval '30 days';
   get diagnostics n = row_count; v := v || jsonb_build_object('auth_log', n);
   return v;

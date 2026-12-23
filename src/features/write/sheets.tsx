@@ -2,9 +2,12 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { PROMPT_CATEGORIES, PROMPTS, type PromptCategory } from '@/domain/prompts';
+import type { LetterKind } from '@/domain/limits';
 import type { Connection } from '@/domain/types';
 import { usePeople } from '@/features/letters/people';
 import { Avatar, Button, Chip, Divider, ListRow, Sheet, Text } from '@/ui/components';
+
+import { NOTE_STARTERS } from './starters';
 
 export interface RecipientSheetProps {
   visible: boolean;
@@ -41,24 +44,31 @@ export function RecipientSheet({ visible, selected, onSelect, onClose, onAddSome
   );
 }
 
-export interface PromptSheetProps { visible: boolean; onSelect: (text: string) => void; onClose: () => void }
+export interface IdeaSheetProps { kind: LetterKind; visible: boolean; onSelect: (text: string) => void; onClose: () => void }
 
-/** Ideas for questions. Only opened on request. */
-export function PromptSheet({ visible, onSelect, onClose }: PromptSheetProps) {
+/** Whole questions to ask, or beginnings of a note. Only opened on request. */
+export function IdeaSheet({ kind, visible, onSelect, onClose }: IdeaSheetProps) {
   const [category, setCategory] = useState<PromptCategory>('everyday');
+  const note = kind === 'note';
+  const ideas = note ? NOTE_STARTERS : PROMPTS.filter((p) => p.category === category);
   return (
-    <Sheet visible={visible} onClose={onClose} title="A few ideas">
-      <Text tone="muted">Pick one and change it as you like.</Text>
-      <View accessibilityRole="radiogroup" accessibilityLabel="Kind of idea" style={styles.chips}>
-        {PROMPT_CATEGORIES.map((c) => (
-          <Chip key={c.id} label={c.name} role="radio" selected={c.id === category} onPress={() => setCategory(c.id)} />
-        ))}
-      </View>
+    <Sheet visible={visible} onClose={onClose} title={note ? 'A few ways to begin' : 'A few ideas'}>
+      <Text tone="muted">{note ? 'Pick one and finish it in your own words.' : 'Pick one and change it as you like.'}</Text>
+      {note ? null : (
+        <View accessibilityRole="radiogroup" accessibilityLabel="Kind of idea" style={styles.chips}>
+          {PROMPT_CATEGORIES.map((c) => (
+            <Chip key={c.id} label={c.name} role="radio" selected={c.id === category} onPress={() => setCategory(c.id)} />
+          ))}
+        </View>
+      )}
       <View style={styles.bleed}>
-        {PROMPTS.filter((p) => p.category === category).map((p, i) => (
+        {ideas.map((p, i) => (
           <View key={p.id}>
             {i > 0 ? <Divider /> : null}
-            <ListRow title={p.text} trailing={<View />} accessibilityHint="Adds it to your question" onPress={() => onSelect(p.text)} />
+            <ListRow
+              title={note ? `${p.text} …` : p.text} trailing={<View />} accessibilityLabel={p.text} accessibilityHint={`Adds it to your ${kind}`}
+              onPress={() => onSelect(note ? `${p.text} ` : p.text)}
+            />
           </View>
         ))}
       </View>

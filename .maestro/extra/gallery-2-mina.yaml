@@ -1,0 +1,145 @@
+# Pictures for docs/gallery, 2 of 3: Mina, who has people, letters and a child. Needs freshly seeded people. NAME is light or dark.
+appId: ${APP_ID}
+tags: [gallery]
+---
+- launchApp: { clearState: true, clearKeychain: true }
+- extendedWaitUntil: { visible: "I have an account", timeout: 20000 }
+- runFlow: { file: ../helpers/sign-in.yaml, env: { EMAIL: "mina@example.com" } }
+- extendedWaitUntil: { visible: "An answer from.*Theo.*", timeout: 15000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: { path: "shots/${NAME}-home" }
+# An answer
+- tapOn: "An answer from.*Theo.*"
+- extendedWaitUntil: { visible: "Answer from Theo\\. Sealed\\.", timeout: 8000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: { path: "shots/${NAME}-answer-sealed" }
+- tapOn: "Answer from Theo\\. Sealed\\."
+- extendedWaitUntil: { visible: ".*first frozen morning.*", timeout: 10000 }
+- waitForAnimationToEnd: { timeout: 2500 }
+- takeScreenshot: { path: "shots/${NAME}-answer-open" }
+- tapOn: "Back"
+# A note
+- scrollUntilVisible: { element: "A note from.*Ada.*" }
+- tapOn: "A note from.*Ada.*"
+- extendedWaitUntil: { visible: "Note from Ada\\. Sealed\\.", timeout: 8000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: { path: "shots/${NAME}-letter-sealed" }
+- tapOn: "Note from Ada\\. Sealed\\."
+- extendedWaitUntil: { visible: ".*named it after you.*", timeout: 10000 }
+- extendedWaitUntil: { visible: "Favorite", timeout: 10000 }
+- waitForAnimationToEnd: { timeout: 2500 }
+- tapOn: "Favorite"
+- waitForAnimationToEnd: { timeout: 2500 }
+- takeScreenshot: { path: "shots/${NAME}-letter-open" }
+- tapOn: "More"
+- extendedWaitUntil: { visible: "Delete my copy", timeout: 5000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: { path: "shots/${NAME}-letter-menu" }
+- tapOn: "Report.*"
+- extendedWaitUntil: { visible: "What’s wrong\\?", timeout: 8000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: { path: "shots/${NAME}-report" }
+- openLink: "thenote:///"
+# A question
+- scrollUntilVisible: { element: "A question from.*Theo.*", direction: UP }
+- tapOn: "A question from.*Theo.*"
+- tapOn: "Question from Theo\\. Sealed\\."
+- extendedWaitUntil: { visible: "Answer", timeout: 10000 }
+- waitForAnimationToEnd: { timeout: 2500 }
+- takeScreenshot: { path: "shots/${NAME}-question" }
+- tapOn: "Answer"
+- tapOn: "Your answer"
+- inputText: "The one from the radio in your kitchen. I only know the first line, so I sing it twice."
+- hideKeyboard
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: { path: "shots/${NAME}-answer" }
+- tapOn: "Send my answer"
+- tapOn: "Send to Theo"
+- extendedWaitUntil: { visible: "Tucked away for Theo.", timeout: 15000 }
+- waitForAnimationToEnd: { timeout: 4000 }
+- takeScreenshot: { path: "shots/${NAME}-answer-sent" }
+- tapOn: "Done"
+# A note of her own
+- openLink: "thenote:///"
+- tapOn: "Write.*"
+- tapOn: "Who is it for\\?.*"
+- tapOn: "Theo.*"
+- tapOn: "Your note"
+- inputText: "There is soup in the fridge, and your scarf is by the door. Take your time today."
+- hideKeyboard
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: { path: "shots/${NAME}-write" }
+- tapOn: "Choose an envelope"
+- extendedWaitUntil: { visible: "Seal and send", timeout: 8000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: { path: "shots/${NAME}-envelope" }
+- tapOn: "Seal and send"
+- extendedWaitUntil: { visible: "Send this to Theo\\?", timeout: 5000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: { path: "shots/${NAME}-confirm" }
+- tapOn: "Send to Theo"
+- extendedWaitUntil: { visible: "Tucked away for Theo.", timeout: 15000 }
+- waitForAnimationToEnd: { timeout: 5000 }
+- takeScreenshot: { path: "shots/${NAME}-sent" }
+- tapOn: "Done"
+# A second one she doesn't finish
+- openLink: "thenote:///"
+- tapOn: "Write.*"
+- tapOn: "Your note"
+- inputText: "I keep meaning to tell you about the bakery."
+- hideKeyboard
+- waitForAnimationToEnd: { timeout: 1500 }
+- openLink: "thenote:///"
+# Pages
+- runFlow: { file: gallery-page.yaml, env: { PAGE: "drafts", SEEN: "Drafts", SHOT: "drafts" } }
+- runFlow: { file: gallery-page.yaml, env: { PAGE: "sent", SEEN: "Sent", SHOT: "sent-list" } }
+- runFlow: { file: gallery-page.yaml, env: { PAGE: "questions", SEEN: "Questions", SHOT: "questions" } }
+- runFlow: { file: gallery-page.yaml, env: { PAGE: "archive", SEEN: "Archive", SHOT: "archive" } }
+- tapOn: "Search"
+- inputText: "tea"
+- hideKeyboard
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: { path: "shots/${NAME}-archive-search" }
+- tapOn: "Clear search"
+- runFlow: { file: gallery-page.yaml, env: { PAGE: "people", SEEN: "Your people", SHOT: "people" } }
+- tapOn: { text: "Theo.*", index: 0 }
+- extendedWaitUntil: { visible: "Write to Theo", timeout: 8000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: { path: "shots/${NAME}-person" }
+- openLink: "thenote://people"
+- scrollUntilVisible: { element: "Accept", direction: UP }
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: { path: "shots/${NAME}-request" }
+- runFlow: { file: gallery-page.yaml, env: { PAGE: "stamps", SEEN: ".*giving days? so far", SHOT: "stamps" } }
+- runFlow: { file: gallery-page.yaml, env: { PAGE: "personalize", SEEN: "Paper", SHOT: "personalize" } }
+- runFlow: { file: gallery-page.yaml, env: { PAGE: "settings", SEEN: "Personalize.*", SHOT: "settings" } }
+- runFlow: { file: gallery-page.yaml, env: { PAGE: "settings/account", SEEN: "Account", SHOT: "account" } }
+- runFlow: { file: gallery-page.yaml, env: { PAGE: "settings/email", SEEN: "Change your email", SHOT: "change-email" } }
+- runFlow: { file: gallery-page.yaml, env: { PAGE: "settings/devices", SEEN: "Devices", SHOT: "devices" } }
+- runFlow: { file: gallery-page.yaml, env: { PAGE: "settings/appearance", SEEN: "Appearance", SHOT: "appearance" } }
+- runFlow: { file: gallery-page.yaml, env: { PAGE: "settings/notifications", SEEN: "Notifications", SHOT: "notifications" } }
+- runFlow: { file: gallery-page.yaml, env: { PAGE: "settings/accessibility", SEEN: "Accessibility", SHOT: "accessibility" } }
+- runFlow: { file: gallery-page.yaml, env: { PAGE: "settings/privacy", SEEN: "Privacy", SHOT: "privacy" } }
+- runFlow: { file: gallery-page.yaml, env: { PAGE: "settings/blocked", SEEN: "Blocked people", SHOT: "blocked" } }
+- runFlow: { file: gallery-page.yaml, env: { PAGE: "settings/reports", SEEN: "Your reports", SHOT: "reports" } }
+- runFlow: { file: gallery-page.yaml, env: { PAGE: "settings/export", SEEN: "Get a copy", SHOT: "export" } }
+- runFlow: { file: gallery-page.yaml, env: { PAGE: "settings/delete", SEEN: "Delete account", SHOT: "delete" } }
+- runFlow: { file: gallery-page.yaml, env: { PAGE: "help", SEEN: "Help and contact", SHOT: "help" } }
+# Her child
+- runFlow: { file: gallery-page.yaml, env: { PAGE: "family", SEEN: "Your children", SHOT: "family" } }
+- tapOn: "Kit.*"
+- extendedWaitUntil: { visible: "Kit can send letters.*", timeout: 8000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: { path: "shots/${NAME}-child" }
+- scrollUntilVisible: { element: "Get a copy.*" }
+- tapOn: "Get a copy.*"
+- extendedWaitUntil: { visible: "Email me a code", timeout: 8000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: { path: "shots/${NAME}-child-export" }
+- back
+- scrollUntilVisible: { element: "Delete Kit’s account" }
+- tapOn: "Delete Kit’s account"
+- extendedWaitUntil: { visible: "Delete account", timeout: 8000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: { path: "shots/${NAME}-child-delete" }
+- runFlow: { file: gallery-page.yaml, env: { PAGE: "family/start", SEEN: "Set up for a child", SHOT: "family-start" } }

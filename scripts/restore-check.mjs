@@ -2,7 +2,8 @@
 // Proves that a backup can be restored: loads it into a throwaway server of its own and compares. docs/RECOVERY.md.
 //   node scripts/restore-check.mjs <backup folder> [--container <name>] [--ids <ids file>] [--migrations <folder>]
 //   node scripts/restore-check.mjs --exercise [--keep]     the whole drill, with synthetic people on the local server
-// The server that was backed up is only asked for its image versions. The copy runs in containers named `the-note-restore-…`,
+// The server that was backed up is not needed; it may be gone. The copy uses the versions named in the backup; for an old one that names
+// none, --container is asked. It runs in containers named `the-note-restore-…`,
 // keeps its data in memory, listens on 127.0.0.1 only and is removed at the end.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -11,8 +12,8 @@ import { cp, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { CONTAINER, FOLDER, afterRestoreSql, asPerson, backup, checkBackup, connect, differences, docker, leftSince, phoneOf, readManifest, restore,
-  saveIds, sessions } from './backup.mjs';
+import { CONTAINER, FOLDER, afterRestoreSql, asPerson, backup, checkBackup, connect, differences, docker, imagesFor, leftSince, needDocker, phoneOf,
+  readManifest, restore, saveIds, sessions } from './backup.mjs';
 
 let migrationFiles = resolve(import.meta.dirname, '../supabase/migrations');
 const COPY = `the-note-restore-${process.pid}`;
@@ -32,12 +33,9 @@ const psql = (sql, flags = []) => docker(['exec', '-i', '-e', 'PGCLIENTENCODING=
 
 // The throwaway server -------------------------------------------------------------------------
 
-const imageOf = async (container) => (await docker(['inspect', container, '--format', '{{.Config.Image}}'])).trim();
-
 /** An empty server like a new project: Postgres, then the auth service, which makes its own tables. */
-async function startCopy(container, withPort) {
-  const authContainer = container.startsWith('supabase_db_') ? container.replace('supabase_db_', 'supabase_auth_') : container.replace('-db-', '-auth-');
-  const [image, authImage] = await Promise.all([imageOf(container), imageOf(authContainer)]);
+async function startCopy({ db: image, auth: authImage }, withPort) {
+  await needDocker([image, authImage]);
   const secret = randomBytes(32).toString('hex');
   const password = randomBytes(24).toString('hex');
   await docker(['run', '--detach', '--rm', '--name', COPY, '--memory', '1g', '--tmpfs', '/var/lib/postgresql/data:size=1g', '--env', 'POSTGRES_PASSWORD',
@@ -389,8 +387,12 @@ async function replay(db, p, manifest, idsFile) {
   const ids = JSON.parse(await readFile(idsFile, 'utf8'));
   assert.throws(() => leftSince(manifest, { ...ids, key_id: 'x' }), /another database/);
   assert.throws(() => leftSince(manifest, { ...ids, made_at: '2000-01-01T00:00:00.000Z' }), /older/);
-  assert.throws(() => leftSince(manifest, { ...ids, users: [] }), /empty/);
-  const left = leftSince(manifest, ids);
+  assert.throws(() => leftSince(manifest, { ...ids, deleted: undefined }), /no id list/);
+  assert.throws(() => leftSince({ ...manifest, made_at: new Date(Date.parse(ids.made_at) - 36 * 86_400_000).toISOString() }, ids), /35 days/);
+  // Accounts that vanished in an accident are not mistaken for people who left.
+  const accident = leftSince(manifest, { ...ids, users: [] });
+  assert.ok(accident.lost.includes(p.mina.id) && !accident.left.includes(p.mina.id));
+  const { left } = leftSince(manifest, ids);
   assert.ok(left.includes(p.ada.id) && !left.includes(p.mina.id));
   assert.equal((await db.one('select count(*) as n from auth.users where id = $1', [p.ada.id])).n, 1, 'the restore did not bring Ada back');
 
@@ -421,8 +423,8 @@ async function replay(db, p, manifest, idsFile) {
 async function main() {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: { exercise: { type: 'boolean' }, keep: { type: 'boolean' },
     container: { type: 'string' }, ids: { type: 'string' }, migrations: { type: 'string' } } });
-  const { exercise, keep, container = CONTAINER } = values;
-  if (exercise ? positionals.length || container !== CONTAINER || values.ids : positionals.length !== 1) {
+  const { exercise, keep, container } = values;
+  if (exercise ? positionals.length || container || values.ids : positionals.length !== 1) {
     console.error('Usage: node scripts/restore-check.mjs <backup folder> [--container <name>] [--ids <ids file>] [--migrations <folder>]\n       node scripts/restore-check.mjs --exercise [--keep]');
     process.exitCode = 2;
     return;
@@ -435,18 +437,25 @@ async function main() {
   // In the drill, losing the copy makes the next step fail, and the usual clean-up of the synthetic people follows.
   process.on('SIGINT', () => { removeCopy(); if (!exercise) process.exit(130); });
   try {
-    starting = startCopy(container, exercise);
+    if (!exercise) {
+      const manifest = await readManifest(path).catch(() => { throw new Error(`${path} is not a backup: it has no readable manifest.json.`); });
+      starting = startCopy(await imagesFor(manifest, container));
+    } else starting = startCopy(await imagesFor({}, CONTAINER), true);
     starting.catch(() => undefined);
     if (exercise) {
       await step('synthetic people', async () => { p = await people(); });
-      await step('backup, taken while the server runs', async () => { path = await backup({ container }); });
+      await step('backup, taken while the server runs', async () => { path = await backup(); });
       await step('afterwards Ada deletes her account', async () => {
         await p.h.rpc(p.h.withCode(p.ada), 'delete_my_account');
-        ids = await saveIds({ container });
+        ids = await saveIds();
       });
       await step('damaged backup files', () => breakFiles(path));
     } else {
-      await step('the files', async () => { const problems = await checkBackup(path, container); if (problems.length) throw new Error(problems.join('\n')); });
+      await step('the files', async () => {
+        await starting; // its tools read the file
+        const problems = await checkBackup(path, COPY);
+        if (problems.length) throw new Error(problems.join('\n'));
+      });
     }
     const manifest = await readManifest(path);
     if (exercise) {
@@ -480,7 +489,7 @@ async function main() {
       await step('bad migration', () => badMigration(db, copy, dir, manifest));
       await step('people who left since', () => replay(db, p, manifest, ids));
     } else {
-      const left = ids ? leftSince(manifest, JSON.parse(await readFile(ids, 'utf8'))) : [];
+      const left = ids ? leftSince(manifest, JSON.parse(await readFile(ids, 'utf8'))).left : [];
       await step('the steps after a restore', async () => { await psql(afterRestoreSql(left)); return ids ? `${left.length} deletion(s) repeated` : 'without an id list, so no deletions repeated'; });
     }
     await step('sign-in', () => signIn(db, copy, p?.mina.id ?? null));

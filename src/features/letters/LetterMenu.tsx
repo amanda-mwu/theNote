@@ -8,10 +8,17 @@ import { routes } from '@/ui/routes';
 import { useBack } from '@/ui/useBack';
 import { useRun } from '@/ui/useRun';
 
-export interface LetterMenuProps { letter: LocalLetter; name: string }
+import { PUT_AWAY_HINT } from './format';
+
+export interface LetterMenuProps {
+  letter: LocalLetter;
+  name: string;
+  /** Put it into the archive and leave the page. */
+  onPutAway: () => void;
+}
 
 /** Put away, keep for later, report and delete. All of it stays with the reader. */
-export function LetterMenu({ letter, name }: LetterMenuProps) {
+export function LetterMenu({ letter, name, onPutAway }: LetterMenuProps) {
   const router = useRouter();
   const back = useBack();
   const toast = useToast();
@@ -19,15 +26,15 @@ export function LetterMenu({ letter, name }: LetterMenuProps) {
   const [open, setOpen] = useState<'menu' | 'delete' | null>(null);
   const close = () => setOpen(null);
 
-  const putAway = (archived: boolean) => {
+  const putAway = () => {
+    close();
+    onPutAway();
+  };
+  const takeOut = () => {
     close();
     void run(async () => {
-      await actions.setLetterState(letter.id, { archived });
-      toast.show(
-        archived
-          ? { message: 'Put away. You’ll find it in the Archive.', action: { label: 'Undo', onPress: () => void actions.setLetterState(letter.id, { archived: false }) } }
-          : { message: letter.mine ? 'Moved back.' : 'It’s back on Home.' },
-      );
+      await actions.setLetterState(letter.id, { archived: false });
+      toast.show({ message: letter.mine ? 'Moved back.' : 'It’s back on Home.' });
     });
   };
   const remove = () =>
@@ -46,9 +53,9 @@ export function LetterMenu({ letter, name }: LetterMenuProps) {
       <Sheet visible={open === 'menu'} onClose={close} title={letter.kind === 'note' ? 'This note' : 'This question'}>
         <View style={styles.bleed}>
           {letter.archived ? (
-            <ListRow icon="restore" title="Take it out again" subtitle="It’s in the Archive now" onPress={() => putAway(false)} />
+            <ListRow icon="restore" title="Take it out again" subtitle="It’s in the Archive now" onPress={takeOut} />
           ) : (
-            <ListRow icon="archive" title="Put away" subtitle="It leaves Home and stays in the Archive" onPress={() => putAway(true)} />
+            <ListRow icon="archive" title="Put away" subtitle={PUT_AWAY_HINT} onPress={putAway} />
           )}
           {reportable ? (
             <ListRow

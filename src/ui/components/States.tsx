@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, type ReactElement, type ReactNode } from 'react';
 import { StyleSheet, View, type DimensionValue } from 'react-native';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { Icon, Illustration, type IconName, type IllustrationId } from '../../art';
@@ -9,7 +9,8 @@ import { Text } from './Text';
 interface Action { label: string; onPress: () => void; loading?: boolean }
 
 export interface EmptyStateProps {
-  illustration: IllustrationId;
+  /** One of the drawings, or something of one's own in their place. */
+  illustration: IllustrationId | ReactElement;
   title: string;
   message?: string | undefined;
   action?: Action | undefined;
@@ -21,7 +22,7 @@ export function EmptyState({ illustration, title, message, action, secondaryActi
   const { largeText } = useTheme();
   return (
     <View style={styles.empty}>
-      <Illustration id={illustration} width={largeText ? 180 : 236} />
+      {typeof illustration === 'string' ? <Illustration id={illustration} width={largeText ? 180 : 236} /> : illustration}
       <View style={styles.emptyWords}>
         <Text variant="title" align="center">{title}</Text>
         {message ? <Text tone="muted" align="center">{message}</Text> : null}

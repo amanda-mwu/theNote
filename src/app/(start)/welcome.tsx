@@ -1,37 +1,54 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { PanResponder, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Illustration, type IllustrationId } from '@/art';
 import { useAge } from '@/data';
 import { usePendingInvite } from '@/features/people/pendingInvite';
 import { setStartFlow } from '@/features/start/flow';
-import { Banner, Button, Screen, Text } from '@/ui/components';
+import { Button, FadeIn, Screen, Text } from '@/ui/components';
 import { routes } from '@/ui/routes';
 import { useTheme } from '@/ui/theme';
 import { useHardwareBack } from '@/ui/useHardwareBack';
 
-const PAGES: { art: IllustrationId; title: string; text: string }[] = [
+interface WelcomePage { art: IllustrationId; title: string; text: string }
+const PAGES: WelcomePage[] = [
   { art: 'leaveNote', title: 'Some things are worth writing down.', text: 'Leave a little note for someone you care about.' },
   { art: 'ownTime', title: 'Questions can wait.', text: 'Ask something meaningful and give them time to answer.' },
   { art: 'archive', title: 'Keep the little things.', text: 'Save the words and memories you want to revisit.' },
 ];
+/** Whoever holds an invitation has heard about The Note already. */
+const INVITED: WelcomePage = {
+  art: 'yourPeople', title: 'Someone invited you.', text: 'Make an account or sign in, and your invitation opens right after.',
+};
+/** How far a finger has to go to turn the page. */
+const SWIPE = 48;
 
 export default function Welcome() {
   const router = useRouter();
-  const { colors, largeText } = useTheme();
+  const { colors, largeText, motion } = useTheme();
   const { height } = useWindowDimensions();
   const { band } = useAge();
   const invited = usePendingInvite() !== null;
   const [index, setIndex] = useState(0);
-  const page = PAGES[index]!;
-  const last = index === PAGES.length - 1;
+  const page = invited ? INVITED : PAGES[index]!;
+  const last = invited || index === PAGES.length - 1;
 
+  const turn = (by: 1 | -1) => setIndex((now) => Math.min(PAGES.length - 1, Math.max(0, now + by)));
   useHardwareBack(() => {
-    if (index === 0) return false;
-    setIndex(index - 1);
+    if (invited || index === 0) return false;
+    turn(-1);
     return true;
   });
+  // Sideways only, so scrolling up and down is left alone. "Next" does the same for everyone else.
+  const [swipe] = useState(() =>
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_event, { dx, dy }) => Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.5,
+      onPanResponderRelease: (_event, { dx }) => {
+        if (Math.abs(dx) >= SWIPE) turn(dx < 0 ? 1 : -1);
+      },
+    }),
+  );
 
   // An earlier answer under 13 still counts, so the question is not asked again.
   const create = () => router.push(band === 'too_young' ? routes.tooYoung : band === 'child' ? routes.askParent : routes.age);
@@ -48,7 +65,7 @@ export default function Welcome() {
           {last ? (
             <Button label="Create an account" onPress={create} />
           ) : (
-            <Button label="Next" onPress={() => setIndex(index + 1)} />
+            <Button label="Next" onPress={() => turn(1)} />
           )}
           <View style={styles.links}>
             {last ? null : (
@@ -62,20 +79,24 @@ export default function Welcome() {
         </>
       }
     >
-      {invited ? <Banner icon="envelope" message="Your invitation is kept. Sign in or create an account to open it." /> : null}
-      <View key={index} style={styles.page} accessibilityLiveRegion="polite">
-        <Illustration id={page.art} width={Math.min(300, height * (largeText ? 0.26 : 0.36))} />
-        <Text variant="display" align="center">{page.title}</Text>
-        <Text tone="muted" align="center">{page.text}</Text>
+      <View accessibilityLiveRegion="polite" testID="welcome-page" {...(invited ? null : swipe.panHandlers)}>
+        <FadeIn key={page.title} duration={motion.base} style={styles.page}>
+          <Illustration id={page.art} width={Math.min(300, height * (largeText ? 0.26 : 0.36))} />
+          {page === PAGES[0] ? <Text variant="subheading" tone="primary" align="center">Leave a little something.</Text> : null}
+          <Text variant="display" align="center">{page.title}</Text>
+          <Text tone="muted" align="center">{page.text}</Text>
+        </FadeIn>
       </View>
-      <View accessible accessibilityLabel={`Page ${index + 1} of ${PAGES.length}`} style={styles.dots}>
-        {PAGES.map((p, i) => (
-          <View
-            key={p.art}
-            style={[styles.dot, i === index ? styles.here : null, { backgroundColor: i === index ? colors.primary : colors.borderStrong }]}
-          />
-        ))}
-      </View>
+      {invited ? null : (
+        <View accessible accessibilityLabel={`Page ${index + 1} of ${PAGES.length}`} style={styles.dots}>
+          {PAGES.map((p, i) => (
+            <View
+              key={p.art}
+              style={[styles.dot, i === index ? styles.here : null, { backgroundColor: i === index ? colors.primary : colors.borderStrong }]}
+            />
+          ))}
+        </View>
+      )}
     </Screen>
   );
 }

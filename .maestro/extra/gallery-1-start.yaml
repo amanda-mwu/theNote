@@ -1,0 +1,79 @@
+# Pictures for docs/gallery, 1 of 3: a new person. NAME is light or dark; set the phone to it first. See scripts/gallery.mjs.
+appId: ${APP_ID}
+tags: [gallery]
+---
+- launchApp: { clearState: true, clearKeychain: true }
+- extendedWaitUntil: { visible: "Some things are worth writing down.", timeout: 20000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: { path: "shots/${NAME}-welcome" }
+# Under 12: nothing is asked any further, and the phone remembers it. So this comes first, and the app starts anew.
+- tapOn: "Skip the introduction"
+- tapOn: "Create an account"
+- tapOn: "Mar.*"
+- tapOn: "Year"
+- inputText: ${String(new Date().getFullYear() - 9)}
+- hideKeyboard
+- tapOn: "Continue"
+- extendedWaitUntil: { visible: "Not quite yet", timeout: 5000 }
+- takeScreenshot: { path: "shots/${NAME}-too-young" }
+- launchApp: { clearState: true, clearKeychain: true }
+- extendedWaitUntil: { visible: "Some things are worth writing down.", timeout: 20000 }
+- tapOn: "Skip the introduction"
+- tapOn: "Create an account"
+- tapOn: "Mar.*"
+- tapOn: "Year"
+- inputText: "1994"
+- hideKeyboard
+- waitForAnimationToEnd: { timeout: 1000 }
+- takeScreenshot: { path: "shots/${NAME}-age" }
+- tapOn: "Continue"
+- evalScript: ${output.email = 'robin-' + Date.now() + '@example.com'}
+- tapOn: "Email"
+- inputText: ${output.email}
+- hideKeyboard
+- waitForAnimationToEnd: { timeout: 1000 }
+- takeScreenshot: { path: "shots/${NAME}-email" }
+- tapOn: "Email me a code"
+- extendedWaitUntil: { visible: "Code from the email.*", timeout: 15000 }
+- runScript: { file: ../helpers/code.js, env: { EMAIL: "${output.email}" } }
+- inputText: ${output.code.slice(0, 5)}
+- hideKeyboard
+- waitForAnimationToEnd: { timeout: 1000 }
+- takeScreenshot: { path: "shots/${NAME}-code" }
+- tapOn: "Code from the email.*"
+- inputText: ${output.code.slice(5)}
+- extendedWaitUntil: { visible: "A little about you", timeout: 20000 }
+- tapOn: "Your name"
+- inputText: "Robin"
+- hideKeyboard
+- tapOn: "Fox"
+- waitForAnimationToEnd: { timeout: 1000 }
+- takeScreenshot: { path: "shots/${NAME}-profile" }
+- tapOn: "Agree and continue"
+- extendedWaitUntil: { visible: "Welcome, Robin", timeout: 20000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: { path: "shots/${NAME}-first-steps" }
+- tapOn: "Open a first letter"
+- extendedWaitUntil: { visible: "Note from The Note\\. Sealed\\.", timeout: 8000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: { path: "shots/${NAME}-practice-sealed" }
+- tapOn: "Note from The Note\\. Sealed\\."
+- extendedWaitUntil: { visible: "Write a practice letter", timeout: 10000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: { path: "shots/${NAME}-practice-open" }
+- tapOn: "Add someone"
+- extendedWaitUntil: { visible: "Make an invitation", timeout: 8000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: { path: "shots/${NAME}-add-person" }
+- tapOn: "Make an invitation"
+- extendedWaitUntil: { visible: "Share invitation", timeout: 10000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: { path: "shots/${NAME}-invitation" }
+- openLink: "thenote:///"
+- extendedWaitUntil: { visible: "Good (morning|afternoon|evening), Robin", timeout: 10000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: { path: "shots/${NAME}-home-empty" }
+- openLink: "thenote://invite/ABCDE23456"
+- extendedWaitUntil: { visible: "Connect with the person who gave you this code\\?", timeout: 10000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: { path: "shots/${NAME}-invite-received" }

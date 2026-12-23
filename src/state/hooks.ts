@@ -70,18 +70,30 @@ export interface LetterList {
   loadMore: () => void;
 }
 
+export interface Mailbox extends LetterList {
+  /** Puts letters that were opened meanwhile among the others. Call it when the person comes to the list anew. */
+  regroup: () => void;
+}
+
 const PAGE = 30;
 
 /**
  * Pages of letters. When something changes, everything loaded so far is read again from the top, so
  * nothing is missing or shown twice.
  */
-function useLetterPages(filters: LetterFilters, query = ''): LetterList {
+function useLetterPages(filters: LetterFilters, query = '', sealedFirst = false): Mailbox {
   const scope = useApp((s) => s.scope);
   const revision = useApp((s) => `${s.revisions.letters}.${query.trim() ? s.revisions.account : 0}`);
   const key = JSON.stringify([filters, query]);
   const [list, setList] = useState<{ scope: AccountScope; key: string; items: SearchHit[]; next: PageCursor | null }>();
   const shown = list && list.scope === scope && list.key === key ? list : undefined;
+  const [visit, setVisit] = useState(0);
+  /** Letters shown as sealed since the last `regroup`: they stay where they are when they are opened. */
+  const top = useRef(new Set<string>());
+  const order = useCallback(() => (sealedFirst ? { sealedFirst: [...top.current] } : {}), [sealedFirst]);
+  const remember = (items: SearchHit[]) => {
+    for (const hit of items) if (hit.top) top.current.add(hit.letter.id);
+  };
   const latest = useRef(shown);
   const loading = useRef(false);
   useEffect(() => {
@@ -93,14 +105,18 @@ function useLetterPages(filters: LetterFilters, query = ''): LetterList {
     let current = true;
     const [wanted, text] = JSON.parse(key) as [LetterFilters, string];
     const limit = Math.max(PAGE, latest.current?.items.length ?? 0);
-    scope.find(wanted, { query: text, limit }).then(
-      (page) => current && setList({ scope, key, ...page }),
+    scope.find(wanted, { query: text, limit, ...order() }).then(
+      (page) => {
+        if (!current) return;
+        remember(page.items);
+        setList({ scope, key, ...page });
+      },
       ignoreClosed,
     );
     return () => {
       current = false;
     };
-  }, [scope, key, revision]);
+  }, [scope, key, revision, visit, order]);
 
   const loadMore = useCallback(() => {
     const from = latest.current;
@@ -108,23 +124,34 @@ function useLetterPages(filters: LetterFilters, query = ''): LetterList {
     loading.current = true;
     const [wanted, text] = JSON.parse(from.key) as [LetterFilters, string];
     from.scope
-      .find(wanted, { query: text, after: from.next, limit: PAGE })
+      .find(wanted, { query: text, after: from.next, limit: PAGE, ...order() })
       .then(
         // Dropped if the list was read again meanwhile; scrolling asks once more.
-        (page) => setList((now) => (now === from ? { ...from, items: [...from.items, ...page.items], next: page.next } : now)),
+        (page) => {
+          remember(page.items);
+          setList((now) => (now === from ? { ...from, items: [...from.items, ...page.items], next: page.next } : now));
+        },
         ignoreClosed,
       )
       .finally(() => {
         loading.current = false;
       });
+  }, [order]);
+
+  const regroup = useCallback(() => {
+    top.current.clear();
+    setVisit((n) => n + 1);
   }, []);
 
-  return { items: shown?.items, hasMore: Boolean(shown?.next), loadMore };
+  return { items: shown?.items, hasMore: Boolean(shown?.next), loadMore, regroup };
 }
 
-/** Received letters that are not archived, unless the filters say otherwise. */
-export const useMailbox = (filters: LetterFilters = {}): LetterList =>
-  useLetterPages({ direction: 'received', archived: false, ...filters });
+/**
+ * Received letters that are not archived, unless the filters say otherwise. Sealed ones first (`hit.top`); one that is
+ * opened now keeps its place until `regroup`.
+ */
+export const useMailbox = (filters: LetterFilters = {}): Mailbox =>
+  useLetterPages({ direction: 'received', archived: false, ...filters }, '', true);
 
 export type QuestionTab = 'toAnswer' | 'asked' | 'answered';
 const QUESTION_TABS: Record<QuestionTab, LetterFilters> = {

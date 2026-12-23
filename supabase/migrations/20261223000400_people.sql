@@ -133,7 +133,8 @@ create function public.accept_request(p_id uuid) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare v_uid uuid := private.require_caller(); r private.requests := private.open_request(p_id);
 begin
-  if r.to_id is distinct from v_uid then
+  -- A request of someone who is suspended meanwhile is as good as cancelled.
+  if r.to_id is distinct from v_uid or not exists (select 1 from private.profiles where id = r.from_id and status = 'active') then
     -- A second tap, or a second device: already done.
     if exists (select 1 from private.requests q join private.connections c
                on c.user_a = least(q.from_id, q.to_id) and c.user_b = greatest(q.from_id, q.to_id)

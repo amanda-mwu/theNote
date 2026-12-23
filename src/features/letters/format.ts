@@ -7,14 +7,35 @@ export function letterDate(iso: string, now = new Date()): string {
   return date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }) });
 }
 
+/** A calendar month, `2026-03`. */
+export type Month = `${number}-${number}`;
+export const monthOf = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}` as Month;
+export const monthParts = (month: Month) => month.split('-').map(Number) as [year: number, month: number];
+export function monthName(month: Month): string {
+  const [year, number] = monthParts(month);
+  return new Date(year, number - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+}
+
 /** The line above the name. */
 export function letterCaption({ kind, mine }: Pick<Letter, 'kind' | 'mine'>): string {
   if (kind === 'note') return mine ? 'A note to' : 'A note from';
   return mine ? 'A question for' : 'A question from';
 }
 
+/** The small line above the words of a letter. */
+export const letterOpening = (kind: Letter['kind'], from: string, to: string) => (kind === 'question' ? `${from} asks` : `Dear ${to}`);
+
+/** What putting a letter away does. */
+export const PUT_AWAY_HINT = 'It leaves Home and stays in the Archive';
+
 /** Received and still sealed: nothing of its text may be shown yet. */
 export const isSealed = (letter: Pick<Letter, 'mine' | 'opened_at'>) => !letter.mine && letter.opened_at === null;
+
+/** An answer to the reader's own question that they have not opened: its words stay hidden. */
+export const isAnswerSealed = (letter: Pick<Letter, 'mine' | 'opened_at' | 'answer'>) => letter.mine && letter.answer !== null && letter.opened_at === null;
+
+/** Answers travel in a plain envelope; only their paper is chosen. */
+export const ANSWER_ENVELOPE = { envelope: 'classic', seal: 'flower' } as const;
 
 /** Said when words come back from the outbox after a try that ended without an answer. */
 export const mayHaveArrived = (name: string) =>

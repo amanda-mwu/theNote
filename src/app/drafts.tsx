@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -12,7 +12,9 @@ import { useRun } from '@/ui/useRun';
 
 export default function Drafts() {
   const router = useRouter();
-  const drafts = useDrafts();
+  // From Questions: without the notes.
+  const onlyQuestions = useLocalSearchParams<{ kind?: string }>().kind === 'question';
+  const drafts = useDrafts()?.filter((d) => !onlyQuestions || d.kind !== 'note');
   const connections = useAccount()?.connections;
   const { run, busy } = useRun();
   const [removing, setRemoving] = useState<Draft>();
@@ -23,13 +25,13 @@ export default function Drafts() {
     return `A ${draft.kind}${person ? ` for ${nameOf(person)}` : ''}`;
   };
   return (
-    <Page title="Drafts">
+    <Page title={onlyQuestions ? 'Question drafts' : 'Drafts'}>
       {!drafts ? (
         <EnvelopeListSkeleton count={2} />
       ) : drafts.length === 0 ? (
         <EmptyState
           illustration="leaveNote" title="No drafts" message="Whatever you start writing is saved here by itself."
-          action={{ label: 'Write something', onPress: () => router.push(routes.write()) }}
+          action={{ label: 'Write something', onPress: () => router.push(routes.write(onlyQuestions ? { kind: 'question' } : {})) }}
         />
       ) : (
         <>

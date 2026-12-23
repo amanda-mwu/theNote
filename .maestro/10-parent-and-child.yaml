@@ -1,0 +1,85 @@
+# A parent gives test permission, a 12-year-old joins with the code the parent tells them, the parent pauses sending.
+# Only a development server accepts this; in production age 12 stays closed.
+appId: ${APP_ID}
+tags: [family]
+---
+- launchApp: { clearState: true, clearKeychain: true }
+- extendedWaitUntil: { visible: "I have an account", timeout: 20000 }
+- runFlow: { file: helpers/sign-up.yaml, env: { NAME: "Imani" } }
+- evalScript: ${output.parent = output.email}
+- evalScript: ${output.child = 'child-' + Date.now() + '@example.com'}
+- tapOn: "Settings"
+- scrollUntilVisible: { element: "Family.*" }
+- tapOn: "Family.*"
+- tapOn: "Set up for my child"
+- scrollUntilVisible: { element: "I’ve read this, go on" }
+- tapOn: "I’ve read this, go on"
+- extendedWaitUntil: { visible: "Your permission", timeout: 8000 }
+- tapOn: "Give test permission"
+- extendedWaitUntil: { visible: "About your child", timeout: 8000 }
+- tapOn: "Child’s name"
+- inputText: "Bo"
+- tapOn: "Child’s email"
+- inputText: ${output.child}
+- hideKeyboard
+- tapOn: "Save"
+- extendedWaitUntil: { visible: "Bo can join now", timeout: 8000 }
+- takeScreenshot: { path: "shots/10-code-for-child" }
+- copyTextFrom: "Code: .*"
+- evalScript: ${output.pairing = maestro.copiedText.replace(/[^0-9]/g, '')}
+- back
+- back
+- back
+- runFlow: helpers/sign-out.yaml
+# The child, on what could be another phone.
+- tapOn: "Skip the introduction"
+- tapOn: "Create an account"
+- tapOn: "Jan.*"
+- tapOn: "Year"
+- inputText: ${String(new Date().getFullYear() - 12)}
+- hideKeyboard
+- tapOn: "Continue"
+- extendedWaitUntil: { visible: "Ask a parent or guardian", timeout: 8000 }
+- takeScreenshot: { path: "shots/10-ask-parent" }
+- tapOn: "My parent has set this up"
+- tapOn: "Email"
+- inputText: ${output.child}
+- hideKeyboard
+- tapOn: "Email me a code"
+- extendedWaitUntil: { visible: "Code from the email.*", timeout: 15000 }
+- runScript: { file: helpers/code.js, env: { EMAIL: "${output.child}" } }
+- inputText: ${output.code}
+- extendedWaitUntil: { visible: ".*Imani.*", timeout: 20000 }
+- takeScreenshot: { path: "shots/10-who-looks-after-you" }
+- runFlow:
+    when: { notVisible: "Code from your parent.*" }
+    commands: [{ tapOn: "Yes.*" }]
+- tapOn: "Code from your parent.*"
+- inputText: ${output.pairing}
+- hideKeyboard
+- tapOn: "Continue"
+- extendedWaitUntil: { visible: "A little about you", timeout: 10000 }
+- tapOn: "Fox"
+- tapOn: "Agree and continue"
+# Safety comes first for everybody under 18.
+- extendedWaitUntil: { visible: "Before you start", timeout: 20000 }
+- takeScreenshot: { path: "shots/10-before-you-start" }
+- tapOn: "Got it"
+- extendedWaitUntil: { visible: "Look around", timeout: 8000 }
+- tapOn: "Look around"
+- extendedWaitUntil: { visible: "Good (morning|afternoon|evening), Bo", timeout: 10000 }
+# No Note ID for a child, only invitations.
+- tapOn: "People.*"
+- assertNotVisible: "Note ID.*"
+- takeScreenshot: { path: "shots/10-child-people" }
+- runFlow: helpers/sign-out.yaml
+- runFlow: { file: helpers/sign-in.yaml, env: { EMAIL: "${output.parent}" } }
+- tapOn: "Settings"
+- scrollUntilVisible: { element: "Family.*" }
+- tapOn: "Family.*"
+- tapOn: "Bo.*"
+- tapOn: "Bo can send letters.*"
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: { path: "shots/10-paused" }
+- back
+- extendedWaitUntil: { visible: "Bo.*Sending is paused.*", timeout: 8000 }

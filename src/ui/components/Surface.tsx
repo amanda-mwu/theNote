@@ -77,5 +77,6 @@ const styles = StyleSheet.create({
   clip: { overflow: 'hidden' },
   paper: { borderWidth: 1, overflow: 'hidden', width: '100%' },
   words: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 14, paddingBottom: 18, gap: 12 },
-  signature: { marginTop: 4 },
+  // The handwriting leans out of its box, and Android cuts it there.
+  signature: { marginTop: 4, paddingRight: 6 },
 });

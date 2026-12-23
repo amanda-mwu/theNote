@@ -1,14 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { actions, config, RESEND_SECONDS, useSession } from '@/data';
+import { actions, config, useSession } from '@/data';
 import { ERROR_TEXT } from '@/domain/errors';
+import { EMAIL_CODE_LENGTH } from '@/domain/limits';
+import { sameEmail } from '@/domain/text';
 import { Button, CodeInput, Text, TextField } from '@/ui/components';
 
 import { Problem } from './parts';
+import { ResendButton, useResendWait } from './ResendButton';
 import { useTask } from './useTask';
-
-const CODE_LENGTH = 6;
 
 export interface FreshCodeProps {
   /** Names what happens after the code: "Delete my account". */
@@ -29,22 +30,15 @@ export function FreshCode({ confirmLabel, tone = 'default', onConfirmed }: Fresh
   const { email } = useSession();
   const [step, setStep] = useState<'ask' | 'enter' | 'accepted'>('ask');
   const [code, setCode] = useState('');
-  const [wait, setWait] = useState(0);
+  const [wait, startWait] = useResendWait();
   const { run, busy, error, clear } = useTask();
-
-  const waiting = wait > 0;
-  useEffect(() => {
-    if (!waiting) return;
-    const timer = setInterval(() => setWait((left) => Math.max(0, left - 1)), 1000);
-    return () => clearInterval(timer);
-  }, [waiting]);
 
   const send = () =>
     run(async () => {
       await actions.requestConfirmationCode();
       setCode('');
       setStep('enter');
-      setWait(RESEND_SECONDS);
+      startWait();
     });
 
   const confirm = () =>
@@ -69,7 +63,7 @@ export function FreshCode({ confirmLabel, tone = 'default', onConfirmed }: Fresh
     return (
       <View style={styles.wrap}>
         <Text tone="muted">
-          To be sure it’s you, we’ll email a 6-digit code{email ? ` to ${email}` : ''}.
+          To be sure it’s you, we’ll email an {EMAIL_CODE_LENGTH}-digit code{email ? ` to ${email}` : ''}.
         </Text>
         <Problem message={error} />
         <Button label="Email me a code" icon="envelope" loading={busy} onPress={send} />
@@ -79,7 +73,7 @@ export function FreshCode({ confirmLabel, tone = 'default', onConfirmed }: Fresh
 
   const wrongCode = error === ERROR_TEXT.wrong_code;
   // Store reviewers cannot read our mail; the data layer takes this account's password as its code.
-  const reviewer = config.reviewEmail !== '' && email?.trim().toLowerCase() === config.reviewEmail.trim().toLowerCase();
+  const reviewer = config.reviewEmail !== '' && email !== null && sameEmail(email, config.reviewEmail);
   const change = (next: string) => {
     clear();
     setCode(next);
@@ -106,19 +100,10 @@ export function FreshCode({ confirmLabel, tone = 'default', onConfirmed }: Fresh
         label={step === 'accepted' && error ? 'Try again' : confirmLabel}
         variant={tone === 'danger' ? 'danger' : 'primary'}
         loading={busy}
-        disabled={step === 'enter' && code.length < CODE_LENGTH}
+        disabled={step === 'enter' && (reviewer ? code === '' : code.length < EMAIL_CODE_LENGTH)}
         onPress={confirm}
       />
-      {step === 'enter' ? (
-        <Button
-          variant="quiet"
-          label={waiting ? `Send a new code in ${wait} s` : 'Send a new code'}
-          accessibilityLabel="Send a new code"
-          accessibilityHint={waiting ? 'Available in less than a minute' : undefined}
-          disabled={waiting || busy}
-          onPress={send}
-        />
-      ) : null}
+      {step === 'enter' ? <ResendButton label="Send a new code" wait={wait} disabled={busy} onPress={send} /> : null}
     </View>
   );
 }

@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 
 import { createApi, type Enrollment, type Rpc } from '@/data/api';
-import type { AuthPort, AuthUser } from '@/data/auth';
+import type { AuthPort, AuthUser, EmailChange, EmailChanged } from '@/data/auth';
 import { Db, type SqlDriver } from '@/data/db';
 import { migrate } from '@/data/migrations';
 import { AccountScope, type SyncStatus, type Topic } from '@/data/scope';
@@ -41,8 +41,8 @@ export function nodeDriver(db: DatabaseSync): SqlDriver {
   };
 }
 
-export async function openDb(raw = new DatabaseSync(':memory:')) {
-  const db = new Db(nodeDriver(raw));
+export async function openDb(raw = new DatabaseSync(':memory:'), driver = nodeDriver(raw)) {
+  const db = new Db(driver);
   await migrate(db);
   return { raw, db };
 }
@@ -120,6 +120,7 @@ export class FakeServer {
   private faults: { name: string; fault: Fault }[] = [];
   private gates = new Map<string, { wait: Promise<void>; open: () => void }>();
   pageSize = 200;
+  minVersion: string | undefined = '0.0.0';
 
   add(userId: string, band: AgeBand = 'adult', letters: Letter[] = []) {
     this.mailboxes.set(userId, { account: makeAccount(userId, band), state: 'active', letters: new Map(), log: [] });
@@ -167,7 +168,7 @@ export class FakeServer {
 
   private handle(user: string, name: string, args: Record<string, unknown>): unknown {
     const box = this.mailboxes.get(user);
-    if (name === 'my_status') return { state: box?.state ?? 'needs_profile', enrollments: box?.enrollments ?? [], children: box?.children ?? [] };
+    if (name === 'my_status') return { state: box?.state ?? 'needs_profile', min_app_version: this.minVersion, enrollments: box?.enrollments ?? [], children: box?.children ?? [] };
     if (!box) throw new AppError('no_profile');
     if (name === 'accept_guardian' && box.enrollments?.some((e) => e.enrollment_id === args.p_enrollment_id)) {
       box.state = 'active';
@@ -234,9 +235,12 @@ export class FakeServer {
   }
 }
 
-/** One account without the session around it. Reuse `raw` to "start the app again". */
-export async function openScope(server: FakeServer, options: { userId?: string; raw?: DatabaseSync; online?: boolean } = {}) {
-  const { raw, db } = await openDb(options.raw);
+/** One account without the session around it. Reuse `raw` to "start the app again"; `driver` replaces it. */
+export async function openScope(
+  server: FakeServer,
+  options: { userId?: string; raw?: DatabaseSync; driver?: SqlDriver; online?: boolean } = {},
+) {
+  const { raw, db } = await openDb(options.raw, options.driver);
   const clock = { now: Date.parse('2026-12-20T12:00:00Z') };
   const net = { online: options.online ?? true };
   const timers: { task: () => void; ms: number }[] = [];
@@ -288,6 +292,14 @@ export class FakeAuth implements AuthPort {
     this.user = { id: email.startsWith('ben') ? BEN : ANA, email };
     return this.user;
   };
+  requestEmailChange = async (newEmail: string) => void this.requests.push({ email: newEmail, request: 'change' });
+  /** `11111111` and `22222222` are the right codes. */
+  confirmEmailChange = async ({ newEmail, oldCode, newCode }: EmailChange): Promise<EmailChanged> => {
+    if (!this.user) throw new AppError('not_signed_in');
+    if (oldCode !== '11111111' || newCode !== '22222222') throw new AppError('wrong_code');
+    this.user = { ...this.user, email: newEmail };
+    return { user: this.user, othersSignedOut: true };
+  };
   refresh = async () => this.sessionValid;
   signOut = async () => void (this.user = null);
   setActive = () => undefined;
@@ -322,6 +334,7 @@ export function makeRuntime(server = new FakeServer()) {
     vault: new Vault(keys, files, () => String(++keyNumber).padStart(64, '0')),
     deviceStore: keys,
     reminders,
+    version: '1.4.0',
     ageSignal: {
       applies: async () => signal.applies,
       read: async () => {

@@ -24,7 +24,7 @@ test('ages: the birthday is the first day of the following month', async () => {
 
 test('create_profile: adult gets a Note ID, starter stamps and default preferences; the birth month is not kept', async () => {
   const user = await signUp('new');
-  assert.deepEqual(await rpc(user, 'my_status'), { state: 'needs_profile', display_name: null, enrollments: [], children: [] });
+  assert.deepEqual(await rpc(user, 'my_status'), { state: 'needs_profile', min_app_version: '0.0.0', display_name: null, enrollments: [], children: [] });
   await fails('no_profile', account(user));
   const a = await createProfile(user, '  Zoe\u0301 ', born(30));
   assert.equal(a.profile.display_name, 'Zo\u00e9');
@@ -38,7 +38,7 @@ test('create_profile: adult gets a Note ID, starter stamps and default preferenc
     'reports', 'requests_in', 'requests_out', 'stamps']);
   await fails('profile_exists', createProfile(user, 'Again', born(30)));
   await fails('profile_exists', rpc(user, 'discard_signup'));
-  assert.deepEqual(await rpc(user, 'my_status'), { state: 'active', display_name: null, enrollments: [], children: [] });
+  assert.deepEqual(await rpc(user, 'my_status'), { state: 'active', min_app_version: '0.0.0', display_name: null, enrollments: [], children: [] });
   const stored = JSON.stringify(await sql('select * from private.profiles where id = $1', [user.id]));
   assert.ok(!stored.includes(born(30)));
 });

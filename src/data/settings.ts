@@ -10,6 +10,8 @@ export interface Settings {
   account: Account;
   cursor: string;
   state: AccountState;
+  /** Oldest app the server still works with, as of its last answer. */
+  minVersion: string;
   lastSyncedAt: string;
   reminder: ReminderSetting;
   /** A stamp unlocked by a letter, shown once even if the app was closed when it arrived. */

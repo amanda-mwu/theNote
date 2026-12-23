@@ -75,7 +75,8 @@ affected), `Sheet`, `EmptyState`, `ErrorState`, `EnvelopeListSkeleton`, `Skeleto
 
 | Component | Behaviour | Reduced motion |
 |---|---|---|
-| `EnvelopeOpening` | 1.7 s after a tap: seal, flap, letter, then `children`. `onOpen` fires at the tap, `onOpened` at the end | 200 ms fade |
+| `EnvelopeOpening` | 2.36 s after a tap: the envelope (`stamp`, `name`) turns over, the seal breaks, the sheet comes out and unfolds in three, then the words (`children`), then `after`. Without a stamp it lies on its back already. A second tap skips. `onOpen` fires at the tap, `onOpened` at the end | 200 ms fade |
+| `PutAway` | The page shrinks and sinks away, then `onDone` | 200 ms fade |
 | `EnvelopeSealing` | 3 s from mount: fold, insert, flap, wax, turn, stamp, then `onDone` once. Remount with a new `key` | Finished envelope, 0.9 s |
 | `StampUnlock` | Stamp lands, petals fall. `celebrate={false}` leaves the petals out | Fade |
 | `FavoriteButton` | Heart fills, small petals. Can be pressed again at once | Instant |
@@ -89,7 +90,7 @@ Put `EnvelopeOpening` at the top of its container: its height changes when the l
 ## Artwork
 
 All art is silent to screen readers; the control or heading beside it carries the meaning. `StampArt locked` shows a tonal
-silhouette with a padlock. Envelope layers from back to front: `EnvelopeBack`, `EnvelopeFlapOpen`, letter, `EnvelopeFront`,
+silhouette in a dashed frame, without a padlock: "not yet", not "forbidden". Envelope layers from back to front: `EnvelopeBack`, `EnvelopeFlapOpen`, letter, `EnvelopeFront`,
 `EnvelopeFlapClosed`, seal; `EnvelopeFace` is the address side. They share a 300 by 200 grid.
 Illustrations share an arch and a wooden ledge at y = 158 on a 240 by 180 grid. Colours inside drawings come from `src/art/inks.ts`.
 

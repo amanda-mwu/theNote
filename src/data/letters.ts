@@ -96,13 +96,18 @@ export interface LetterFilters {
 }
 
 /** Position after the last item of a page. */
-export interface PageCursor { ms: number; id: string }
+export interface PageCursor { ms: number; id: string; top: boolean }
 export interface Page<T> { items: T[]; next: PageCursor | null }
 
 export interface SearchHit {
   letter: LocalLetter;
   ranges: { body: Range[]; answer: Range[] };
+  /** In the group that `sealedFirst` puts before the others. */
+  top: boolean;
 }
+
+/** An answer to one's own question that was not looked at yet. Lists only say that it is there: its text is empty. */
+const UNSEEN_ANSWER = 'mine = 1 AND answer_body IS NOT NULL AND opened_at IS NULL';
 
 export interface PersonNames { userId: string; names: string[] }
 
@@ -128,50 +133,79 @@ function where(filters: LetterFilters): { sql: string[]; params: SqlValue[] } {
   return { sql, params };
 }
 
+export interface FindOptions {
+  query?: string;
+  people?: PersonNames[];
+  after?: PageCursor | null;
+  limit?: number;
+  /** Sealed letters before the others. The ids are letters that were opened meanwhile and keep their place. */
+  sealedFirst?: string[];
+}
+
+/** Ids travel as one JSON value: the number of bound values stays small however many there are. */
+const ANY_OF = 'SELECT value FROM json_each(?)';
+
 /**
- * Newest first. Each word of `query` must appear in the text, the answer or the person's names.
+ * Newest first. Each word of `query` must appear in the text, the answer or the person's names; of letters and answers
+ * that were not opened yet, the text does not count.
  * `instr` compares literally, so %, _ and quotes mean themselves.
  */
 export async function findLetters(
   sql: Sql,
   filters: LetterFilters,
-  options: { query?: string; people?: PersonNames[]; after?: PageCursor | null; limit?: number } = {},
+  options: FindOptions = {},
 ): Promise<Page<SearchHit>> {
-  const { query = '', people = [], after = null, limit = 30 } = options;
+  const { query = '', people = [], after = null, limit = 30, sealedFirst } = options;
   const terms = searchTerms(query);
   if (query.trim() !== '' && terms.length === 0) return { items: [], next: null };
   const conditions = where(filters);
+  const unseen = terms.length > 0
+    ? (await sql.all<{ id: string; body: string }>(`SELECT id, body FROM letters_now WHERE ${UNSEEN_ANSWER}`))
+      .map(({ id, body }) => ({ id, body: fold(body) }))
+    : [];
   const folded = terms.length > 0 ? people.map((p) => ({ id: p.userId, names: p.names.map(fold) })) : [];
   for (const term of terms) {
     const ids = folded.filter((p) => p.names.some((name) => name.includes(term))).map((p) => p.id);
-    // The ids travel as one JSON value: the number of bound values stays small for any address book.
-    conditions.sql.push(
-      ids.length > 0
-        ? '(instr(search_text, ?) > 0 OR other_id IN (SELECT value FROM json_each(?)))'
-        : 'instr(search_text, ?) > 0',
-    );
+    // A sealed letter is found by the name only: a match would tell what is inside.
+    let match = '((mine = 1 OR opened_at IS NOT NULL) AND instr(search_text, ?) > 0)';
+    if (unseen.length > 0) {
+      // `search_text` includes the answer; for these only the question counts.
+      match = `CASE WHEN id IN (${ANY_OF}) THEN id IN (${ANY_OF}) ELSE ${match} END`;
+      const found = unseen.filter((l) => l.body.includes(term));
+      conditions.params.push(...[unseen, found].map((list) => JSON.stringify(list.map((l) => l.id))));
+    }
     conditions.params.push(term);
-    if (ids.length > 0) conditions.params.push(JSON.stringify(ids));
+    if (ids.length > 0) {
+      match = `(${match} OR other_id IN (${ANY_OF}))`;
+      conditions.params.push(JSON.stringify(ids));
+    }
+    conditions.sql.push(match);
   }
+  // Only the mailbox is grouped; everything else keeps the order of the index.
+  const top = sealedFirst ? `((mine = 0 AND opened_at IS NULL) OR id IN (${ANY_OF}))` : '0';
   if (after) {
-    conditions.sql.push('(sent_ms < ? OR (sent_ms = ? AND id < ?))');
+    const inGroup = '(sent_ms < ? OR (sent_ms = ? AND id < ?))';
+    conditions.sql.push(sealedFirst ? `(top < ? OR (top = ? AND ${inGroup}))` : inGroup);
+    if (sealedFirst) conditions.params.push(bit(after.top), bit(after.top));
     conditions.params.push(after.ms, after.ms, after.id);
   }
-  const rows = await sql.all<Row>(
-    `SELECT ${COLUMNS} FROM letters_now ${conditions.sql.length ? `WHERE ${conditions.sql.join(' AND ')}` : ''}
-     ORDER BY sent_ms DESC, id DESC LIMIT ?`,
-    [...conditions.params, limit + 1],
+  const rows = await sql.all<Row & { top: number }>(
+    `SELECT ${COLUMNS}, ${top} AS top FROM letters_now ${conditions.sql.length ? `WHERE ${conditions.sql.join(' AND ')}` : ''}
+     ORDER BY ${sealedFirst ? 'top DESC, ' : ''}sent_ms DESC, id DESC LIMIT ?`,
+    [...(sealedFirst ? [JSON.stringify(sealedFirst)] : []), ...conditions.params, limit + 1],
   );
   const page = rows.slice(0, limit);
   const last = page[page.length - 1];
   return {
     items: page.map((row) => {
       const letter = toLetter(row);
+      if (letter.mine && letter.answer && letter.opened_at === null) letter.answer.body = '';
       return {
         letter,
-        ranges: { body: matchRanges(letter.body, terms), answer: matchRanges(letter.answer?.body ?? '', terms) },
+        top: row.top === 1,
+        ranges: { body: letter.mine || letter.opened_at !== null ? matchRanges(letter.body, terms) : [], answer: matchRanges(letter.answer?.body ?? '', terms) },
       };
     }),
-    next: rows.length > limit && last ? { ms: last.sent_ms, id: last.id } : null,
+    next: rows.length > limit && last ? { ms: last.sent_ms, id: last.id, top: last.top === 1 } : null,
   };
 }

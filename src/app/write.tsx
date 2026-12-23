@@ -8,7 +8,7 @@ import type { LetterKind } from '@/domain/limits';
 import { PROMPTS } from '@/domain/prompts';
 import { checkText, cleanText, letterLimit } from '@/domain/text';
 import type { Account } from '@/domain/types';
-import { mayHaveArrived } from '@/features/letters/format';
+import { letterOpening, mayHaveArrived } from '@/features/letters/format';
 import { nameOf } from '@/features/letters/people';
 import { LetterText } from '@/features/letters/LetterText';
 import { Problem, Section } from '@/features/settings/parts';
@@ -17,12 +17,13 @@ import { SafetyPoints } from '@/features/start/SafetyPoints';
 import { newDraftId, addPrompt, resolveStyle, unlockedStamps, useCompose, type LetterDraft } from '@/features/write/compose';
 import { EnvelopeChoices } from '@/features/write/EnvelopeChoices';
 import { Sending } from '@/features/write/Sending';
-import { PromptSheet, RecipientSheet } from '@/features/write/sheets';
+import { IdeaSheet, RecipientSheet } from '@/features/write/sheets';
 import { KindSwitch, WritingPaper } from '@/features/write/WritingPaper';
 import {
-  Avatar, Banner, Button, Card, Chip, ConfirmDialog, Header, ListRow, Screen, Sheet, Skeleton, StationeryPicker, useToast,
+  Avatar, Banner, Button, Card, Chip, ConfirmDialog, FadeIn, Header, ListRow, Screen, Sheet, Skeleton, StationeryPicker, useToast,
 } from '@/ui/components';
 import { routes } from '@/ui/routes';
+import { useTheme } from '@/ui/theme';
 import { useBack } from '@/ui/useBack';
 import { useHardwareBack } from '@/ui/useHardwareBack';
 
@@ -64,6 +65,7 @@ function Compose({ account, initial, draftId, fresh = false }: ComposeProps) {
   const toast = useToast();
   const [firstId] = useState(() => draftId ?? newDraftId(initial.kind));
   const { id, draft, person, change, setKind, keep } = useCompose(firstId, initial);
+  const { motion } = useTheme();
   const { kind, body } = draft;
   const style = resolveStyle(draft.style, account, person);
   const limit = letterLimit(kind);
@@ -149,36 +151,38 @@ function Compose({ account, initial, draftId, fresh = false }: ComposeProps) {
 
   if (step === 'envelope') {
     return (
-      <Screen
-        header={<Header title={`For ${name}`} onBack={() => setStep('write')} />}
-        footer={
-          <>
-            <Problem message={paused ? ERROR_TEXT.sharing_paused : error} />
-            <Button label="Seal and send" icon="send" loading={busy} disabled={paused} onPress={() => setSheet('confirm')} />
-          </>
-        }
-      >
-        <EnvelopeChoices style={style} name={name} stamps={unlockedStamps(account)} onChange={(patch) => change({ style: { ...draft.style, ...patch } })} />
-        <Button variant="secondary" icon="envelopeOpen" label="Read it once more" onPress={() => setSheet('preview')} />
-        <Sheet visible={sheet === 'preview'} onClose={() => setSheet(null)} title={`What ${name} will see`}>
-          <LetterText
-            kind={kind} body={cleanText(body)} stationery={style.stationery} signature={account.profile.display_name}
-            caption={kind === 'question' ? `${account.profile.display_name} asks` : `Dear ${person?.display_name}`}
-          />
-        </Sheet>
-        <ConfirmDialog
-          visible={sheet === 'confirm'} title={`Send this to ${name}?`} confirmLabel={`Send to ${name}`} cancelLabel="Not yet"
-          message="Once it’s sent it’s theirs, so it can’t be changed or taken back." onConfirm={send} onCancel={() => setSheet(null)}
+      <FadeIn key="envelope" duration={motion.quick} style={styles.step}>
+        <Screen
+          header={<Header title={`For ${name}`} onBack={() => setStep('write')} />}
+          footer={
+            <>
+              <Problem message={paused ? ERROR_TEXT.sharing_paused : error} />
+              <Button label="Seal and send" icon="send" loading={busy} disabled={paused} onPress={() => setSheet('confirm')} />
+            </>
+          }
         >
-          {minor && firstLetter ? <SafetyPoints /> : null}
-        </ConfirmDialog>
-      </Screen>
+          <EnvelopeChoices style={style} name={name} stamps={unlockedStamps(account)} onChange={(patch) => change({ style: { ...draft.style, ...patch } })} />
+          <Button variant="secondary" icon="envelopeOpen" label="Read it once more" onPress={() => setSheet('preview')} />
+          <Sheet visible={sheet === 'preview'} onClose={() => setSheet(null)} title={`What ${name} will see`}>
+            <LetterText
+              kind={kind} body={cleanText(body)} stationery={style.stationery} signature={account.profile.display_name}
+              caption={letterOpening(kind, account.profile.display_name, person?.display_name ?? name)}
+            />
+          </Sheet>
+          <ConfirmDialog
+            visible={sheet === 'confirm'} title={`Send this to ${name}?`} confirmLabel={`Send to ${name}`} cancelLabel="Not yet"
+            message="Once it’s sent, it can’t be edited or unsent." onConfirm={send} onCancel={() => setSheet(null)}
+          >
+            {minor && firstLetter ? <SafetyPoints /> : null}
+          </ConfirmDialog>
+        </Screen>
+      </FadeIn>
     );
   }
 
   return (
     <Screen
-      header={<Header title="Write" onClose={leave} />}
+      key="write" header={<Header title="Write" onClose={leave} />}
       footer={
         <>
           <Problem message={missing} />
@@ -201,7 +205,7 @@ function Compose({ account, initial, draftId, fresh = false }: ComposeProps) {
           action={{ label: 'Continue that one', onPress: () => router.replace(routes.write({ draft: earlier.id })) }}
         />
       ) : null}
-      {kind === 'question' ? <View style={styles.idea}><Chip label="Need an idea?" icon="sparkle" onPress={() => setSheet('ideas')} /></View> : null}
+      <View style={styles.idea}><Chip label="Need an idea?" icon="sparkle" onPress={() => setSheet('ideas')} /></View>
       <WritingPaper
         stationery={style.stationery} minHeight={240} limit={limit} label={kind === 'note' ? 'Your note' : 'Your question'}
         variant={kind === 'note' ? 'letter' : 'question'} value={body} onChangeText={write}
@@ -222,8 +226,8 @@ function Compose({ account, initial, draftId, fresh = false }: ComposeProps) {
           router.push(routes.addPerson);
         }}
       />
-      <PromptSheet
-        visible={sheet === 'ideas'} onClose={() => setSheet(null)}
+      <IdeaSheet
+        kind={kind} visible={sheet === 'ideas'} onClose={() => setSheet(null)}
         onSelect={(idea) => {
           const kept = body.trim() !== '';
           write(addPrompt(body, idea));
@@ -235,4 +239,4 @@ function Compose({ account, initial, draftId, fresh = false }: ComposeProps) {
   );
 }
 
-const styles = StyleSheet.create({ idea: { flexDirection: 'row' } });
+const styles = StyleSheet.create({ step: { flex: 1 }, idea: { flexDirection: 'row' } });

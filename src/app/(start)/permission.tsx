@@ -8,6 +8,7 @@ import { Rows, SiteRow } from '@/features/settings/parts';
 import { useTask } from '@/features/settings/useTask';
 import { Appeal } from '@/features/start/Appeal';
 import { Guardians } from '@/features/start/Guardians';
+import { UpdateNotice } from '@/features/start/UpdateNeeded';
 import { Button, EmptyState, Header, ListRow, Screen, SectionHeader, Text } from '@/ui/components';
 import { useHardwareBack } from '@/ui/useHardwareBack';
 import { useRun } from '@/ui/useRun';
@@ -65,6 +66,7 @@ export default function Permission() {
   }
   return (
     <Screen header={offered ? <Header title="Who looks after you?" /> : undefined}>
+      <UpdateNotice still="You can still write to our team, and delete your account." />
       {offered ? (
         <>
           <Text tone="muted">Your account opens again once you’ve said who your parent or guardian is.</Text>

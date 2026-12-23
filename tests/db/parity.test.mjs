@@ -88,7 +88,7 @@ test('the app and the database agree on ages, month by month', async () => {
 
 test('the app and the database clean and count text alike', async () => {
   const samples = ['', ' ', 'a', ' a b ', '\ta\n', '\u00a0x\u3000', '\ufeffx\u2028', 'e\u0301', '\u{1F469}\u200d\u{1F680}', '\u1100\u1161',
-    '\u000bx\u000c', '\u0085x', '\u180ex', '\u2000\u200ax\u2009', 'abcde ', 'abcdef', 'e\u0301'.repeat(5), '\u{1F98A}'.repeat(5), '\u{1F98A}'.repeat(6)];
+    '\u000bx\u000c', '\u0085x', '\u180ex', '\u2000\u200ax\u2009', 'abcde ', 'abcdef', '\u200b', '\u3164 ', '\u2800', '\u200d\ufe0f', 'a\u200b', 'e\u0301'.repeat(5), '\u{1F98A}'.repeat(5), '\u{1F98A}'.repeat(6)];
   for (const s of samples) {
     const local = text.checkText(s, 5) ?? text.cleanText(s);
     const server = await value('select private.clean_text($1, 5)', [s]).catch((e) => e.message);
@@ -100,4 +100,26 @@ test('the app and the database clean and count text alike', async () => {
     assert.ok(local.isWellFormed() && !local.includes('\u0000'));
     assert.equal(await value('select private.clean_text($1, 5)', [local]), local, JSON.stringify(s));
   }
+});
+
+test('the app and the database agree on names, and neither takes one that hides something', async () => {
+  const [family, england, heart] = ['\u{1F469}\u200d\u{1F467}', '\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}', '\u2764\ufe0f'];
+  const good = { Ann: 'Ann', '  Ann   Lee ': 'Ann Lee', 'Ann\u00a0\u2009Lee': 'Ann Lee', "O'Neil-\u00d8": "O'Neil-\u00d8", '\u30a2\u3000\u30f3': '\u30a2 \u30f3' };
+  // Persian, Sinhala and Malayalam need the joiners; so do many emoji.
+  for (const name of [`Ann ${family}`, england, heart, `${heart}\u200d\u{1F525}`, '1\ufe0f\u20e3', '\u{1F44D}\u{1F3FD}', '\u0645\u06cc\u200c\u0646\u0627',
+    '\u0dc1\u0dca\u200d\u0dbb\u0dd3', 'e\u0301'.normalize()]) good[name] = name;
+  const empty = ['', ' ', '\u3164', '\u2800', '\u200b', '\u00ad', '\u2800 \u3164\u200d', '\uffa0', '\ufe0f', '\u{E0041}'];
+  const hidden = ['Ann\u200f', '\u061cAnn', 'A\u200bnn', 'Ann\u{E0041}', 'Ann\u3164', 'A\u00adnn', 'A\u200dnn', 'A\u200cnn', 'Ann\ufe0f', 'Ann1\ufe0f', 'An\u2060n', '\u202eAnn',
+    'Ann\u115f', 'Ann \u2800', 'A\nnn', 'A\tnn', 'A\u0007', `Ann${england.slice(2)}`, `${heart}\ufe0f`, '\u{1F469}\u200d', '\u{1F469}\u200d\u200d\u{1F467}', '\u3042\ufe0f'];
+  const long = [`a${'  '.repeat(10)}b`, 'a'.repeat(20), 'a'.repeat(21), '\u{1F98A}'.repeat(21)];
+  const expected = new Map([...Object.entries(good), ...empty.map((n) => [n, 'empty_text']), ...hidden.map((n) => [n, 'invalid_input']),
+    [long[0], 'a b'], [long[1], long[1]], [long[2], 'too_long'], [long[3], 'too_long']]);
+  const [app, server] = [new Map(), new Map()];
+  for (const name of expected.keys()) {
+    app.set(name, text.checkName(name, 20) ?? text.cleanName(name));
+    server.set(name, await value('select private.clean_line($1, 20)', [name]).catch((e) => e.message));
+  }
+  const show = (m) => [...m].map(([k, v]) => `${JSON.stringify(k)} ${[...k].map((c) => c.codePointAt(0).toString(16))}: ${v}`);
+  assert.deepEqual(show(app), show(expected));
+  assert.deepEqual(show(server), show(expected));
 });

@@ -286,9 +286,16 @@ export interface StampArtProps {
   locked?: boolean;
 }
 
+/** The shape of a stamp, to lay under one that is lifted off the page. A box shadow would fill the perforations. */
+export const StampShadow = ({ size }: { size: number }) => (
+  <Svg width={size} height={size / STAMP_RATIO} viewBox="0 0 72 88">
+    <Path d={PERFORATED} fill={k.ink} opacity={0.12} />
+  </Svg>
+);
+
 /** A tiny postage stamp with a perforated edge. */
 export const StampArt = memo(function StampArt({ id, size = 56, locked = false }: StampArtProps) {
-  const { colors, isDark } = useTheme();
+  const { isDark } = useTheme();
   const s = scenes[id];
   const shape = isDark ? '#6B5863' : '#CDB9AD';
   const shade = (hex: string) => {
@@ -302,10 +309,6 @@ export const StampArt = memo(function StampArt({ id, size = 56, locked = false }
           <Path d={PERFORATED} fill={isDark ? '#3A2C35' : '#EFE2D4'} />
           <Rect x={8} y={8} width={56} height={72} fill="none" stroke={shape} strokeWidth={1.3} strokeDasharray="3 3" />
           {s.subject(shade)}
-          <G transform="translate(47 63)">
-            <Circle cx={8} cy={8} r={9.5} fill={colors.surface} />
-            <Path d="M4.8 7.3h6.4v5H4.8ZM5.9 7.3V5.6a2.1 2.1 0 0 1 4.2 0v1.7" stroke={colors.inkMuted} strokeWidth={1.5} strokeLinejoin="round" fill="none" />
-          </G>
         </>
       ) : (
         <>

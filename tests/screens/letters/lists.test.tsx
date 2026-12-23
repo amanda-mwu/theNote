@@ -1,5 +1,5 @@
 /** What the lists give away, about sealed letters and about the other person, and where answers turn up. */
-import { params } from './natives';
+import { holdAnimations, params } from './natives';
 
 import { act, fireEvent, screen } from '@testing-library/react-native';
 
@@ -69,7 +69,7 @@ describe('a letter one sent', () => {
 
 describe('an answer to one’s question', () => {
   const asked = (patch: Partial<Letter> = {}) => makeLetter({ mine: true, kind: 'question', body: 'Where to?', answer: ANSWER, ...patch });
-  const news = () => screen.queryByText('An answer from Ben');
+  const news = () => screen.queryByRole('button', { name: /^An answer from Ben/ });
 
   it('is on Home until it was looked at', async () => {
     const letter = asked();
@@ -83,12 +83,46 @@ describe('an answer to one’s question', () => {
     expect(news()).toBeNull();
   });
 
-  it('counts as looked at once its page was open', async () => {
+  it('stays closed on its page until the envelope is tapped', async () => {
     const letter = asked();
     params.id = letter.id;
     const t = await open(<LetterScreen />, letter);
+    const openedAt = () => t.server.mailboxes.get(ANA)!.letters.get(letter.id)!.opened_at;
+    await settle();
+    expect(said()).toContain('Where to?');
+    expect(said()).not.toContain(ANSWER.body);
+    expect(openedAt()).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Answer from Ben. Sealed.' }));
+    await settle();
+    expect(screen.getByText(ANSWER.body)).toBeOnTheScreen();
+    expect(openedAt()).toBeTruthy();
+  });
+
+  it('goes on opening after it was marked as opened', async () => {
+    const letter = asked();
+    params.id = letter.id;
+    const t = await open(<LetterScreen />, letter);
+    const end = holdAnimations();
+    await fireEvent.press(screen.getByRole('button', { name: 'Answer from Ben. Sealed.' }));
     await settle();
     expect(t.server.mailboxes.get(ANA)!.letters.get(letter.id)!.opened_at).toBeTruthy();
+    expect(screen.queryByText(ANSWER.body, { includeHiddenElements: false })).toBeNull();
+    await act(async () => end());
+    expect(screen.getByText(ANSWER.body, { includeHiddenElements: false })).toBeOnTheScreen();
+  });
+
+  it.each([['Home', Home], ['Archive', Archive], ['Questions', Questions]])('shows none of its words on %s before that', async (name, Page) => {
+    await open(<Page />, asked());
+    if (name === 'Questions') await fireEvent.press(screen.getByRole('radio', { name: 'Answered' }));
+    await settle();
+    expect(said()).not.toContain(ANSWER.body);
+    expect(said()).not.toContain('Their answer');
+    if (name !== 'Home') expect(said()).toContain('An answer is here');
+  });
+
+  it('shows its words in the archive after that', async () => {
+    await open(<Archive />, asked({ opened_at: OPENED }));
+    expect(said()).toContain(ANSWER.body);
   });
 
   it('is announced also when the question had been put away before', async () => {

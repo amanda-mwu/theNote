@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { cancelAnimation, Easing, useAnimatedReaction, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -14,11 +14,12 @@ import { Tap } from './Tap';
 export interface EnvelopeSealingProps {
   stationery: StationeryId;
   envelope: EnvelopeId;
-  stamp: StampId;
+  /** Without one, as on an answer, it ends once the envelope has turned over. */
+  stamp?: StampId | undefined;
   seal: SealId;
   /** Written on the front once the envelope has turned over. */
   name?: string | undefined;
-  /** Called exactly once, when the animation has ended or was skipped. */
+  /** Called exactly once, when the animation has ended or was skipped. The finished envelope stays, silent. */
   onDone: () => void;
   onHaptic?: OnHaptic;
   /** Default 280. The scene is 1.62 times as tall as the envelope. */
@@ -26,6 +27,8 @@ export interface EnvelopeSealingProps {
 }
 
 const TOTAL = 3000;
+/** Share of the timeline that is over when the address side lies still. */
+const TURNED = 0.9;
 
 /** Starts on mount. The sheet folds in three, slides in, the flap closes, wax, turn, stamp. A tap skips to the end. */
 export function EnvelopeSealing({ stationery, envelope, stamp, seal, name, onDone, onHaptic, width = 280 }: EnvelopeSealingProps) {
@@ -38,6 +41,8 @@ export function EnvelopeSealing({ stationery, envelope, stamp, seal, name, onDon
   const third = h * 0.5;
   const sealSize = width * SEAL_SCALE;
   const part = { width, stationery, envelope };
+  const end = stamp ? 1 : TURNED;
+  const [over, setOver] = useState(false);
   const p = useSharedValue(reducedMotion ? 1 : 0);
   const fade = useSharedValue(reducedMotion ? 0 : 1);
 
@@ -47,29 +52,30 @@ export function EnvelopeSealing({ stationery, envelope, stamp, seal, name, onDon
   const done = () => {
     if (finished.current) return;
     finished.current = true;
+    setOver(true);
     callbacks.current.onDone();
   };
-  const cue = (kind: 'soft' | 'seal' | 'success') => callbacks.current.onHaptic?.(kind);
+  const cue = (kind: 'soft' | 'seal') => callbacks.current.onHaptic?.(kind);
 
   useEffect(() => {
-    const end = (ok?: boolean) => { 'worklet'; if (ok) scheduleOnRN(done); };
+    const ended = (ok?: boolean) => { 'worklet'; if (ok) scheduleOnRN(done); };
     if (reducedMotion) {
       p.value = 1;
       fade.value = withTiming(1, { duration: 200 }, (ok) => {
-        if (ok) fade.value = withDelay(700, withTiming(1, { duration: 1 }, end));
+        if (ok) fade.value = withDelay(700, withTiming(1, { duration: 1 }, ended));
       });
-    } else p.value = withTiming(1, { duration: TOTAL, easing: Easing.linear }, end);
+    } else p.value = withTiming(end, { duration: TOTAL * end, easing: Easing.linear }, ended);
     return () => { cancelAnimation(p); cancelAnimation(fade); };
     // Plays once per mount; changing the letter needs a new key.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useAnimatedReaction(() => (p.value > 0.93 ? 3 : p.value > 0.66 ? 2 : p.value > 0.44 ? 1 : 0), (now, before) => {
     if (before === null || reducedMotion || now <= before) return;
-    scheduleOnRN(cue, now === 3 ? 'success' : now === 2 ? 'seal' : 'soft');
+    scheduleOnRN(cue, now === 2 ? 'seal' : 'soft'); // never 'success': only the screen knows whether it was sent
   });
   const skip = () => {
     if (finished.current) return;
-    p.set(withTiming(1, { duration: 220 }, (ok) => { if (ok) scheduleOnRN(done); }));
+    p.set(withTiming(end, { duration: 220 }, (ok) => { if (ok) scheduleOnRN(done); }));
   };
 
   const scene = useAnimatedStyle(() => ({ opacity: fade.value }));
@@ -102,7 +108,11 @@ export function EnvelopeSealing({ stationery, envelope, stamp, seal, name, onDon
   const paper = { width: sheetW, height: third, backgroundColor: s.paper };
   const reverse = [styles.layer, paper, { borderWidth: 1, borderColor: s.paperEdge }];
   return (
-    <Tap onPress={skip} accessibilityRole="image" accessibilityLabel="Sealing your letter" accessibilityHint="Double tap to skip" accessibilityLiveRegion="polite" style={[styles.wrap, { width, height: flapH + h }]}>
+    <Tap
+      onPress={skip} disabled={over} accessibilityRole="image" accessibilityLabel="Sealing your letter" accessibilityHint="Double tap to skip" accessibilityLiveRegion="polite"
+      accessible={!over} accessibilityElementsHidden={over} importantForAccessibility={over ? 'no-hide-descendants' : 'auto'}
+      style={[styles.wrap, { width, height: flapH + h }]}
+    >
       <Animated.View style={[StyleSheet.absoluteFill, scene]}>
         <Animated.View style={[StyleSheet.absoluteFill, envelopeIn]}>
           <Animated.View style={[styles.layer, styles.fromBottom, openFlap]}><EnvelopeFlapOpen {...part} /></Animated.View>
@@ -130,7 +140,7 @@ export function EnvelopeSealing({ stationery, envelope, stamp, seal, name, onDon
         </Animated.View>
         <Animated.View style={[styles.layer, { top: flapH }, face]}>
           <EnvelopeFace {...part} name={name} />
-          <Animated.View style={[styles.layer, { left: width * (1 - 0.07 - 0.19), top: h * 0.1 }, postage]}><StampArt id={stamp} size={width * 0.19} /></Animated.View>
+          {stamp ? <Animated.View style={[styles.layer, { left: width * (1 - 0.07 - 0.19), top: h * 0.1 }, postage]}><StampArt id={stamp} size={width * 0.19} /></Animated.View> : null}
         </Animated.View>
       </Animated.View>
     </Tap>

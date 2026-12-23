@@ -26,7 +26,7 @@ it('shows letters, marks matches and follows changes', async () => {
     mailbox: useMailbox(), archive: useArchive('ca'), toAnswer: useQuestions('toAnswer'), letter: useLetter(question.id), account: useAccount(),
   }));
   await waitFor(() => expect(result.current.mailbox.items).toHaveLength(1));
-  expect(result.current.archive.items?.[0]?.ranges.body).toEqual([[0, 2]]);
+  expect(result.current.archive.items).toEqual([]); // sealed: its words are not found
   expect(result.current.account?.profile.id).toBe(ANA);
   await act(async () => {
     await actions.setLetterState(question.id, { archived: true, opened: true });
@@ -34,7 +34,7 @@ it('shows letters, marks matches and follows changes', async () => {
   });
   await waitFor(() => expect(result.current.mailbox.items).toEqual([]));
   expect(result.current.letter?.opened_at).not.toBeNull();
-  expect(result.current.archive.items).toHaveLength(1);
+  expect(result.current.archive.items).toMatchObject([{ ranges: { body: [[0, 2]] } }]);
   expect(result.current.toAnswer.items).toEqual([]);
 });
 
@@ -54,6 +54,153 @@ it('loads further pages', async () => {
   });
   expect(result.current).toMatchObject({ hasMore: false });
   expect(new Set(result.current.items?.map((i) => i.letter.id)).size).toBe(71);
+});
+
+it('keeps a letter that is opened now in its place until Home is entered again', async () => {
+  const t = makeRuntime();
+  const opened = { opened_at: '2026-12-09T00:00:00Z' };
+  t.server.add(ANA, 'adult', [
+    makeLetter({ id: 'new', sent_at: '2026-12-08T00:00:00Z', ...opened }), makeLetter({ id: 's6', sent_at: '2026-12-06T00:00:00Z' }),
+    makeLetter({ id: 's4', sent_at: '2026-12-04T00:00:00Z' }), makeLetter({ id: 'old', sent_at: '2026-12-05T00:00:00Z', ...opened }),
+  ]);
+  t.auth.user = ana;
+  setAppForTests(t.runtime);
+  await t.runtime.start();
+  await t.runtime.scope().sync();
+  const { result } = await renderHook(() => useMailbox());
+  const ids = () => result.current.items?.map((i) => i.letter.id);
+  await waitFor(() => expect(ids()).toEqual(['s6', 's4', 'new', 'old']));
+  await act(async () => {
+    await actions.setLetterState('s4', { opened: true });
+    await t.runtime.scope().sync({ fresh: true });
+    await tick(20);
+  });
+  expect(result.current.items?.[1]).toMatchObject({ top: true, letter: { id: 's4', opened_at: expect.any(String) } });
+  expect(ids()).toEqual(['s6', 's4', 'new', 'old']);
+  await act(async () => {
+    result.current.regroup();
+    await tick(20);
+  });
+  expect(ids()).toEqual(['s6', 'new', 'old', 's4']);
+  expect(result.current.items?.map((i) => i.top)).toEqual([true, false, false, false]);
+});
+
+it('changes the address without touching what is on the phone', async () => {
+  const t = await setup();
+  const scope = t.runtime.scope();
+  await actions.requestEmailChange('new@example.test');
+  expect(t.auth.requests).toEqual([{ email: 'new@example.test', request: 'change' }]);
+  const change = { newEmail: 'new@example.test', oldCode: '11111111', newCode: '22222222' };
+  expect(await codeOf(actions.confirmEmailChange({ ...change, newCode: '33333333' }))).toBe('wrong_code');
+  expect(t.state().session.email).toBe(ana.email);
+  expect(await actions.confirmEmailChange(change)).toEqual({ othersSignedOut: true });
+  expect(t.state().session).toMatchObject({ state: 'ready', userId: ANA, email: 'new@example.test' });
+  expect(t.runtime.scope()).toBe(scope);
+  expect(await scope.letter(question.id)).not.toBeNull();
+  await actions.requestConfirmationCode();
+  expect(t.auth.requests.at(-1)).toMatchObject({ email: 'new@example.test' });
+});
+
+describe('when this version is too old for the server', () => {
+  const old = async (minVersion: string | undefined) => {
+    const t = await setup();
+    t.server.minVersion = minVersion;
+    await actions.refreshSession();
+    return t;
+  };
+
+  it('shows letters, keeps new ones here, and catches up after the server changed its mind', async () => {
+    const t = await old('1.10.0');
+    expect(t.state().session).toMatchObject({ state: 'ready', updateNeeded: true });
+    t.server.calls.length = 0;
+    t.server.put(ANA, makeLetter({ id: 'later' }));
+    expect(await actions.sendLetter({ kind: 'note', connectionId: 'conn-ben', body: 'Hi', style: STYLE })).toMatchObject({ status: 'waiting' });
+    await actions.sync();
+    expect(t.server.calls).toEqual([]);
+    expect(await t.runtime.scope().letter(question.id)).not.toBeNull();
+    t.server.minVersion = '1.4.0';
+    t.runtime.setActive(true); // back from the store
+    await until(() => t.server.accepted.length === 1 && t.state().sync.error === null, 'sent');
+    expect(t.state().session.updateNeeded).toBe(false);
+    await until(() => t.server.count('sync_letters') > 0 && !t.state().sync.syncing);
+    expect(await t.runtime.scope().letter('later')).not.toBeNull();
+  });
+
+  it('still blocks, reports, exports and deletes, but does not connect', async () => {
+    const t = await old('2.0.0');
+    const { connections: [ben] } = t.state().account!;
+    await actions.report({ userId: BEN, letterId: null, reason: 'spam', details: '' });
+    await actions.blockUser(ben!.user_id);
+    await actions.exportMyData();
+    await actions.childDecideRequest('r', false);
+    t.server.calls.length = 0;
+    const waits = [
+      () => actions.requestByNoteId('NOTE-ABCDEF'), () => actions.redeemInvitation('ABC'), () => actions.createInvitation(),
+      () => actions.acceptRequest('r'), () => actions.childDecideRequest('r', true), () => actions.childCreateInvitation('k'),
+    ];
+    for (const wait of waits) expect(await codeOf(wait())).toBe('update_needed');
+    expect(t.server.calls).toEqual([]);
+    await actions.deleteMyAccount();
+    expect(t.state().session.state).toBe('signedOut');
+  });
+
+  it('is noticed by an app that is never closed, which asks once an hour', async () => {
+    const t = await setup();
+    const start = t.deps.now();
+    const backAfter = async (minutes: number) => {
+      t.deps.now = () => start + minutes * 60_000;
+      t.runtime.setActive(false);
+      t.runtime.setActive(true);
+      await tick(30);
+    };
+    const asked = () => t.server.count('my_status');
+    const before = asked();
+    t.server.minVersion = '2.0.0';
+    await backAfter(59);
+    expect([asked() - before, t.state().session.updateNeeded]).toEqual([0, false]);
+    t.server.failNext('my_status', 'offline');
+    await backAfter(61);
+    expect(t.state().session).toMatchObject({ state: 'ready', updateNeeded: false });
+    await backAfter(62); // no answer yet, so again
+    expect([asked() - before, t.state().session.updateNeeded]).toEqual([2, true]);
+    t.server.minVersion = '0.0.0';
+    await backAfter(63);
+    await backAfter(64);
+    expect([asked() - before, t.state().session.updateNeeded]).toEqual([3, false]);
+  });
+
+  it('knows it at the next launch before anything is sent, and forgets it with the new version', async () => {
+    const t = await old('2.0.0');
+    await actions.sendLetter({ kind: 'note', connectionId: 'conn-ben', body: 'Hi', style: STYLE });
+    t.server.calls.length = 0;
+    const release = t.server.hold('my_status');
+    const again = t.restart();
+    await again.start();
+    await tick(20);
+    expect(again.store.getState().session).toMatchObject({ state: 'ready', updateNeeded: true });
+    expect(t.server.calls.map((c) => c.name)).toEqual(['my_status']);
+    release();
+    await again.refresh();
+    t.deps.version = '2.0.0';
+    const updated = t.restart();
+    await updated.start();
+    await until(() => t.server.accepted.length === 1, 'sent');
+    expect(updated.store.getState().session.updateNeeded).toBe(false);
+  });
+
+  it('says so before there is a profile, and not after signing out', async () => {
+    const t = makeRuntime();
+    t.server.minVersion = '2.0.0';
+    t.auth.user = ana;
+    await t.runtime.start();
+    expect(t.state().session).toMatchObject({ state: 'needsProfile', updateNeeded: true });
+    await t.runtime.leave();
+    expect(t.state().session).toMatchObject({ state: 'signedOut', updateNeeded: false });
+  });
+
+  it.each([undefined, '', 'latest', '0.0.0', '1.4.0'])('goes on when the server says %s', async (minVersion) => {
+    expect((await old(minVersion)).state().session.updateNeeded).toBe(false);
+  });
 });
 
 it('drops a further page when the list changed while it was read', async () => {

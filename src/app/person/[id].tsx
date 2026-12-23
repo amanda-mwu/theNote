@@ -5,11 +5,12 @@ import { StyleSheet, View } from 'react-native';
 import { actions, personName, useAccount, usePerson } from '@/data';
 import { BlockDialog, RemoveDialog } from '@/features/people/BoundaryDialogs';
 import { isBlocked, labelText } from '@/features/people/labels';
-import { PrivateDetails } from '@/features/people/PrivateDetails';
+import { LettersBetween } from '@/features/people/LettersBetween';
 import { formatDate } from '@/features/settings/format';
 import { Page, Rows, Section, WaitingPage } from '@/features/settings/parts';
 import { Avatar, Banner, Button, EmptyState, ListRow, Text, useToast } from '@/ui/components';
 import { routes } from '@/ui/routes';
+import { useTheme } from '@/ui/theme';
 import { useBack } from '@/ui/useBack';
 import { useRun } from '@/ui/useRun';
 
@@ -22,6 +23,7 @@ export default function PersonScreen() {
   const account = useAccount();
   const person = usePerson(id);
   const { run } = useRun();
+  const { colors, radii, spacing, person: colorOf } = useTheme();
   const [asking, setAsking] = useState<'none' | 'remove' | 'block'>('none');
 
   if (!account) return <WaitingPage title="" />;
@@ -48,11 +50,15 @@ export default function PersonScreen() {
 
   return (
     <Page title="">
-      <View style={styles.head}>
+      <View
+        style={[styles.head, {
+          backgroundColor: person.color ? colorOf(person.color).soft : colors.artGround, borderRadius: radii.lg, padding: spacing.xl,
+        }]}
+      >
         <Avatar id={person.avatar} size={96} color={person.color} />
-        <Text variant="title" align="center">{name}</Text>
-        {person.nickname ? <Text tone="muted" align="center">Goes by {person.display_name}</Text> : null}
-        <Text variant="caption" tone="muted" align="center">
+        <Text variant="hand" align="center" accessibilityRole="header">{name}</Text>
+        {person.nickname ? <Text align="center">Goes by {person.display_name}</Text> : null}
+        <Text variant="caption" align="center">
           {[labelText(person), person.active ? `Connected since ${formatDate(person.created_at)}` : null].filter(Boolean).join(' · ')}
         </Text>
       </View>
@@ -67,17 +73,16 @@ export default function PersonScreen() {
         <Banner message={`You and ${name} aren’t connected anymore. Your letters are still here until you delete them.`} />
       )}
 
+      <LettersBetween person={person} name={name} />
       {person.active ? (
         <Button label={`Write to ${name}`} icon="write" onPress={() => router.push(routes.write({ to: person.user_id }))} />
       ) : null}
       <Rows>
         <ListRow
-          title="Your letters" subtitle={`Everything between you and ${name}`} icon="archive"
-          onPress={() => router.push(routes.archive({ person: person.user_id }))}
+          title="Just for you" subtitle="Nickname, label, color, paper and Quiet. Only you see this." icon="heart"
+          onPress={() => router.push(routes.justForYou(person.user_id))}
         />
       </Rows>
-
-      <PrivateDetails person={person} />
 
       <Section title="Boundaries">
         <Rows>

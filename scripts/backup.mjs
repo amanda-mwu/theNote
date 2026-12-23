@@ -5,24 +5,25 @@
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createReadStream, createWriteStream, existsSync } from 'node:fs';
-import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { mkdir, readFile, readdir, rename, rm, rmdir, stat, writeFile } from 'node:fs/promises';
+import { basename, dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { pipeline } from 'node:stream/promises';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
 const usage = `Usage: node scripts/backup.mjs <command> [--container <name>] [--out <folder>]
-  create                             new folder with the data and a manifest
+  create [--keep <number>]           new folder with the data and a manifest. --keep then removes this server's older ones
   check <folder>                     is it complete and undamaged?
-  ids                                list of account ids only, to find out later who has left
-  after-restore <folder> <ids file>  prints the SQL to run once after restoring that backup
+  ids                                small list of account ids, and of those that were deleted
+  after-restore <folder> [ids file]  prints the SQL to run once after restoring that backup
   restore <folder> --container <name>
                                      loads it into a server that has our migrations and no accounts; refuses any other`;
 
 export const FOLDER = resolve(import.meta.dirname, '../backups');
 export const CONTAINER = 'supabase_db_the-note';
-const KEEP_DAYS = 7; // promised in docs/PRIVACY.md
+export const KEEP_DAYS = 7; // promised in docs/PRIVACY.md
+const NOTED_DAYS = 35; // how long private.deletions remembers
 export const sha256 = (data) => createHash('sha256').update(data).digest('hex');
 
 // Database -------------------------------------------------------------------------------------
@@ -30,7 +31,7 @@ export const sha256 = (data) => createHash('sha256').update(data).digest('hex');
 /** Runs docker, sends `input` (text or stream), returns what it prints or, with `to`, writes it to that stream. */
 export async function docker(args, { input, to, env, quiet = true } = {}) {
   const p = spawn('docker', args, { stdio: [input ? 'pipe' : 'ignore', 'pipe', 'pipe'], env: { ...process.env, ...env } });
-  const code = new Promise((done, fail) => p.on('error', fail).on('close', done));
+  const code = new Promise((done, fail) => p.on('error', (e) => fail(e.code === 'ENOENT' ? new Error('Docker is not installed on this computer, or this terminal cannot find it.') : e)).on('close', done));
   let out = ''; let err = '';
   p.stderr.setEncoding('utf8').on('data', (d) => { err += d; });
   const work = [];
@@ -38,7 +39,7 @@ export async function docker(args, { input, to, env, quiet = true } = {}) {
   if (typeof input === 'string') { p.stdin.on('error', () => undefined); p.stdin.end(input); }
   else if (input) work.push(pipeline(input, p.stdin).catch((e) => { if (!['EPIPE', 'EOF', 'ECONNRESET', 'ERR_STREAM_PREMATURE_CLOSE'].includes(e.code)) throw e; }));
   if (to) work.push(pipeline(p.stdout, to)); else p.stdout.setEncoding('utf8').on('data', (d) => { out += d; });
-  await Promise.all(work);
+  await Promise.all([code, ...work]);
   // Database errors can quote a row, so only their first line is shown, and only when it cannot.
   if (await code) throw new Error(`docker ${args[0]} failed${quiet ? '' : `: ${err.split('\n').find((l) => /error|refus/i.test(l)) ?? ''}`}`);
   return out;
@@ -83,10 +84,47 @@ export async function connect(container = CONTAINER, user = 'postgres') {
   return session;
 }
 
+// Docker's images ------------------------------------------------------------------------------
+
+/** The images a server runs with, or null when its container is gone. A stopped one still knows them. */
+export async function imagesOf(container) {
+  const image = async (name) => (await docker(['inspect', name, '--format', '{{.Config.Image}}']).catch(() => '')).trim() || null;
+  const auth = container.replace('supabase_db_', 'supabase_auth_').replace('-db-', '-auth-');
+  const db = await image(container);
+  return db && { db, auth: auth === container ? null : await image(auth) };
+}
+
+/** What a backup needs to run in. Backups say so themselves; for those from before they did, the server or else the pilot's present version. */
+export async function imagesFor(manifest, container) {
+  const known = [manifest.images, container && await imagesOf(container)];
+  const pilot = await readFile(resolve(import.meta.dirname, '../tools/pilot/compose.yaml'), 'utf8');
+  const find = (kind, name) => known.map((k) => k?.[kind]).find(Boolean) ?? pilot.match(new RegExp(`image: (\\S+/${name}:\\S+)`))[1];
+  return { db: find('db', 'postgres'), auth: find('auth', 'gotrue') };
+}
+
+/** Says in plain words what is missing before anything is started. */
+export async function needDocker(images = []) {
+  // `version` asks the running part too.
+  await docker(['version']).catch((e) => { throw /not installed/.test(e.message) ? e : new Error('Docker is installed but not running. Start Docker Desktop, wait until it is ready, then try again.'); });
+  for (const image of images) {
+    if (await docker(['image', 'inspect', image]).then(() => true, () => false)) continue;
+    console.error(`Downloading ${image} …`);
+    await docker(['pull', '--quiet', image]).catch(() => {
+      throw new Error(`The image ${image} is not on this computer and could not be downloaded. Check the internet connection, then try again.`);
+    });
+  }
+}
+
+async function needRunning(container) {
+  await needDocker();
+  const state = await docker(['inspect', container, '--format', '{{.State.Running}}']).catch(() => { throw new Error(`There is no container named ${container}.`); });
+  if (state.trim() !== 'true') throw new Error(`The container ${container} is stopped. Start it, then try again.`);
+}
+
 // What is in a database ------------------------------------------------------------------------
 
 /** Rows and a content hash for every table. Independent of row and column order. The auth service looks after its own version table. */
-export async function tableSums(db) {
+async function tableSums(db) {
   const tables = await db.rows(`select format('%I.%I', nspname, relname) as name from pg_class c join pg_namespace n on n.oid = relnamespace
     where relkind = 'r' and nspname in ('private', 'auth') and (nspname, relname) <> ('auth', 'schema_migrations') order by 1`);
   const sums = {};
@@ -172,7 +210,11 @@ async function migrationsOf(db) {
   }
   return null;
 }
-const userIds = async (db) => (await db.rows('select id from auth.users order by id')).map((r) => r.id);
+/** Who has an account, and whose ended in the last weeks. */
+const accounts = async (db) => ({
+  users: (await db.rows('select id from auth.users order by id')).map((r) => r.id),
+  deleted: (await db.rows('select id from private.deletions order by id')).map((r) => r.id),
+});
 
 /** What differs between a database and the manifest of a backup. */
 export async function differences(db, manifest) {
@@ -193,6 +235,7 @@ export async function differences(db, manifest) {
 
 // Backup ---------------------------------------------------------------------------------------
 
+const FILES = ['data.dump', 'manifest.json'];
 const stamp = () => new Date().toISOString().replace(/[:.]/g, '-');
 
 async function prepare(out) {
@@ -202,13 +245,28 @@ async function prepare(out) {
   await writeFile(join(out, '.gitignore'), '*\n');
 }
 
-/** Makes and checks a backup; returns its folder, or null when the server does not have our tables yet. Leaves nothing behind when it fails. */
-export async function backup({ container = CONTAINER, out = FOLDER } = {}) {
+/**
+ * Makes and checks a backup; returns its folder, or null when the server does not have our tables yet. Leaves nothing behind when it
+ * fails. With `keep`, only that many of this server's backups stay, the new one included; with `days`, none that is older. Nothing is
+ * removed before the new one is checked, and when removing fails the new one stays: `warn` is called with a sentence for people.
+ * (`make` is only for tests.)
+ */
+export async function backup({ container = CONTAINER, out = FOLDER, keep, days, warn = console.warn, make = makeBackup } = {}) {
+  if (days !== undefined && !(days > 0)) throw new Error('days has to be a number above 0');
+  if (keep !== undefined && !(Number.isInteger(keep) && keep > 0)) throw new Error('keep has to be a whole number above 0');
   await prepare(out);
   const path = join(resolve(out), stamp());
+  const made = await make(container, path);
+  if (made && (keep || days)) await removeOlder(path, made.key_id, { keep, days, warn });
+  return made ? path : null;
+}
+
+/** Fills the new folder and returns its manifest, or null and no folder. */
+async function makeBackup(container, path) {
   await mkdir(path, { mode: 0o700 });
   let db;
   try {
+    await needRunning(container);
     db = await connect(container);
     if (!(await db.one(`select to_regclass('private.settings') is not null as yes`)).yes) {
       await rm(path, { recursive: true });
@@ -221,9 +279,10 @@ export async function backup({ container = CONTAINER, out = FOLDER } = {}) {
       made_at: new Date().toISOString(),
       server: (await db.one(`select current_setting('server_version') as v`)).v,
       migrations: await migrationsOf(db),
+      images: await imagesOf(container),
       auth_version: (await db.one('select max(version) as v from auth.schema_migrations')).v,
       key_id: await keyId(db),
-      users: await userIds(db),
+      ...await accounts(db),
       tables: await tableSums(db),
       catalogue: await catalogue(db),
       phones: {},
@@ -239,12 +298,45 @@ export async function backup({ container = CONTAINER, out = FOLDER } = {}) {
     await writeFile(join(path, 'manifest.json'), JSON.stringify(manifest, null, 1), { mode: 0o600 });
     const problems = await checkBackup(path, container);
     if (problems.length) throw new Error(problems.join('\n'));
-    return path;
+    return manifest;
   } catch (e) {
-    await rm(path, { recursive: true, force: true });
+    await rm(path, { recursive: true, force: true }).catch(() => undefined);
     throw e;
   } finally {
     await db?.end();
+  }
+}
+
+const NAME = /^\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-\d{3}Z$/;
+const madeAt = (name) => Date.parse(name.replace(/T(\d\d)-(\d\d)-(\d\d)-/, 'T$1:$2:$3.'));
+
+/**
+ * Removes older backups of the same server, and half-made ones: our name, the data, no readable manifest, older than `days`. Anything else
+ * stays, and so does anything added to a folder. Never fails: what cannot be removed is reported to `warn`, and the next backup tries again.
+ */
+async function removeOlder(made, id, { keep = Infinity, days = Infinity, warn }) {
+  const out = dirname(made);
+  const attempt = (name, work) => work().catch((e) => warn(`Could not remove the old backup ${name} (${e.code ?? e.message}). Is it open in another program? The next backup tries again.`));
+  await attempt(out, async () => {
+    const names = (await readdir(out)).sort();
+    const tooOld = (time) => Date.now() - time > days * 86_400_000;
+    const own = []; const old = [];
+    for (const name of names.filter((n) => NAME.test(n) && n !== basename(made))) {
+      const manifest = await readManifest(join(out, name)).catch((e) => (e.code === 'ENOENT' || e instanceof SyntaxError ? 'none' : null));
+      if (manifest === 'none') {
+        const files = await readdir(join(out, name)).catch(() => []);
+        if (tooOld(madeAt(name)) && files.includes('data.dump') && files.every((f) => FILES.includes(f))) old.push(name);
+      } else if (manifest?.key_id === id && manifest.sha256 && manifest.tables && manifest.made_at) own.push({ name, time: Date.parse(manifest.made_at) });
+    }
+    old.push(...own.filter(({ time }, i) => tooOld(time) || own.length - i >= keep).map(({ name }) => name));
+    // Under its new name a folder no longer looks like a backup, however far the rest gets.
+    for (const name of old) await attempt(name, async () => { await rename(join(out, name), join(out, `deleted-${name}`)); await empty(`deleted-${name}`); });
+    for (const name of names.filter((n) => n.startsWith('deleted-') && NAME.test(n.slice(8)))) await attempt(name, () => empty(name));
+  });
+
+  async function empty(name) {
+    for (const file of FILES) await rm(join(out, name, file), { force: true });
+    await rmdir(join(out, name)).catch((e) => { if (e.code !== 'ENOTEMPTY') throw e; });
   }
 }
 
@@ -256,13 +348,23 @@ async function hashOf(file) {
 
 export const readManifest = async (path) => JSON.parse(await readFile(join(path, 'manifest.json'), 'utf8'));
 
-/** Problems with a backup folder; none when it is complete and undamaged. */
-export async function checkBackup(path, container = CONTAINER) {
+/**
+ * Problems with a backup folder; none when it is complete and undamaged. The database's own tool reads it, in `container` or, without
+ * one, in a container just for this: the server it came from may be gone.
+ */
+export async function checkBackup(path, container) {
   const manifest = await readManifest(path);
   const file = join(path, 'data.dump');
   if ((await stat(file)).size !== manifest.bytes || (await hashOf(file)) !== manifest.sha256) return ['data.dump is not the file that was written'];
   const problems = [];
-  const contents = await docker(['exec', '-i', container, 'pg_restore', '--list'], { input: createReadStream(file) });
+  let tool = ['exec', '-i', container, 'pg_restore'];
+  if (!container) {
+    const { db: image } = await imagesFor(manifest);
+    await needDocker([image]);
+    tool = ['run', '--rm', '--interactive', '--network', 'none', '--entrypoint', 'pg_restore', image];
+  }
+  const contents = await docker([...tool, '--list'], { input: createReadStream(file) }).catch(() => null);
+  if (contents === null) return ['data.dump cannot be read by the database tools'];
   const data = new Set([...contents.matchAll(/ TABLE DATA (\S+) (\S+) /g)].map((m) => `${m[1]}.${m[2]}`));
   for (const table of Object.keys(manifest.tables)) if (!data.has(table)) problems.push(`no data for ${table}`);
   if (manifest.tables['private.settings']?.rows !== 1 || !manifest.key_id) problems.push('the hashing key is missing');
@@ -277,6 +379,7 @@ export async function checkBackup(path, container = CONTAINER) {
  */
 export async function restore({ container, path }) {
   if (!container) throw new Error('Name the container to restore into.');
+  await needRunning(container);
   const problems = await checkBackup(path, container);
   if (problems.length) throw new Error(problems.join('\n'));
   const db = await connect(container);
@@ -303,13 +406,19 @@ delete from auth.audit_log_entries;
   { input: createReadStream(join(path, 'data.dump')), env: { BEFORE: before }, quiet: false });
 }
 
-/** Who was in the backup but had left by the time of the id list. */
+/**
+ * Who was in the backup and deleted their account before the id list was made. `lost`: whose account is missing without having been
+ * deleted, so the restore brings it back rightly.
+ */
 export function leftSince(manifest, ids) {
   if (!ids.key_id || ids.key_id !== manifest.key_id) throw new Error('The id list belongs to another database.');
   if (!(ids.made_at > manifest.made_at)) throw new Error('The id list is older than the backup, so it cannot tell who left since.');
-  if (!ids.users.length) throw new Error('The id list is empty. Take one from before the data was lost.');
-  const still = new Set(ids.users);
-  return manifest.users.filter((id) => !still.has(id));
+  if (!Array.isArray(ids.deleted) || !Array.isArray(ids.users)) throw new Error('This is no id list.');
+  if (Date.parse(ids.made_at) - Date.parse(manifest.made_at) > NOTED_DAYS * 86_400_000) {
+    throw new Error(`The backup is more than ${NOTED_DAYS} days older than the id list. The server does not remember deletions that long.`);
+  }
+  const [deleted, still] = [new Set(ids.deleted), new Set(ids.users)];
+  return { left: manifest.users.filter((id) => deleted.has(id)), lost: manifest.users.filter((id) => !deleted.has(id) && !still.has(id)) };
 }
 
 /** Only for a database that was just restored. */
@@ -334,10 +443,11 @@ select public.purge_expired();
 
 export async function saveIds({ container = CONTAINER, out = FOLDER } = {}) {
   await prepare(out);
+  await needRunning(container);
   const db = await connect(container);
   try {
     const file = join(resolve(out), `ids-${stamp()}.json`);
-    await writeFile(file, JSON.stringify({ made_at: new Date().toISOString(), key_id: await keyId(db), users: await userIds(db) }), { mode: 0o600 });
+    await writeFile(file, JSON.stringify({ made_at: new Date().toISOString(), key_id: await keyId(db), ...await accounts(db) }), { mode: 0o600 });
     return file;
   } finally { await db.end(); }
 }
@@ -346,29 +456,33 @@ export async function saveIds({ container = CONTAINER, out = FOLDER } = {}) {
 
 async function main() {
   const { values, positionals: [command, path, file] } = parseArgs({
-    allowPositionals: true, options: { container: { type: 'string' }, out: { type: 'string' } } });
+    allowPositionals: true, options: { container: { type: 'string' }, out: { type: 'string' }, keep: { type: 'string' } } });
   const { container = CONTAINER, out = FOLDER } = values;
   if (command === 'create') {
-    const made = await backup({ container, out });
+    const made = await backup({ container, out, keep: values.keep === undefined ? undefined : Number(values.keep) });
     if (!made) throw new Error('This server does not have our tables.');
     const { bytes, tables, users } = await readManifest(made);
-    console.log(`${made}\n${Object.keys(tables).length} tables, ${users.length} accounts, ${Math.round(bytes / 1024)} KB. Prove it: node scripts/restore-check.mjs "${made}" --container ${container}`);
+    console.log(`${made}\n${Object.keys(tables).length} tables, ${users.length} accounts, ${Math.round(bytes / 1024)} KB. Prove it: node scripts/restore-check.mjs "${made}"`);
     for (const name of await readdir(out)) {
-      if (/^(ids-)?\d{4}-\d\d-\d\dT/.test(name) && (await stat(join(out, name))).mtimeMs < Date.now() - KEEP_DAYS * 86_400_000) {
+      if (/^(ids-|deleted-)?\d{4}-\d\d-\d\dT/.test(name) && (await stat(join(out, name))).mtimeMs < Date.now() - KEEP_DAYS * 86_400_000) {
         console.warn(`Older than ${KEEP_DAYS} days, delete it: ${name}`);
       }
     }
   } else if (command === 'check' && path) {
-    const problems = await checkBackup(resolve(path), container);
+    const problems = await checkBackup(resolve(path), values.container);
     if (problems.length) throw new Error(problems.join('\n'));
     console.log('Complete and undamaged.');
   } else if (command === 'ids') {
     console.log(await saveIds({ container, out }));
-  } else if (command === 'after-restore' && path && file) {
+  } else if (command === 'after-restore' && path && !file) {
+    const { made_at: at } = await readManifest(resolve(path));
+    console.error(`No id list, so nobody is deleted again: whoever left after ${at} is back. The SQL only signs everybody out.`);
+    process.stdout.write(afterRestoreSql([]));
+  } else if (command === 'after-restore' && path) {
     const [manifest, ids] = [await readManifest(resolve(path)), JSON.parse(await readFile(resolve(file), 'utf8'))];
-    const left = leftSince(manifest, ids);
-    console.error(`${left.length} of ${manifest.users.length} accounts in the backup had left by ${ids.made_at}. If that is more than you expect, stop:
-the id list has to be from before the data was lost, or everyone who was lost counts as having left.`);
+    const { left, lost } = leftSince(manifest, ids);
+    console.error(`Of ${manifest.users.length} accounts in the backup, ${left.length} had been deleted by ${ids.made_at} and will be deleted again.
+${lost.length} were missing without a deletion; the restore brings those back. If accounts were deleted by mistake, take them out of the SQL.`);
     process.stdout.write(afterRestoreSql(left));
   } else if (command === 'restore' && path && values.container) {
     await restore({ container, path: resolve(path) });

@@ -37,6 +37,7 @@ encrypted**: the service operator can technically read stored content. Never wri
 | Address of a suspended person (keyed hash) | Keep them from joining again | Database | 2 years after the suspension or their deletion, or until the suspension is lifted | Purge |
 | Child's data after consent is withdrawn | Allow a mistake to be undone | Database, no access | 30 days, then deleted at the next daily run | Purge |
 | Unused child account | Children's data may not be kept indefinitely | Database | 12 months without use | Purge |
+| Id of a deleted account (random) and the date, nothing else | So that restoring a backup does not bring deleted people back | Database, restricted | 35 days | Purge |
 | Sign-up without a profile | Finish joining | Auth | 24 hours | Purge |
 | Drafts | Writing | Phone only | Until sent, deleted or signed out | The person |
 | Sign-in service's own log: address, times, may hold IP addresses | Security | Auth | 30 days, or until the account is deleted | Purge |

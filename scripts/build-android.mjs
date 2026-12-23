@@ -2,7 +2,7 @@
 // Builds an installable Android app in Docker: npm run build:android:test -- [server address]
 // The default address is this computer as seen from the Android emulator.
 import { execSync, spawnSync } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -30,11 +30,17 @@ const docker = (...args) => {
   if (status !== 0) process.exit(status ?? 1);
 };
 
+// The build runs code of many packages and can reach the internet. It must not see secrets or letters.
+const hidden = readdirSync(root, { withFileTypes: true }).flatMap(({ name }) => {
+  if (['.pilot', 'backups', 'test-results'].includes(name)) return ['--mount', `type=tmpfs,destination=/src/${name}`];
+  return name.startsWith('.env') && name !== '.env.example' ? ['-v', `/dev/null:/src/${name}:ro`] : [];
+});
+
 mkdirSync(resolve(root, 'dist'), { recursive: true });
 docker('build', '-t', 'the-note-android', resolve(root, 'tools/android-build'));
 docker(
   'run', '--rm',
-  '-v', `${root}:/src:ro`, '-v', `${resolve(root, 'dist')}:/out`,
+  '-v', `${root}:/src:ro`, ...hidden, '-v', `${resolve(root, 'dist')}:/out`,
   '-v', 'the-note-android-work:/work', '-v', 'the-note-android-gradle:/root/.gradle',
   ...Object.entries(env).flatMap(([name, value]) => ['-e', `${name}=${value}`]),
   'the-note-android',

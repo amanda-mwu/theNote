@@ -9,10 +9,11 @@ import { useEffect, useMemo } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { CaptchaGate, useAppStart, usePreferences, useSession } from '@/data';
-import { usePendingInvite } from '@/features/people/pendingInvite';
+import { useKeepInvite, usePendingInvite } from '@/features/people/pendingInvite';
 import { setStartFlow, useSettledState, useStartFlow } from '@/features/start/flow';
 import { Opening } from '@/features/start/Opening';
-import { ErrorState, Screen, ToastProvider } from '@/ui/components';
+import { updateBlocks, UpdateNeeded } from '@/features/start/UpdateNeeded';
+import { ErrorState, PrivacyCover, Screen, ToastProvider } from '@/ui/components';
 import { routes } from '@/ui/routes';
 import { fontMap, ThemeProvider, useTheme } from '@/ui/theme';
 
@@ -20,6 +21,7 @@ SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 export default function RootLayout() {
   useAppStart();
+  useKeepInvite();
   const preferences = usePreferences();
   // If the fonts cannot be read the system font is used; the app must open anyway.
   const [loaded, fontError] = useFonts(fontMap);
@@ -36,6 +38,7 @@ export default function RootLayout() {
             <Navigation />
           </CaptchaGate>
         </ToastProvider>
+        <PrivacyCover />
       </ThemeProvider>
     </SafeAreaProvider>
   );
@@ -43,15 +46,16 @@ export default function RootLayout() {
 
 /** Screens that need an open account. A route that is not listed here is reachable by anyone. */
 const ACCOUNT_SCREENS = [
-  '(tabs)', 'letter/[id]', 'answer/[id]', 'practice', 'drafts', 'sent', 'person/[id]', 'add-person', 'stamps', 'personalize',
+  '(tabs)', 'letter/[id]', 'answer/[id]', 'practice', 'drafts', 'sent', 'person/[id]', 'just-for-you/[id]', 'add-person', 'stamps', 'personalize',
   'report', 'settings/index', 'settings/account', 'settings/devices', 'settings/appearance', 'settings/notifications',
   'settings/accessibility', 'settings/privacy', 'settings/blocked', 'settings/export', 'settings/delete', 'settings/reports',
+  'settings/email',
   'family/index', 'family/start', 'family/[id]/index', 'family/[id]/export', 'family/[id]/delete',
 ];
 
 function Navigation() {
   const { colors, isDark, reducedMotion } = useTheme();
-  const { state, needsTerms, error } = useSession();
+  const { state, needsTerms, error, updateNeeded } = useSession();
   const welcoming = useStartFlow((s) => s.welcoming);
 
   const settled = useSettledState();
@@ -70,6 +74,7 @@ function Navigation() {
 
   const bar = <StatusBar style={isDark ? 'light' : 'dark'} />;
   if (!settled || (state === 'loading' && error)) return <>{bar}<Opening /></>;
+  if (updateNeeded && updateBlocks(settled)) return <>{bar}<UpdateNeeded /></>;
   return (
     <NavigationTheme value={theme}>
       {bar}

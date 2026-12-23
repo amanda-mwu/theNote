@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import type { StampId } from '../../domain/catalog';
-import { Icon, STAMP_RATIO, StampArt } from '../../art';
+import { Icon, STAMP_RATIO, StampArt, StampShadow } from '../../art';
 import { TOUCH, useTheme } from '../theme';
 import { land, mix, phase, type OnHaptic } from './motion';
 import { Tap } from './Tap';
@@ -67,7 +67,10 @@ export function StampUnlock({ stamp, label, size = 148, celebrate = true, onHapt
       {celebrate && !reducedMotion ? Array.from({ length: 14 }, (_, i) => (
         <Petal key={i} p={petals} angle={(i / 14) * Math.PI * 2 + (i % 2) * 0.2} reach={size * (0.82 + (i % 3) * 0.12)} color={tints[i % tints.length] ?? colors.primary} size={size * (0.075 + (i % 2) * 0.025)} />
       )) : null}
-      <Animated.View style={[{ boxShadow: '0px 6px 18px rgba(48, 24, 36, 0.22)' }, style]}><StampArt id={stamp} size={size} /></Animated.View>
+      <Animated.View style={style}>
+        <View style={styles.shadow}><StampShadow size={size} /></View>
+        <StampArt id={stamp} size={size} />
+      </Animated.View>
     </View>
   );
 }
@@ -107,5 +110,6 @@ export function FavoriteButton({ value, onChange, onHaptic }: FavoriteButtonProp
 const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center', alignSelf: 'center' },
   petal: { position: 'absolute' },
+  shadow: { position: 'absolute', top: 3 },
   heart: { width: TOUCH, height: TOUCH, borderRadius: TOUCH / 2, alignItems: 'center', justifyContent: 'center' },
 });

@@ -7,9 +7,9 @@ export const inviteLink = (code: string) => `thenote://invite/${code}`;
 /** Two groups of five are easier to read out loud. */
 export const groupCode = (code: string) => `${code.slice(0, 5)}-${code.slice(5)}`;
 
-/** Accepts a typed code or a pasted link. Null when it cannot be an invitation code. */
+/** Accepts a typed code, a pasted link or the whole message around it. Null when it cannot be an invitation code. */
 export function readInviteCode(text: string): string | null {
-  const code = text.trim().replace(/^.*\/invite\//i, '').toUpperCase().replace(/[^0-9A-Z]/g, '');
+  const code = (/\/invite\/([0-9a-z-]+)/i.exec(text)?.[1] ?? text).toUpperCase().replace(/[^0-9A-Z]/g, '');
   return allowed.test(code) ? code : null;
 }
 

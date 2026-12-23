@@ -4,10 +4,10 @@ import { Linking, StyleSheet, View } from 'react-native';
 import { config } from '@/data';
 import { Icon, type IconName } from '@/art';
 import {
-  Banner, Card, Divider, Header, ListRow, Screen, SectionHeader, Skeleton, Text, useToast,
+  Banner, Card, Divider, Header, ListRow, Screen, SectionHeader, Skeleton, Tap, Text, useToast,
 } from '@/ui/components';
 import { openSite, type SitePage } from '@/ui/site';
-import { useTheme } from '@/ui/theme';
+import { TOUCH, useTheme } from '@/ui/theme';
 import { useBack } from '@/ui/useBack';
 
 export interface PageProps {
@@ -90,17 +90,42 @@ export const openPhoneSettings = (toast: ReturnType<typeof useToast>) =>
       toast.show({ message: 'We couldn’t open them from here. Look for The Note in your phone’s settings.', tone: 'error' }),
     );
 
+const NO_SITE = 'This test build has no website address.';
+function useOpenSite() {
+  const toast = useToast();
+  return async (page: SitePage) => {
+    if (await openSite(page)) return;
+    toast.show({ message: config.siteUrl ? 'We couldn’t open that page. Please try again.' : NO_SITE, tone: 'error' });
+  };
+}
+
 /** Opens a page of the public site. Development builds may not have one. */
 export function SiteRow({ page, title, icon }: { page: SitePage; title: string; icon?: IconName }) {
-  const toast = useToast();
-  if (!config.siteUrl) return <ListRow title={title} icon={icon} subtitle="This test build has no website address." />;
-  const open = async () => {
-    if (!(await openSite(page))) toast.show({ message: 'We couldn’t open that page. Please try again.', tone: 'error' });
-  };
-  return <ListRow title={title} icon={icon} accessibilityHint="Opens a web page" onPress={open} />;
+  const open = useOpenSite();
+  if (!config.siteUrl) return <ListRow title={title} icon={icon} subtitle={NO_SITE} />;
+  return <ListRow title={title} icon={icon} accessibilityHint="Opens a web page" onPress={() => void open(page)} />;
+}
+
+/** The same pages in one quiet line, for where they must be within reach but not in the way. */
+export function SiteLinks({ pages }: { pages: readonly { page: SitePage; title: string }[] }) {
+  const open = useOpenSite();
+  const { largeText } = useTheme();
+  return (
+    <View style={[styles.links, largeText ? styles.stacked : null]}>
+      {pages.map(({ page, title }) => (
+        <Tap key={page} accessibilityRole="link" accessibilityLabel={title} accessibilityHint="Opens a web page" onPress={() => void open(page)} style={styles.link}>
+          <Text variant="caption" tone="primary" align="center" style={styles.underline}>{title}</Text>
+        </Tap>
+      ))}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
+  links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 8 },
+  stacked: { flexDirection: 'column', alignItems: 'center' },
+  link: { minHeight: TOUCH, minWidth: TOUCH, paddingHorizontal: 6, justifyContent: 'center' },
+  underline: { textDecorationLine: 'underline' },
   waiting: { gap: 14 },
   section: { gap: 8 },
   points: { gap: 12 },

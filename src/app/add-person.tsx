@@ -96,7 +96,7 @@ function EnterCode() {
     <View style={styles.part}>
       <Text variant="heading">Someone gave you a code</Text>
       <TextField
-        label="Invitation code" helper="You can also paste the whole link." error={error}
+        label="Invitation code" helper="You can also paste the whole message." error={error}
         value={text}
         onChangeText={(value) => {
           setError(undefined);

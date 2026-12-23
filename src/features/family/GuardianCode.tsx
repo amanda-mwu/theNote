@@ -2,11 +2,11 @@ import { useState } from 'react';
 import { StyleSheet } from 'react-native';
 
 import { config, type Enrollment } from '@/data';
+import { PAIRING_CODE_LENGTH } from '@/domain/limits';
 import { Button, Card, CodeInput, Text } from '@/ui/components';
 
 import { Points, Problem, Rows, SiteRow } from '../settings/parts';
 
-const LENGTH = 6;
 /** The server stops accepting a code after this many wrong tries. */
 export const MAX_TRIES = 5;
 
@@ -65,17 +65,17 @@ export function GuardianCode({ guardian, wrong, busy, error, confirmLabel, onSub
   return (
     <>
       <Text>
-        {`Ask ${guardian.guardian_name} for the 6-digit code. They can see it in their app and tell you in person.`}
+        {`Ask ${guardian.guardian_name} for the ${PAIRING_CODE_LENGTH}-digit code. They can see it in their app and tell you in person.`}
       </Text>
       <CodeInput
-        label="Code from your parent" emailed={false} value={code} error={problem} disabled={busy}
+        label="Code from your parent" emailed={false} length={PAIRING_CODE_LENGTH} value={code} error={problem} disabled={busy}
         onChange={(next) => {
           setAnswered(wrong);
           setCode(next);
         }}
       />
       <Problem message={error} />
-      <Button label={confirmLabel} loading={busy} disabled={code.length < LENGTH} onPress={() => onSubmit(code)} />
+      <Button label={confirmLabel} loading={busy} disabled={code.length < PAIRING_CODE_LENGTH} onPress={() => onSubmit(code)} />
       <Card variant="sunken">
         <Text>
           Only use a code that your parent or guardian told you themselves. Did it come in a message, or from someone else? Then stop here.
