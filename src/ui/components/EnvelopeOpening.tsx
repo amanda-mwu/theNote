@@ -9,6 +9,7 @@ import {
 import { useTheme } from '../theme';
 import { mix, phase, type OnHaptic } from './motion';
 import { Tap } from './Tap';
+import { Text } from './Text';
 
 export interface EnvelopeOpeningProps {
   stationery: StationeryId;
@@ -21,6 +22,8 @@ export interface EnvelopeOpeningProps {
   hint?: string;
   /** Skip the envelope: for letters opened before. */
   initiallyOpen?: boolean;
+  /** Words under the closed envelope; tapping them opens it too. */
+  prompt?: string | undefined;
   /** Called on the first tap, before the animation: mark the letter as opened here. */
   onOpen?: (() => void) | undefined;
   /** Called when the letter is fully visible. */
@@ -37,7 +40,7 @@ const TOTAL = 1700;
  * A second tap finishes at once. With reduced motion the letter simply fades in.
  */
 export function EnvelopeOpening({
-  stationery, envelope, seal, children, label, hint = 'Opens the letter', initiallyOpen = false, onOpen, onOpened, onHaptic, width = 300,
+  stationery, envelope, seal, children, label, hint = 'Opens the letter', initiallyOpen = false, prompt, onOpen, onOpened, onHaptic, width = 300,
 }: EnvelopeOpeningProps) {
   const { reducedMotion, motion } = useTheme();
   const [stage, setStage] = useState<'closed' | 'opening' | 'open'>(initiallyOpen ? 'open' : 'closed');
@@ -88,17 +91,20 @@ export function EnvelopeOpening({
   return (
     <View style={styles.wrap}>
       <Animated.View style={scene}>
-        <Tap onPress={press} accessibilityLabel={label} accessibilityHint={hint} accessibilityState={{ busy: stage === 'opening' }} style={{ width, height: flapH + h, borderRadius: 12 }}>
-          <Animated.View style={[styles.layer, styles.fromBottom, openFlap]}><EnvelopeFlapOpen {...part} /></Animated.View>
-          <View style={[styles.layer, { top: flapH }]}>
-            <EnvelopeBack {...part} />
-            <Animated.View style={[styles.layer, { left: width * 0.06, top: h * 0.07 }, letter]}>
-              <StationerySwatch id={stationery} width={width * 0.88} height={h * 0.88} />
-            </Animated.View>
-            <View style={styles.layer}><EnvelopeFront {...part} /></View>
-            <Animated.View style={[styles.layer, styles.fromTop, closedFlap]}><EnvelopeFlapClosed {...part} /></Animated.View>
-            <Animated.View style={[styles.layer, { left: (width - sealSize) / 2, top: h * SEAL_Y - sealSize / 2 }, sealStyle]}><SealArt id={seal} size={sealSize} /></Animated.View>
+        <Tap onPress={press} accessibilityLabel={label} accessibilityHint={hint} accessibilityState={{ busy: stage === 'opening' }} style={styles.tap}>
+          <View style={{ width, height: flapH + h }}>
+            <Animated.View style={[styles.layer, styles.fromBottom, openFlap]}><EnvelopeFlapOpen {...part} /></Animated.View>
+            <View style={[styles.layer, { top: flapH }]}>
+              <EnvelopeBack {...part} />
+              <Animated.View style={[styles.layer, { left: width * 0.06, top: h * 0.07 }, letter]}>
+                <StationerySwatch id={stationery} width={width * 0.88} height={h * 0.88} />
+              </Animated.View>
+              <View style={styles.layer}><EnvelopeFront {...part} /></View>
+              <Animated.View style={[styles.layer, styles.fromTop, closedFlap]}><EnvelopeFlapClosed {...part} /></Animated.View>
+              <Animated.View style={[styles.layer, { left: (width - sealSize) / 2, top: h * SEAL_Y - sealSize / 2 }, sealStyle]}><SealArt id={seal} size={sealSize} /></Animated.View>
+            </View>
           </View>
+          {prompt && stage === 'closed' ? <Text tone="muted" align="center" style={styles.prompt}>{prompt}</Text> : null}
         </Tap>
       </Animated.View>
       {stage === 'opening' ? <Animated.View style={[styles.over, content]}>{children}</Animated.View> : null}
@@ -108,6 +114,8 @@ export function EnvelopeOpening({
 
 const styles = StyleSheet.create({
   wrap: { width: '100%', alignItems: 'center' },
+  tap: { alignItems: 'center', borderRadius: 12 },
+  prompt: { paddingVertical: 20 },
   full: { width: '100%' },
   layer: { position: 'absolute', top: 0, left: 0 },
   over: { position: 'absolute', top: 0, left: 0, right: 0, pointerEvents: 'none' },

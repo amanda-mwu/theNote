@@ -1,0 +1,8 @@
+appId: ${APP_ID}
+---
+- tapOn: "Home.*"
+- tapOn: "Settings"
+- scrollUntilVisible: { element: "Sign out" }
+- tapOn: "Sign out"
+- tapOn: { text: "Sign out", index: 0 }
+- extendedWaitUntil: { visible: "I have an account", timeout: 15000 }

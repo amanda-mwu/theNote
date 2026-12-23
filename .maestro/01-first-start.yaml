@@ -1,0 +1,44 @@
+# A new person: welcome pages, age before email, account, first look around.
+appId: ${APP_ID}
+tags: [start]
+---
+- launchApp: { clearState: true, clearKeychain: true }
+- extendedWaitUntil: { visible: "Some things are worth writing down.", timeout: 20000 }
+- takeScreenshot: { path: "shots/01-welcome" }
+- tapOn: "Skip the introduction"
+- tapOn: "Create an account"
+- extendedWaitUntil: { visible: "When were you born\\?", timeout: 5000 }
+- tapOn: "Mar.*"
+- tapOn: "Year"
+- inputText: "1994"
+- takeScreenshot: { path: "shots/01-age-keyboard" }
+- hideKeyboard
+- tapOn: "Continue"
+- extendedWaitUntil: { visible: "What’s your email\\?", timeout: 5000 }
+- evalScript: ${output.email = 'device-' + Date.now() + '@example.com'}
+- tapOn: "Email"
+- inputText: ${output.email}
+- hideKeyboard
+- tapOn: "Email me a code"
+- extendedWaitUntil: { visible: "Check your email", timeout: 15000 }
+- runScript: { file: helpers/code.js, env: { EMAIL: "${output.email}" } }
+- inputText: ${output.code}
+- extendedWaitUntil: { visible: "A little about you", timeout: 20000 }
+- tapOn: "Your name"
+- inputText: "Robin"
+- takeScreenshot: { path: "shots/01-profile-keyboard" }
+- hideKeyboard
+- tapOn: "Agree and continue"
+- extendedWaitUntil: { visible: "Choose the one that feels like you.", timeout: 5000 }
+- tapOn: "Fox"
+- tapOn: "Agree and continue"
+- extendedWaitUntil: { visible: "Welcome, Robin", timeout: 20000 }
+- takeScreenshot: { path: "shots/01-first-steps" }
+- tapOn: "Look around"
+- extendedWaitUntil: { visible: "Good (morning|afternoon|evening), Robin", timeout: 10000 }
+- assertVisible: "A little space for someone to surprise you.*"
+- takeScreenshot: { path: "shots/01-empty-home" }
+# Still signed in after the app was closed completely.
+- killApp
+- launchApp
+- extendedWaitUntil: { visible: "Good (morning|afternoon|evening), Robin", timeout: 15000 }

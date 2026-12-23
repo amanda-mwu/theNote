@@ -40,7 +40,6 @@ function Letter({ letter }: { letter: LocalLetter }) {
   // Decided once: marking it as opened must not cut the animation short.
   const [sealedAtFirst] = useState(isSealed(letter));
   const [visible, setVisible] = useState(!sealedAtFirst);
-  const [touched, setTouched] = useState(false);
 
   // An answer to one's own question counts as seen here. Only this account knows.
   const newAnswer = letter.mine && letter.answer !== null && letter.opened_at === null;
@@ -68,16 +67,14 @@ function Letter({ letter }: { letter: LocalLetter }) {
         <>
           <EnvelopeOpening
             stationery={letter.stationery} envelope={letter.envelope} seal={letter.seal} width={Math.min(300, width - 48)}
-            label={`${what} from ${name}. Sealed.`} hint="Opens it" onHaptic={haptic} 
+            label={`${what} from ${name}. Sealed.`} hint="Opens it" prompt="Tap to open, whenever you like." onHaptic={haptic}
             onOpen={() => {
-              setTouched(true);
               set({ opened: true });
             }}
             onOpened={() => setVisible(true)}
           >
             {content}
           </EnvelopeOpening>
-          {touched ? null : <Text tone="muted" align="center" style={styles.hint}>Tap to open, whenever you like.</Text>}
         </>
       ) : content}
     </Screen>
@@ -151,5 +148,4 @@ function Received({ letter, name }: { letter: LocalLetter; name: string }) {
 const styles = StyleSheet.create({
   letters: { gap: 18 },
   actions: { gap: 10, paddingTop: 6 },
-  hint: { paddingTop: 4 },
 });

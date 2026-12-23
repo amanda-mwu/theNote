@@ -16,7 +16,8 @@
     "moderation": "node scripts/moderation.mjs",
     "assets": "node scripts/build-assets.mjs",
     "check": "npm run typecheck && npm run lint && npm test",
-    "build:android:test": "node scripts/build-android.mjs"
+    "build:android:test": "node scripts/build-android.mjs",
+    "test:device": "node scripts/device-tests.mjs"
   },
   "dependencies": {
     "@expo-google-fonts/caveat": "^0.4.2",

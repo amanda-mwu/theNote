@@ -85,7 +85,7 @@ export default function Practice() {
       >
         {reminder}
         <EnvelopeOpening
-          {...style} width={Math.min(300, width - 48)} label="Practice letter from you. Sealed." hint="Opens it" onHaptic={haptic}
+          {...style} width={Math.min(300, width - 48)} label="Practice letter from you. Sealed." hint="Opens it" prompt="Tap to open, whenever you like." onHaptic={haptic}
           onOpened={() => setOpened(true)}
         >
           <LetterText
@@ -93,7 +93,6 @@ export default function Practice() {
             caption={letter.kind === 'question' ? `${me} asks` : 'Dear you'}
           />
         </EnvelopeOpening>
-        {opened ? null : <Text tone="muted" align="center">Tap to open, whenever you like.</Text>}
         {opened && letter.answer ? (
           <LetterText kind="answer" body={letter.answer.body} stationery={letter.answer.stationery} caption="You answered" signature={me} />
         ) : null}

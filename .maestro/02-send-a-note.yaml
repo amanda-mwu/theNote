@@ -1,0 +1,41 @@
+# Mina writes to Theo; Theo opens it on the same phone, so this also checks that accounts stay apart.
+appId: ${APP_ID}
+tags: [letters]
+---
+- launchApp: { clearState: true, clearKeychain: true }
+- extendedWaitUntil: { visible: "I have an account", timeout: 20000 }
+- runFlow: { file: helpers/sign-in.yaml, env: { EMAIL: "mina@example.com" } }
+- takeScreenshot: { path: "shots/02-home-mina" }
+- evalScript: ${output.words = 'Device test ' + Date.now()}
+- tapOn: "Write.*"
+- tapOn: "Who is it for\\?.*"
+- tapOn: "Theo.*"
+- tapOn: "Your note"
+- inputText: ${output.words}
+- takeScreenshot: { path: "shots/02-write-keyboard" }
+- hideKeyboard
+- tapOn: "Choose an envelope"
+- takeScreenshot: { path: "shots/02-envelope" }
+- tapOn: "Seal and send"
+- extendedWaitUntil: { visible: "Send this to Theo\\?", timeout: 5000 }
+- takeScreenshot: { path: "shots/02-confirm" }
+- doubleTapOn: "Send to Theo"
+- extendedWaitUntil: { visible: "Tucked away for Theo.", timeout: 15000 }
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: { path: "shots/02-sent" }
+- tapOn: "Done"
+- extendedWaitUntil: { visible: "Good (morning|afternoon|evening).*", timeout: 8000 }
+- runFlow: helpers/sign-out.yaml
+- runFlow: { file: helpers/sign-in.yaml, env: { EMAIL: "theo@example.com" } }
+- extendedWaitUntil: { visible: "A note from.*Mina.*", timeout: 15000 }
+- assertNotVisible: ".*${output.words}.*"
+- takeScreenshot: { path: "shots/02-home-theo" }
+- tapOn: { text: "A note from.*Mina.*", index: 0 }
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: { path: "shots/02-envelope-closed" }
+- tapOn: "Note from Mina.*Sealed\\."
+- extendedWaitUntil: { visible: ".*${output.words}.*", timeout: 8000 }
+- takeScreenshot: { path: "shots/02-letter" }
+# The double tap on "Send" made one letter, not two.
+- tapOn: "Back"
+- extendedWaitUntil: { visible: "Good (morning|afternoon|evening).*", timeout: 8000 }

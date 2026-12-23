@@ -71,7 +71,7 @@ export const EnvelopeCard = memo(function EnvelopeCard({
       <View style={[styles.body, { borderRadius: t.radii.sm, backgroundColor: c.base, borderColor: c.line }]}>
         {envelope === 'airmail' ? <><Airmail c={c} /><Airmail c={c} bottom /></> : null}
         <View style={styles.flap}>
-          <Svg width="100%" height="100%" viewBox="0 0 58 100" preserveAspectRatio="none">
+          <Svg width="100%" height="100%" viewBox="0 0 58 100" preserveAspectRatio="none" style={styles.flapArt}>
             <Path d={flap} fill={c.ink} opacity={0.1} transform="translate(1.5 0)" />
             <Path d={flap} fill={opened ? c.lining : c.flap} stroke={c.line} strokeWidth={1.3} />
             {opened ? <Path d="M0 9 38 44Q44 50 38 56L0 91Z" fill={t.stationery(stationery).paper} stroke={c.line} strokeWidth={0.8} /> : null}
@@ -105,6 +105,8 @@ const styles = StyleSheet.create({
   body: { flexDirection: 'row', minHeight: 122, borderWidth: 1, overflow: 'hidden' },
   airmail: { position: 'absolute', left: 0 },
   flap: { width: 58, justifyContent: 'center' },
+  // Out of the layout: on Android the drawing would otherwise stretch the card to the height of the screen.
+  flapArt: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
   seal: { position: 'absolute', left: 29, top: '50%', marginTop: -21 },
   words: { flex: 1, minWidth: 0, justifyContent: 'center', paddingLeft: 22, paddingVertical: 16, gap: 1 },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
