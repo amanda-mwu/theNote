@@ -1,0 +1,27 @@
+# Makes a new adult account called NAME and ends on Home. Leaves its address in output.email.
+appId: ${APP_ID}
+---
+- tapOn: "Skip the introduction"
+- tapOn: "Create an account"
+- tapOn: "Mar.*"
+- tapOn: "Year"
+- inputText: "1994"
+- hideKeyboard
+- tapOn: "Continue"
+- evalScript: ${output.email = 'device-' + Date.now() + '@example.com'}
+- tapOn: "Email"
+- inputText: ${output.email}
+- hideKeyboard
+- tapOn: "Email me a code"
+- extendedWaitUntil: { visible: "Check your email", timeout: 15000 }
+- runScript: { file: code.js, env: { EMAIL: "${output.email}" } }
+- inputText: ${output.code}
+- extendedWaitUntil: { visible: "A little about you", timeout: 20000 }
+- tapOn: "Your name"
+- inputText: ${NAME}
+- hideKeyboard
+- tapOn: "Fox"
+- tapOn: "Agree and continue"
+- extendedWaitUntil: { visible: "Look around", timeout: 20000 }
+- tapOn: "Look around"
+- extendedWaitUntil: { visible: "Good (morning|afternoon|evening), .*", timeout: 10000 }

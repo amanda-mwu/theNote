@@ -1,0 +1,30 @@
+# Not a test: opens the main screens and takes pictures. Set text size, theme or phone first. NAME prefixes the files.
+appId: ${APP_ID}
+tags: [tour]
+---
+- launchApp: { clearState: true, clearKeychain: true }
+- extendedWaitUntil: { visible: "Some things are worth writing down.", timeout: 20000 }
+- takeScreenshot: { path: "shots/${NAME}-welcome" }
+- runFlow: { file: helpers/sign-in.yaml, env: { EMAIL: "mina@example.com" } }
+- takeScreenshot: { path: "shots/${NAME}-home" }
+- tapOn: "Questions.*"
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: { path: "shots/${NAME}-questions" }
+- tapOn: "Archive.*"
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: { path: "shots/${NAME}-archive" }
+- tapOn: "People.*"
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: { path: "shots/${NAME}-people" }
+- tapOn: "Write.*"
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: { path: "shots/${NAME}-write" }
+- back
+- tapOn: "Home.*"
+- tapOn: "Stamp book"
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: { path: "shots/${NAME}-stamps" }
+- back
+- tapOn: "Settings"
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: { path: "shots/${NAME}-settings" }

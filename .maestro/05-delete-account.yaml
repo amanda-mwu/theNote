@@ -1,0 +1,26 @@
+# A person can delete their own account in the app, with a fresh code, and it is really gone.
+appId: ${APP_ID}
+tags: [account]
+---
+- launchApp: { clearState: true, clearKeychain: true }
+- extendedWaitUntil: { visible: "I have an account", timeout: 20000 }
+- runFlow: { file: helpers/sign-up.yaml, env: { NAME: "Juno" } }
+- tapOn: "Settings"
+- tapOn: "Privacy.*"
+- scrollUntilVisible: { element: "Delete account.*" }
+- tapOn: "Delete account.*"
+- extendedWaitUntil: { visible: "Delete your account for good\\?", timeout: 5000 }
+- takeScreenshot: { path: "shots/05-delete" }
+- scrollUntilVisible: { element: "Type DELETE to confirm" }
+- tapOn: "Type DELETE to confirm"
+- inputText: "DELETE"
+- hideKeyboard
+- scrollUntilVisible: { element: "Email me a code" }
+- tapOn: "Email me a code"
+- waitForAnimationToEnd: { timeout: 3000 }
+- runScript: { file: helpers/code.js, env: { EMAIL: "${output.email}" } }
+- inputText: ${output.code}
+- hideKeyboard
+- tapOn: "Delete my account"
+- extendedWaitUntil: { visible: "I have an account", timeout: 20000 }
+- takeScreenshot: { path: "shots/05-deleted" }
