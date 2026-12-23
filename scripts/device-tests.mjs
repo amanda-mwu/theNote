@@ -14,7 +14,7 @@ mkdirSync(join(out, 'shots'), { recursive: true });
 const flows = process.argv.slice(2);
 const { status } = spawnSync(
   `"${maestro}"`,
-  ['test', '-e', `APP_ID=${process.env.APP_ID ?? 'dev.thenote.app.preview'}`,
+  ['test', ...(process.env.NAME ? ['-e', `NAME=${process.env.NAME}`] : []), '-e', `APP_ID=${process.env.APP_ID ?? 'dev.thenote.app.preview'}`,
     ...(flows.length ? flows : ['.maestro']).map((f) => `"${resolve(root, f)}"`)],
   { cwd: out, stdio: 'inherit', shell: true, env: { ...process.env, MAESTRO_CLI_NO_ANALYTICS: '1' } },
 );
