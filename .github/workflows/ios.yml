@@ -1,0 +1,67 @@
+# Builds the iPhone app for Apple's simulator, unsigned, and opens it. Needs no Apple account. The standard Mac runners are
+# free while this repository is public; the job skips itself in a private one, where they cost money.
+name: iOS simulator
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [src/**, assets/**, app.config.ts, package-lock.json, .maestro/**, .github/workflows/ios.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    if: ${{ !github.event.repository.private }}
+    runs-on: macos-26
+    timeout-minutes: 75
+    env:
+      APP_VARIANT: preview
+      EXPO_PUBLIC_VARIANT: preview
+      EXPO_PUBLIC_SUPABASE_URL: http://127.0.0.1:55321
+      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_simulator_only
+      EXPO_PUBLIC_SUPPORT_EMAIL: support@example.com
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: xcodebuild -version && xcrun simctl list runtimes
+      - name: Native project and pods
+        run: npx expo prebuild --platform ios --no-install --clean && cd ios && pod install
+      - name: Build without signing
+        run: |
+          workspace=$(ls -d ios/*.xcworkspace)
+          xcodebuild -workspace "$workspace" -scheme "$(basename "$workspace" .xcworkspace)" -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 \
+            CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= > xcodebuild.log 2>&1 \
+            || { grep -E "error:|BUILD" xcodebuild.log | sort -u | head -40; exit 1; }
+          tail -3 xcodebuild.log
+      - name: Look inside the app
+        run: |
+          app=$(ls -d build/Build/Products/Release-iphonesimulator/*.app)
+          echo "APP=$app" >> "$GITHUB_ENV"
+          plutil -p "$app/Info.plist" | grep -E "CFBundleIdentifier|MinimumOSVersion|UsageDescription|ITSApp|NSAllows" || true
+          test -f "$app/PrivacyInfo.xcprivacy"
+          test -f "$app/main.jsbundle"
+          du -sh "$app"
+      - name: Open it
+        run: |
+          id=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print([d['udid'] for r in json.load(sys.stdin)['devices'].values() for d in r if d['name'].startswith('iPhone')][0])")
+          xcrun simctl boot "$id" && xcrun simctl bootstatus "$id" -b
+          xcrun simctl install "$id" "$APP"
+          xcrun simctl launch "$id" dev.thenote.app.preview
+          mkdir -p shots; sleep 25; xcrun simctl io "$id" screenshot shots/launch.png
+          xcrun simctl spawn "$id" launchctl list | grep dev.thenote.app.preview
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ios-simulator
+          path: |
+            shots
+            xcodebuild.log
+          retention-days: 7
