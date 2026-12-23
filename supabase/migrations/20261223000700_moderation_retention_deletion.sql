@@ -6,7 +6,7 @@ declare v_uid uuid := private.require_caller('suspended');
 begin
   perform private.require_recent_code();
   perform private.rate_hit(v_uid, 'export');
-  return jsonb_build_object(
+  return private.account_facts(v_uid) || jsonb_build_object(
     'exported_at', private.iso(now()),
     'account', private.account_json(v_uid),
     'terms_accepted_at', (select private.iso(terms_accepted_at) from private.profiles where id = v_uid),
@@ -121,7 +121,7 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
--- A held report survives purge and account deletion, together with the ids of the people in it.
+-- A held report survives purge and account deletion, together with the ids and addresses of the people in it.
 create function public.mod_set_legal_hold(p_report_id uuid, p_moderator text, p_hold boolean) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare r private.reports;
@@ -130,21 +130,24 @@ begin
   select * into r from private.reports where id = p_report_id for update;
   if r.id is null then raise exception 'not_found'; end if;
   if p_hold and r.held_at is null then
-    update private.reports set held_at = now(), held_reporter_id = reporter_id, held_reported_id = reported_id where id = r.id;
+    update private.reports set held_at = now(), held_reporter_id = reporter_id, held_reported_id = reported_id,
+      held_reporter_email = (select email from auth.users where id = reporter_id),
+      held_reported_email = (select email from auth.users where id = reported_id) where id = r.id;
   elsif not p_hold and r.held_at is not null then
     -- The law asks for at least one year.
     if r.held_at > now() - interval '1 year' then raise exception 'not_allowed'; end if;
-    update private.reports set held_at = null, held_reporter_id = null, held_reported_id = null where id = r.id;
+    update private.reports set held_at = null, held_reporter_id = null, held_reported_id = null,
+      held_reporter_email = null, held_reported_email = null where id = r.id;
   end if;
   perform private.log_action(p_moderator, case when p_hold then 'hold' else 'release_hold' end, r.id);
   return jsonb_build_object('ok', true);
 end $$;
 
 -- An appeal has no separate view, so reading the list is what gets logged.
-create function public.mod_list_appeals() returns jsonb
+create function public.mod_list_appeals(p_moderator text) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 begin
-  perform private.log_action('service_role', 'list_appeals');
+  perform private.log_action(p_moderator, 'list_appeals');
   return (select coalesce(jsonb_agg(jsonb_build_object('id', a.id, 'created_at', private.iso(a.created_at), 'kind', a.kind, 'text', a.body,
       'user', jsonb_build_object('id', p.id, 'display_name', p.display_name, 'age_band', private.band_now(p)))
       order by a.created_at), '[]')
@@ -166,7 +169,7 @@ begin
     update private.profiles set status = 'active' where id = v_user;
   elsif not p_uphold then
     select * into p from private.profiles where id = v_user;
-    -- A guardian may have enrolled the account since; then it is theirs to manage.
+    -- The person may have accepted a guardian since; then it is theirs to manage.
     if private.locked_by_signal(p) is not true then raise exception 'not_allowed'; end if;
     -- The band from before; if a birthday has passed since, the next call moves it on. Lookup stays off, and
     -- connections that ended stay ended.
@@ -253,12 +256,16 @@ begin
   get diagnostics n = row_count; v := v || jsonb_build_object('reports', n);
   delete from private.appeals where decided_at < now() - interval '180 days';
   get diagnostics n = row_count; v := v || jsonb_build_object('appeals', n);
+  delete from private.refused_addresses where created_at < now() - interval '2 years';
+  get diagnostics n = row_count; v := v || jsonb_build_object('refused_addresses', n);
+  delete from auth.audit_log_entries where created_at < now() - interval '30 days';
+  get diagnostics n = row_count; v := v || jsonb_build_object('auth_log', n);
   return v;
 end $$;
 
 grant execute on function public.export_my_data(), public.delete_my_account() to authenticated;
 grant execute on function public.mod_list_reports(text), public.mod_view_report(uuid, text), public.mod_act(uuid, text, text, text),
-  public.mod_set_legal_hold(uuid, text, boolean), public.mod_list_appeals(), public.mod_decide_appeal(uuid, text, boolean),
+  public.mod_set_legal_hold(uuid, text, boolean), public.mod_list_appeals(text), public.mod_decide_appeal(uuid, text, boolean),
   public.purge_expired() to service_role;
 
 notify pgrst, 'reload schema';

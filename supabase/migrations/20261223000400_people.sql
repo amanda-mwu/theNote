@@ -70,7 +70,7 @@ end $$;
 
 create function public.redeem_invitation(p_code text) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
-declare v_uid uuid := private.require_caller(); v_code text; i private.invitations; v_to uuid;
+declare v_uid uuid := private.require_caller(); v_code text; i private.invitations; v_to uuid; v_adult boolean; v_id uuid;
 begin
   perform private.rate_hit(v_uid, 'redeem');
   v_code := upper(regexp_replace(left(coalesce(p_code, ''), 100), '[-\s]', '', 'g'));
@@ -82,18 +82,24 @@ begin
   where id = i.id and used_at is null and revoked_at is null and expires_at > now();
   if not found then return private.soft_error('invalid_code'); end if;
 
+  -- Only a minor hears it, so that the app can explain and offer to cancel the request.
+  if (select age_band from private.profiles where id = v_uid) <> 'adult' then
+    select private.band_now(p) = 'adult' into v_adult from private.profiles p where p.id = i.inviter_id;
+  end if;
+
   -- Already connected: the code is used up and there is nothing to wait for.
   if exists (select 1 from private.connections c where c.user_a = least(v_uid, i.inviter_id)
              and c.user_b = greatest(v_uid, i.inviter_id) and c.ended_at is null) then
-    return jsonb_build_object('ok', true);
+    return jsonb_build_object('ok', true, 'request_id', null, 'other_is_adult', v_adult);
   end if;
   if not private.blocked_between(v_uid, i.inviter_id) and not exists (
     select 1 from private.requests r where r.from_id = v_uid and r.to_id = i.inviter_id and r.declined_at is null
       and r.cancelled_at is null and r.connected_at is null and r.expires_at > now()) then
     v_to := i.inviter_id;
   end if;
-  insert into private.requests (from_id, to_id, via, hint) values (v_uid, v_to, 'invitation', 'Invitation');
-  return jsonb_build_object('ok', true);
+  insert into private.requests (from_id, to_id, via, hint) values (v_uid, v_to, 'invitation', 'Invitation')
+  returning id into v_id;
+  return jsonb_build_object('ok', true, 'request_id', v_id, 'other_is_adult', v_adult);
 end $$;
 
 -- Locks both people and returns the request while it can still be decided.
@@ -155,21 +161,23 @@ end $$;
 
 -- Connections ----------------------------------------------------------------------------------
 
--- Ends a connection that belongs to p_owner (the caller, or a child whose guardian is calling).
-create function private.end_connection(p_owner uuid, p_id uuid) returns void
+create function private.end_connection(p_id uuid) returns void
 language plpgsql volatile set search_path = '' as $$
 declare c private.connections;
 begin
-  select * into c from private.connections where id = p_id and p_owner in (user_a, user_b);
-  if c.id is null then raise exception 'not_found'; end if;
+  select * into c from private.connections where id = p_id;
   perform private.lock_people(c.user_a, c.user_b);
-  update private.connections set ended_at = coalesce(ended_at, now()) where id = p_id;
+  update private.connections set ended_at = now() where id = p_id and ended_at is null;
 end $$;
 
 create function public.remove_connection(p_id uuid) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
+declare v_uid uuid := private.require_caller();
 begin
-  perform private.end_connection(private.require_caller(), p_id);
+  if not exists (select 1 from private.connections c where c.id = p_id and private.sees_connection(v_uid, c)) then
+    raise exception 'not_found';
+  end if;
+  perform private.end_connection(p_id);
   return jsonb_build_object('ok', true);
 end $$;
 
@@ -180,7 +188,7 @@ declare
 begin
   perform private.check_patch(p_patch, '{"nickname":"text?","label":"private.label?","label_custom":"text?",
     "color":"private.person_color?","favorite":"boolean","muted":"boolean","stationery":"private.stationery?"}');
-  if not exists (select 1 from private.connections where id = p_id and v_uid in (user_a, user_b)) then
+  if not exists (select 1 from private.connections c where c.id = p_id and private.sees_connection(v_uid, c)) then
     raise exception 'not_found';
   end if;
   insert into private.connection_prefs (owner_id, connection_id) values (v_uid, p_id) on conflict do nothing;
@@ -210,7 +218,7 @@ end $$;
 
 -- Blocking and reporting -----------------------------------------------------------------------
 
--- Someone the caller has met: through a connection, a letter, a block or a request. An incoming request shows
+-- Someone the caller can see: through a connection, a letter, a block or a request. An incoming request shows
 -- no user id, so its own id is accepted as well; otherwise a stranger could not be blocked or reported.
 create function private.known_person(p_user uuid, p_id uuid) returns uuid
 language plpgsql stable set search_path = '' as $$
@@ -219,7 +227,8 @@ begin
   select from_id into v from private.requests where id = p_id and to_id = p_user;
   if v is not null then return v; end if;
   if p_id = p_user then raise exception 'invalid_input'; end if;
-  if exists (select 1 from private.connections where user_a = least(p_user, p_id) and user_b = greatest(p_user, p_id))
+  if exists (select 1 from private.connections where user_a = least(p_user, p_id) and user_b = greatest(p_user, p_id)
+             and ended_at is null)
      or exists (select 1 from private.mailbox where owner_id = p_user and other_id = p_id and not removed)
      or exists (select 1 from private.blocks where blocker_id = p_user and blocked_id = p_id) then
     select id into v from private.profiles where id = p_id;
@@ -234,9 +243,16 @@ declare v_uid uuid := private.require_caller(); v_other uuid := private.known_pe
 begin
   perform private.lock_people(v_uid, v_other);
   if not exists (select 1 from private.profiles where id = v_other) then raise exception 'not_found'; end if;
-  insert into private.blocks (blocker_id, blocked_id) values (v_uid, v_other) on conflict do nothing;
   update private.connections set ended_at = now()
   where user_a = least(v_uid, v_other) and user_b = greatest(v_uid, v_other) and ended_at is null;
+  -- The name the caller knows: from the request they are looking at, or as it was when the connection ended.
+  insert into private.blocks (blocker_id, blocked_id, display_name, avatar)
+  select v_uid, v_other, coalesce(case when c.user_a = v_other then c.name_a else c.name_b end, p.display_name),
+    coalesce(case when c.user_a = v_other then c.avatar_a else c.avatar_b end, p.avatar)
+  from private.profiles p left join private.connections c
+    on c.user_a = least(v_uid, v_other) and c.user_b = greatest(v_uid, v_other) and p_user_id = v_other
+  where p.id = v_other
+  on conflict do nothing;
   -- Their request keeps looking pending to them; the caller's own request simply goes away.
   update private.requests set declined_at = now()
   where from_id = v_other and to_id = v_uid and declined_at is null and connected_at is null;

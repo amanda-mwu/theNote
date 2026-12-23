@@ -14,7 +14,9 @@ begin
   return jsonb_build_object(
     'connections', (
       select coalesce(jsonb_agg(jsonb_build_object(
-        'id', c.id, 'user_id', o.id, 'display_name', o.display_name, 'avatar', o.avatar,
+        'id', c.id, 'user_id', o.id,
+        'display_name', coalesce(case when c.user_a = p_user then c.name_b else c.name_a end, o.display_name),
+        'avatar', coalesce(case when c.user_a = p_user then c.avatar_b else c.avatar_a end, o.avatar),
         'active', c.ended_at is null, 'created_at', private.iso(c.created_at),
         'nickname', s.nickname, 'label', s.label, 'label_custom', s.label_custom, 'color', s.color,
         'favorite', coalesce(s.favorite, false), 'muted', coalesce(s.muted, false), 'stationery', s.stationery
@@ -22,8 +24,7 @@ begin
       from private.connections c
       join private.profiles o on o.id = case when c.user_a = p_user then c.user_b else c.user_a end
       left join private.connection_prefs s on s.connection_id = c.id and s.owner_id = p_user
-      where p_user in (c.user_a, c.user_b) and (c.ended_at is null or exists (
-        select 1 from private.mailbox m where m.owner_id = p_user and m.other_id = o.id and not m.removed))),
+      where p_user in (c.user_a, c.user_b) and private.sees_connection(p_user, c)),
     'requests_in', (
       select coalesce(jsonb_agg(jsonb_build_object(
         'id', r.id, 'display_name', o.display_name, 'avatar', o.avatar, 'created_at', private.iso(r.created_at),
@@ -40,9 +41,9 @@ begin
       where r.from_id = p_user and r.cancelled_at is null and r.connected_at is null and r.expires_at > now()),
     'blocked', (
       select coalesce(jsonb_agg(jsonb_build_object(
-        'user_id', o.id, 'display_name', o.display_name, 'avatar', o.avatar, 'blocked_at', private.iso(b.created_at)
-      ) order by b.created_at, o.id), '[]')
-      from private.blocks b join private.profiles o on o.id = b.blocked_id where b.blocker_id = p_user),
+        'user_id', b.blocked_id, 'display_name', b.display_name, 'avatar', b.avatar, 'blocked_at', private.iso(b.created_at)
+      ) order by b.created_at, b.blocked_id), '[]')
+      from private.blocks b where b.blocker_id = p_user),
     'guardian', (
       select jsonb_build_object('display_name', g.display_name, 'sharing_enabled', e.sharing_enabled)
       from private.enrollments e join private.profiles g on g.id = e.guardian_id
@@ -112,15 +113,34 @@ begin
   return private.account_json(private.require_caller());
 end $$;
 
+-- `enrollments` are guardians who would like to look after this account. The person agrees to one, or to none.
 create function public.my_status() returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
-declare v_uid uuid := private.require_user(); v_state text := private.account_state(v_uid); e private.enrollments;
+declare v_uid uuid := private.require_user(); v_state text := private.account_state(v_uid); v jsonb := '[]'::jsonb;
 begin
-  if v_state = 'child_enrolled' then e := private.waiting_enrollment(v_uid); end if;
-  return jsonb_build_object('state', v_state, 'display_name', e.display_name);
+  if v_state in ('child_enrolled', 'consent_required') then
+    select coalesce(jsonb_agg(jsonb_build_object('enrollment_id', e.id, 'guardian_name', g.display_name,
+      'display_name', e.display_name) order by e.created_at, e.id), '[]')
+    into v from private.open_enrollments(v_uid) e join private.profiles g on g.id = e.guardian_id;
+  end if;
+  return jsonb_build_object('state', v_state, 'enrollments', v,
+    'display_name', case when v_state = 'child_enrolled' then v #>> '{0,display_name}' end);
 end $$;
 
-create function public.create_profile(p_display_name text, p_avatar text, p_birth_month text, p_terms_version text)
+-- Locks the guardian and returns the enrolment if this person may still join it, so that a consent that is being
+-- withdrawn right now does not slip through.
+create function private.lock_enrollment(p_user uuid, p_enrollment uuid) returns private.enrollments
+language plpgsql volatile set search_path = '' as $$
+declare e private.enrollments;
+begin
+  select * into e from private.open_enrollments(p_user) where id = p_enrollment;
+  perform private.lock_people(p_user, e.guardian_id);
+  select * into e from private.open_enrollments(p_user) where id = p_enrollment;
+  return e;
+end $$;
+
+create function public.create_profile(p_display_name text, p_avatar text, p_birth_month text, p_terms_version text,
+  p_enrollment_id uuid default null)
 returns jsonb language plpgsql volatile security definer set search_path = '' as $$
 declare
   v_uid uuid := private.require_user();
@@ -134,11 +154,11 @@ begin
   v_age := private.band_for(p_birth_month, private.utc_day(now()));
 
   if v_age.band = 'child' then
-    e := private.waiting_enrollment(v_uid);
-    -- Locking the guardian keeps a consent that is being withdrawn right now from slipping through.
-    perform private.lock_people(e.guardian_id);
-    e := private.waiting_enrollment(v_uid);
+    e := private.lock_enrollment(v_uid, p_enrollment_id);
     if e.id is null then raise exception 'guardian_required'; end if;
+  elsif exists (select 1 from private.open_enrollments(v_uid)) then
+    -- A guardian says a child uses this address. Support sorts out mistakes.
+    raise exception 'guardian_required';
   end if;
 
   insert into private.profiles (id, display_name, avatar, age_band, band_changes_on, note_id, note_id_lookup, terms_version,
@@ -152,8 +172,28 @@ begin
   insert into private.preferences (user_id) values (v_uid);
   insert into private.mailbox_counters (owner_id) values (v_uid);
   insert into private.unlocked_stamps (user_id, stamp) select v_uid, stamp from private.stamps where giving_days = 0;
-  if v_age.band = 'child' then update private.enrollments set child_id = v_uid where id = e.id; end if;
+  if v_age.band = 'child' then
+    update private.enrollments set child_id = v_uid where id = e.id;
+    -- Purge does not lock guardians, so it may have removed the enrolment meanwhile.
+    if not found then raise exception 'guardian_required'; end if;
+  end if;
   return public.sync_account();
+end $$;
+
+-- A locked child account agrees to a guardian: after a store age signal, or when the last one left or withdrew.
+create function public.accept_guardian(p_enrollment_id uuid) returns jsonb
+language plpgsql volatile security definer set search_path = '' as $$
+declare v_uid uuid := private.require_caller('consent_required'); e private.enrollments;
+begin
+  e := private.lock_enrollment(v_uid, p_enrollment_id);
+  if private.account_state(v_uid) <> 'consent_required' then raise exception 'not_allowed'; end if;
+  if e.id is null then raise exception 'not_found'; end if;
+  -- An earlier guardian whose consent no longer counts makes room.
+  delete from private.enrollments where child_id = v_uid and ended_at is null;
+  update private.enrollments set child_id = v_uid where id = e.id;
+  if not found then raise exception 'not_found'; end if;
+  update private.profiles set consent_lost_at = null, had_guardian = true where id = v_uid;
+  return jsonb_build_object('ok', true);
 end $$;
 
 create function public.discard_signup() returns jsonb
@@ -266,7 +306,7 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
-grant execute on function public.sync_account(), public.my_status(), public.create_profile(text, text, text, text),
-  public.discard_signup(), public.accept_terms(text), public.update_profile(text, text), public.rotate_note_id(), public.set_note_id_lookup(boolean),
+grant execute on function public.sync_account(), public.my_status(), public.create_profile(text, text, text, text, uuid),
+  public.accept_guardian(uuid), public.discard_signup(), public.accept_terms(text), public.update_profile(text, text), public.rotate_note_id(), public.set_note_id_lookup(boolean),
   public.set_preferences(jsonb), public.dismiss_notice(uuid), public.list_sessions(), public.revoke_session(uuid), public.revoke_other_sessions()
   to authenticated;

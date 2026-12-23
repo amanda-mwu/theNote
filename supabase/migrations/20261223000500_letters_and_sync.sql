@@ -38,6 +38,19 @@ begin
   end if;
 end $$;
 
+-- Whether two people can write to each other now. Both must be locked. A suspended person receives nothing; the
+-- writer is told no more than after a removal.
+create function private.check_connected(p_user uuid, p_other uuid) returns void
+language plpgsql stable set search_path = '' as $$
+begin
+  if not exists (select 1 from private.connections
+                 where user_a = least(p_user, p_other) and user_b = greatest(p_user, p_other) and ended_at is null)
+     or private.blocked_between(p_user, p_other)
+     or not exists (select 1 from private.profiles where id = p_other and status = 'active') then
+    raise exception 'not_connected';
+  end if;
+end $$;
+
 create function public.send_letter(p_id uuid, p_kind text, p_connection_id uuid, p_body text,
   p_stationery text, p_envelope text, p_stamp text, p_seal text) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
@@ -69,15 +82,12 @@ begin
   perform private.lock_people(c.user_a, c.user_b);
   -- Read again: a removal, block, pause or account deletion may have finished while waiting.
   perform private.check_can_write(v_uid);
-  if not exists (select 1 from private.connections where id = c.id and ended_at is null)
-     or private.blocked_between(c.user_a, c.user_b) then
-    raise exception 'not_connected';
-  end if;
+  v_other := case when c.user_a = v_uid then c.user_b else c.user_a end;
+  perform private.check_connected(v_uid, v_other);
   if not exists (select 1 from private.unlocked_stamps where user_id = v_uid and stamp = p_stamp::private.stamp) then
     raise exception 'stamp_locked';
   end if;
 
-  v_other := case when c.user_a = v_uid then c.user_b else c.user_a end;
   v_now := clock_timestamp();
   insert into private.letters (id, kind, sender_id, recipient_id, body, stationery, envelope, stamp, seal, sent_at)
   values (p_id, p_kind::private.letter_kind, v_uid, v_other, v_body, p_stationery::private.stationery,
@@ -124,11 +134,7 @@ begin
   perform private.check_choice(p_stationery, 'private.stationery');
   perform private.check_content(v_body);
   perform private.check_can_write(v_uid);
-  if not exists (select 1 from private.connections where user_a = least(l.sender_id, v_uid)
-                 and user_b = greatest(l.sender_id, v_uid) and ended_at is null)
-     or private.blocked_between(l.sender_id, v_uid) then
-    raise exception 'not_connected';
-  end if;
+  perform private.check_connected(v_uid, l.sender_id);
   perform private.rate_hit(v_uid, 'answer');
   insert into private.answers (letter_id, author_id, body, stationery, answered_at)
   values (l.id, v_uid, v_body, p_stationery::private.stationery, clock_timestamp());

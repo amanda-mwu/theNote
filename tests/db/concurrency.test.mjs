@@ -85,7 +85,7 @@ test('two people redeem one code at once: one request', async () => {
   const [a, b, c] = await Promise.all([adult(), adult(), adult()]);
   const { code } = await rpc(a, 'create_invitation');
   const r = await race(b, (t) => t.rpc('redeem_invitation', { p_code: code }), c, (t) => t.rpc('redeem_invitation', { p_code: code }));
-  assert.deepEqual([r.first, r.error?.message], [{ ok: true }, 'invalid_code']);
+  assert.deepEqual([r.first.ok, r.error?.message], [true, 'invalid_code']);
   assert.equal((await account(a)).requests_in.length, 1);
 });
 

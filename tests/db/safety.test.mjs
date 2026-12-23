@@ -100,12 +100,13 @@ test('appeals: p_uphold true keeps the suspension, false lifts it', async () => 
   await act((await report(b, a)).id, 'suspend');
   const first = await rpc(a, 'submit_appeal', { p_text: 'first' });
   assert.deepEqual(await rpc(a, 'submit_appeal', { p_text: 'better words' }), first);
+  await fails('invalid_input', rpc('service_role', 'mod_list_appeals', { p_moderator: ' ' }));
   const t = await transaction();
   try {
     await t.as('service_role');
-    assert.equal((await t.rpc('mod_list_appeals')).find((x) => x.id === first.id).text, 'better words');
+    assert.equal((await t.rpc('mod_list_appeals', { p_moderator: 'maya' })).find((x) => x.id === first.id).text, 'better words');
     await t.admin();
-    assert.equal((await t.query(`select 1 from private.audit where action = 'list_appeals' and at >= now()`)).length, 1);
+    assert.equal((await t.query(`select 1 from private.audit where action = 'list_appeals' and moderator = 'maya' and at >= now()`)).length, 1);
   } finally { await t.rollback(); }
   const decide = (id, uphold) => rpc('service_role', 'mod_decide_appeal', { p_id: id, p_moderator: 'maya', p_uphold: uphold });
   await fails('invalid_input', decide(first.id, null));
@@ -211,11 +212,12 @@ test('a child who ever had a guardian cannot appeal, also after the guardian lef
     await fails('consent_required', appeal(who));
   }
 
-  // Enrolled while the appeal was waiting: the guardian decides from now on.
+  // Accepted a guardian while the appeal was waiting: the guardian decides from now on.
   const [a, parent] = [await adult('Aa'), await adult('Parent')];
   await signal(a, 10);
   const { id } = await appeal(a);
-  await rpc(parent, 'child_enroll', { p_consent_id: await grantedConsent(parent), p_email: a.email, p_display_name: 'Aa' });
+  const { enrollment_id } = await rpc(parent, 'child_enroll', { p_consent_id: await grantedConsent(parent), p_email: a.email, p_display_name: 'Aa' });
+  await rpc(a, 'accept_guardian', { p_enrollment_id: enrollment_id });
   assert.equal((await rpc(a, 'my_status')).state, 'active');
   await fails('not_allowed', decide(id, false));
   await decide(id, true);
@@ -233,9 +235,8 @@ test('purge waits for an open appeal, and looks again once it has the lock', asy
   await lapse(decided);
   await purge();
   assert.deepEqual([await exists('auth.users', open.id), await exists('auth.users', decided.id)], [true, false]);
-  // The appeal outlives the account, so the usual clean-up cannot find it.
+  // Nothing leads from the audit row to the person any more, so the usual clean-up cannot find it.
   await sql('delete from private.audit where appeal_id = $1', [closed]);
-  await sql('delete from private.appeals where id = $1', [closed]);
 
   await lapse(late);
   const t = await transaction();
@@ -331,8 +332,9 @@ test('a legal hold survives purge and account deletion, and lasts at least a yea
   await sql(`update private.audit set at = now() - interval '3 years' where report_id = any($1)`, [[held.id, plain.id]]);
   await purge();
   assert.deepEqual([await exists('private.reports', held.id), await exists('private.reports', plain.id)], [true, false]);
-  assert.deepEqual(await sql('select reported_id, held_reported_id, snapshot ->> $2 as body from private.reports where id = $1', [held.id, 'body']),
-    [{ reported_id: null, held_reported_id: a.id, body: 'evidence' }]);
+  assert.deepEqual(await sql(`select reported_id, held_reported_id, held_reported_email, held_reporter_email, snapshot ->> 'body' as body
+    from private.reports where id = $1`, [held.id]),
+  [{ reported_id: null, held_reported_id: a.id, held_reported_email: a.email, held_reporter_email: b.email, body: 'evidence' }]);
   assert.equal(await value('select count(*)::int from private.audit where report_id = $1', [held.id]), 3);
   assert.equal(await value('select count(*)::int from private.audit where report_id = $1', [plain.id]), 0);
 

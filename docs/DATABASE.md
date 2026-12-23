@@ -13,7 +13,7 @@ Postgres 17 on Supabase. What the functions do is in `CONTRACT.md`; this is how 
 | Migration | Topic |
 |---|---|
 | `…0100_schema` | Types, tables, constraints, indexes, limits |
-| `…0200_helpers_and_rls` | Caller check, ages, text, locks, rate limits, tombstone triggers, policies |
+| `…0200_helpers_and_rls` | Caller check, ages, text, triggers on the auth tables, locks, rate limits, tombstone triggers, policies |
 | `…0300_account` | Status, profile, preferences, sessions, `sync_account` |
 | `…0400_people` | Requests, invitations, connections, blocks, reports, appeals |
 | `…0500_letters_and_sync` | Sending, answering, private state, `sync_letters` |
@@ -22,7 +22,7 @@ Postgres 17 on Supabase. What the functions do is in `CONTRACT.md`; this is how 
 
 Main tables: `profiles`, `connections` (one row per pair, reused), `requests`, `letters` and `answers` (content), `mailbox` (one row
 per person per letter: private state or tombstone), `mailbox_counters`, `consents`, `enrollments`, `reports`,
-`appeals`, `notices`, `audit`.
+`appeals`, `refused_addresses`, `notices`, `audit`.
 `settings` is one row: environment, terms version, hashing key, consent provider.
 
 ## Access
@@ -33,8 +33,36 @@ per person per letter: private state or tombstone), `mailbox_counters`, `consent
 - `require_caller` runs first in every function: live `auth.sessions` row, profile, not suspended, consent for a child.
 - What must stay hidden is decided in `private.people_view`: a request without a real target has `to_id` null, and a declined or
   blocked one keeps showing as pending.
+- An ended connection keeps the name and picture both people had at that moment (`freeze_names`, on `connections`); a block keeps
+  them for the list of blocked people. Reconnecting shows the current ones again.
+- An ended connection the caller has no letters of is `not_found` everywhere (`sees_connection`), before and after purge. Any other
+  answer would show whether the other person kept the letters.
+- An enrolment is only an offer. The account holder links it, with `create_profile` or `accept_guardian`; nothing else does.
 - `redeem_invitation` returns its failure with HTTP status 400 instead of raising it, so that the attempt stays counted.
   `supabase-js` shows an ordinary error. **Direct SQL callers get the error object as a value.**
+
+## The auth service
+Supabase Auth writes to the same database and has its own public endpoints, whatever our functions allow. Triggers on `auth.users` hold
+for all of them, for the dashboard and for SQL:
+
+| Trigger | Does |
+|---|---|
+| `no_password` | Blanks the password on every insert and update, except for the review account |
+| `keep_refused` | Keeps the hashed address of a suspended person who is deleted, so that it cannot sign up again |
+| `forget_users` | Removes the person's rows from `auth.audit_log_entries` |
+
+`postgres` may create triggers on `auth.users` but not drop or disable them, so a later migration changes the function instead.
+After restoring into another project, check that all three exist: they belong to the `auth` schema, which dumps usually leave out.
+
+**Review account** (app store reviewers cannot read a mailbox). Sign up with a code and create the profile in the app, then run in the
+SQL editor, with a long random password:
+
+```sql
+update auth.users set raw_app_meta_data = raw_app_meta_data || '{"review": true}',
+  encrypted_password = extensions.crypt('<password>', extensions.gen_salt('bf')) where email = '<address>';
+```
+Its password then signs in, and for 10 minutes counts as a fresh code. End it by removing the flag, which also clears the password:
+`update auth.users set raw_app_meta_data = raw_app_meta_data - 'review' where email = '<address>';`
 
 ## Locks
 Always in this order: rate limit (advisory, per person and action) → people (`profiles` rows by id, `private.lock_people`) → request,
@@ -68,11 +96,13 @@ Measured locally with 10,000 letters: 50 pages of 200 in about 0.6–1.2 s (medi
 | Child account without valid consent | 30 days, but not while an appeal is open |
 | Child account without any use | 12 months since last sign-in or session refresh |
 | Consent record | 3 years after it ended |
-| Closed reports, decided appeals | 180 days |
+| Closed reports, decided appeals | 180 days; appeals also with the account |
+| Hashed address of a suspended person | 2 years after the suspension or the deletion, or when the suspension is lifted |
+| Auth's own log | 30 days, or with the account |
 | Audit | 2 years |
 | Notice (warning) | When the person dismisses it |
 
-A legal hold keeps the report, its snapshot, its audit rows and the ids of both people. It cannot be lifted within a year.
+A legal hold keeps the report, its snapshot, its audit rows, and the ids and addresses of both people (`held_…` columns). It cannot be lifted within a year.
 
 ## Alerts
 A `child_safety` report adds a row (id, reason, time) to `private.report_alerts`. Point the `report-alert` webhook at inserts into
@@ -82,7 +112,7 @@ A `child_safety` report adds a row (id, reason, time) to `private.report_alerts`
 An appeal is against a suspension or against an account locked by a store age signal (`appeals.kind`), one open at a time for each.
 The second kind is only for accounts no guardian ever enrolled (`profiles.had_guardian`). The first signal that lowers an account keeps
 the band it had. Deciding with `p_uphold = false` restores it and sets `ignores_age_signal`. Lookup stays off, and connections that
-ended stay ended. If a guardian enrolled the account in the meantime, the appeal can only be upheld.
+ended stay ended. If the person accepted a guardian in the meantime, the appeal can only be upheld.
 
 ## Content filter
 `private.blocked_phrases` holds a short list of severe threats and commands. Text is folded first (case, accents, full-width letters,
@@ -100,8 +130,10 @@ Add phrases in a migration, already folded; a constraint checks that.
 reverses the change; for damaged data restore a backup. Take one before any migration that deletes or rewrites rows.
 
 `seed.sql` switches the environment to `development`, which makes test consent count. Never run it, or `db push --include-seed`,
-against a hosted project. Migrations alone give `production`.
+against a hosted project. It refuses when any account outside `@example.com` exists, but an empty hosted project would not stop it.
+Migrations alone give `production`.
 
 ## Tests
 `npm run test:db` needs the running local stack. Files create their own people and can run together. They refuse any
-host but this machine. `auth.test.mjs` signs up over HTTP with real emailed codes; the rest set the API's roles and claims in SQL.
+host but this machine. `auth.test.mjs` and `security.test.mjs` go through the auth service over HTTP with real emailed codes; the rest set
+the API's roles and claims in SQL.

@@ -94,10 +94,11 @@ test('nobody gets anything without signing in', async () => {
 test('an enrolled child can sign up; signing out ends the token', async () => {
   const guardian = await adult('Guardian');
   const email = address();
-  await rpc(guardian, 'child_enroll', { p_consent_id: await grantedConsent(guardian), p_email: email, p_display_name: 'Kit' });
+  const { enrollment_id } = await rpc(guardian, 'child_enroll', { p_consent_id: await grantedConsent(guardian), p_email: email, p_display_name: 'Kit' });
   const c = await signIn(email, { age_band: 'child' });
-  assert.deepEqual((await c.rpc('my_status')).data, { state: 'child_enrolled', display_name: 'Kit' });
-  const profile = { p_display_name: 'Kit', p_avatar: 'fox', p_birth_month: born(12), p_terms_version: TERMS };
+  assert.deepEqual((await c.rpc('my_status')).data, { state: 'child_enrolled', display_name: 'Kit',
+    enrollments: [{ enrollment_id, guardian_name: 'Guardian', display_name: 'Kit' }] });
+  const profile = { p_display_name: 'Kit', p_avatar: 'fox', p_birth_month: born(12), p_terms_version: TERMS, p_enrollment_id: enrollment_id };
   assert.equal((await c.rpc('create_profile', profile)).data.profile.age_band, 'child');
   const token = (await c.auth.getSession()).data.session.access_token;
   await c.auth.signOut();

@@ -79,6 +79,7 @@ create function public.consent_start(p_notice_version text) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare v_uid uuid := private.require_adult(); s private.settings; v_id uuid; v_mode text;
 begin
+  perform private.rate_hit(v_uid, 'consent');
   select * into s from private.settings;
   insert into private.consents (guardian_id, notice_version)
   values (v_uid, private.clean_line(p_notice_version, 50)) returning id into v_id;
@@ -229,7 +230,12 @@ create function public.child_remove_connection(p_child_id uuid, p_connection_id 
 language plpgsql volatile security definer set search_path = '' as $$
 declare v_uid uuid := private.require_adult(); e private.enrollments := private.my_child(v_uid, p_child_id);
 begin
-  perform private.end_connection(e.child_id, p_connection_id);
+  -- Only what the guardian sees, which is never an ended one: whether the child kept its letters stays private.
+  if not exists (select 1 from private.connections
+                 where id = p_connection_id and e.child_id in (user_a, user_b) and ended_at is null) then
+    raise exception 'not_found';
+  end if;
+  perform private.end_connection(p_connection_id);
   return jsonb_build_object('ok', true);
 end $$;
 
@@ -253,6 +259,20 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
+-- What the auth service and moderation hold about someone, for exports.
+create function private.account_facts(p_user uuid) returns jsonb
+language sql stable set search_path = '' as $$
+  select jsonb_build_object(
+    'email', (select email from auth.users where id = p_user),
+    'sessions', (select coalesce(jsonb_agg(jsonb_build_object('created_at', private.iso(s.created_at),
+        'last_used_at', private.iso(coalesce(s.refreshed_at at time zone 'UTC', s.updated_at, s.created_at)),
+        'user_agent', s.user_agent, 'ip', host(s.ip)) order by s.created_at), '[]')
+      from auth.sessions s where s.user_id = p_user),
+    'appeals', (select coalesce(jsonb_agg(jsonb_build_object('id', a.id, 'created_at', private.iso(a.created_at),
+        'kind', a.kind, 'text', a.body, 'status', a.status, 'decided_at', private.iso(a.decided_at)) order by a.created_at), '[]')
+      from private.appeals a where a.user_id = p_user))
+$$;
+
 -- What the service holds about the child, and what the child wrote. Letters by other people stay out.
 create function public.child_export(p_child_id uuid) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
@@ -262,7 +282,7 @@ begin
   perform private.require_recent_code();
   perform private.rate_hit(v_uid, 'export');
   v := private.account_json(e.child_id);
-  return jsonb_build_object('exported_at', private.iso(now()),
+  return private.account_facts(e.child_id) || jsonb_build_object('exported_at', private.iso(now()),
     'profile', v -> 'profile', 'preferences', v -> 'preferences', 'connections', v -> 'connections', 'stamps', v -> 'stamps',
     'letters', (
       select coalesce(jsonb_agg(jsonb_build_object('id', l.id, 'kind', l.kind, 'to_id', l.recipient_id, 'body', l.body,
@@ -331,9 +351,10 @@ create function app.before_user_created(event jsonb) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare v_band text := event #>> '{user,user_metadata,age_band}'; v_email text := event #>> '{user,email}';
 begin
-  if v_band in ('teen', 'adult') or (v_band = 'child' and exists (
+  if not exists (select 1 from private.refused_addresses where email_hash = private.email_hash(v_email))
+    and (v_band in ('teen', 'adult') or (v_band = 'child' and exists (
     select 1 from private.enrollments where email_hash = private.email_hash(v_email)
-      and child_id is null and ended_at is null and private.consent_counts(consent_id)))
+      and child_id is null and ended_at is null and private.consent_counts(consent_id))))
   then
     return '{}'::jsonb;
   end if;

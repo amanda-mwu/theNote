@@ -93,7 +93,8 @@ test('invitations: one use, not one’s own, not revoked, not expired; every fai
   assert.deepEqual((await account(a)).invitations.map((i) => Object.keys(i).sort()), [['created_at', 'expires_at', 'id']]);
 
   await fails('invalid_code', redeem(a, one.code));
-  assert.deepEqual(await redeem(b, `${one.code.slice(0, 5).toLowerCase()}-${one.code.slice(5)} `), { ok: true });
+  const reply = await redeem(b, `${one.code.slice(0, 5).toLowerCase()}-${one.code.slice(5)} `);
+  assert.deepEqual(reply, { ok: true, request_id: (await account(b)).requests_out[0].id, other_is_adult: true });
   assert.deepEqual((await account(b)).requests_out.map((r) => r.hint), ['Invitation']);
   assert.equal((await account(a)).connections.length, 0, 'the inviter still has to accept');
   await fails('invalid_code', redeem(c, one.code));
@@ -127,10 +128,13 @@ test('a blocked person who redeems a code learns nothing', async () => {
   const codes = [await rpc(a, 'create_invitation'), await rpc(a, 'create_invitation')];
   const results = [];
   for (const [i, who] of [blocked, other].entries()) {
-    results.push([await rpc(who, 'redeem_invitation', { p_code: codes[i].code }), await seen(who)]);
+    const { request_id, ...reply } = await rpc(who, 'redeem_invitation', { p_code: codes[i].code });
+    assert.equal(request_id, (await account(who)).requests_out[0].id);
+    results.push([reply, await seen(who)]);
     await fails('invalid_code', rpc(who, 'redeem_invitation', { p_code: codes[i].code }));
   }
   assert.deepEqual(results[0], results[1]);
+  assert.deepEqual(results[0][0], { ok: true, other_is_adult: null });
   assert.equal((await account(a)).requests_in.length, 1);
 });
 

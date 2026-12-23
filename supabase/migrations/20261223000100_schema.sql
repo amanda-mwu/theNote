@@ -67,7 +67,8 @@ create table private.rate_limits (
 );
 insert into private.rate_limits values
   ('letter', '1 hour', 60), ('letter', '1 day', 200), ('answer', '1 hour', 60), ('note_id_request', '1 day', 10),
-  ('redeem', '1 hour', 10), ('invitation', '1 day', 10), ('report', '1 day', 20), ('export', '1 day', 5);
+  ('redeem', '1 hour', 10), ('invitation', '1 day', 10), ('report', '1 day', 20), ('export', '1 day', 5),
+  ('consent', '1 day', 10);
 
 create table private.blocked_phrases (phrase text primary key);
 
@@ -139,7 +140,12 @@ create table private.connections (
   user_b uuid not null references private.profiles (id) on delete cascade,
   created_at timestamptz not null default now(),
   ended_at timestamptz,
+  -- How each of them looked when it ended; the other one keeps seeing that. Written by a trigger.
+  name_a text, avatar_a private.avatar,
+  name_b text, avatar_b private.avatar,
   check (user_a < user_b),
+  check ((ended_at is null) = (name_a is null) and (ended_at is null) = (avatar_a is null)
+     and (ended_at is null) = (name_b is null) and (ended_at is null) = (avatar_b is null)),
   unique (user_a, user_b)
 );
 create index connections_b on private.connections (user_b);
@@ -162,6 +168,9 @@ create index connection_prefs_connection on private.connection_prefs (connection
 create table private.blocks (
   blocker_id uuid not null references private.profiles (id) on delete cascade,
   blocked_id uuid not null references private.profiles (id) on delete cascade,
+  -- As the blocker last knew them.
+  display_name text not null,
+  avatar private.avatar not null,
   created_at timestamptz not null default now(),
   primary key (blocker_id, blocked_id),
   check (blocker_id <> blocked_id)
@@ -312,11 +321,22 @@ create table private.reports (
   held_at timestamptz,
   held_reporter_id uuid,
   held_reported_id uuid,
-  check (held_at is not null or (held_reporter_id is null and held_reported_id is null)),
+  held_reporter_email text,
+  held_reported_email text,
+  check (held_at is not null or (held_reporter_id is null and held_reported_id is null
+    and held_reporter_email is null and held_reported_email is null)),
   check ((status = 'closed') = (closed_at is not null))
 );
 create index reports_reporter on private.reports (reporter_id);
 create index reports_reported on private.reports (reported_id);
+
+-- Addresses of suspended people, as keyed hashes: they cannot leave and sign up again. Kept for two years.
+create table private.refused_addresses (
+  email_hash bytea primary key,
+  user_id uuid references private.profiles (id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create index refused_addresses_user on private.refused_addresses (user_id);
 
 -- One row for each new child_safety report, without content. The report-alert webhook listens here and not on
 -- `reports`, because a webhook sends the whole row.
@@ -328,7 +348,7 @@ create table private.report_alerts (
 
 create table private.appeals (
   id uuid primary key default gen_random_uuid(),
-  user_id uuid references private.profiles (id) on delete set null,
+  user_id uuid not null references private.profiles (id) on delete cascade,
   -- Against a suspension, or against an account locked by a store age signal.
   kind text not null check (kind in ('suspension', 'age')),
   body text not null check (char_length(body) between 1 and private.max_length('reportDetails')),

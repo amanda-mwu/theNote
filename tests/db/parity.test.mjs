@@ -94,4 +94,10 @@ test('the app and the database clean and count text alike', async () => {
     const server = await value('select private.clean_text($1, 5)', [s]).catch((e) => e.message);
     assert.equal(server, local, JSON.stringify(s));
   }
+  // The database cannot hold these, and refuses the whole request; the app takes them out before sending.
+  for (const s of ['a\u0000b', '\ud83dab', 'ab\udd8a', '\ud83d\u0000\udd8aab', 'a\u{1F98A}b']) {
+    const local = text.cleanText(s);
+    assert.ok(local.isWellFormed() && !local.includes('\u0000'));
+    assert.equal(await value('select private.clean_text($1, 5)', [local]), local, JSON.stringify(s));
+  }
 });

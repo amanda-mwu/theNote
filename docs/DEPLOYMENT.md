@@ -6,6 +6,7 @@ Nothing here has been run yet: it needs the owner's accounts. Use two hosted pro
 1. Create the project in a US region. Copy the project ref, URL and publishable key.
 2. `supabase login`, `supabase link --project-ref <ref>`, `supabase db push`. **Never** add `--include-seed`: the seed switches on test consent.
 3. Check: `select environment from private.settings` returns `production`.
+   Also run the check of the sign-in protections in `RECOVERY.md`.
 4. Dashboard › Authentication:
    - Email provider on, confirmations on, code length 6, expiry 600 seconds. Paste `supabase/templates/code.html` into **every**
      email template, so that no mail ever contains a sign-in link.

@@ -16,6 +16,7 @@ export const TERMS = '2026-12-1';
 const tag = `t${randomUUID().slice(0, 8)}`;
 const users = new Set();
 const consents = new Set();
+const testAddresses = new Set();
 /** Addresses used to sign up over HTTP; whoever got an account is removed at the end. */
 export const emails = new Set();
 
@@ -26,9 +27,10 @@ after(async () => {
        or appeal_id in (select id from private.appeals where user_id = any($1))`, [ids]);
   for (const { id } of await sql('select id from private.consents where guardian_id = any($1)', [ids])) consents.add(id);
   await pool.query('delete from private.reports where reporter_id = any($1) or reported_id = any($1) or held_reported_id = any($1)', [ids]);
-  await pool.query('delete from private.appeals where user_id = any($1)', [ids]);
   await pool.query('delete from auth.users where id = any($1) or email = any($2)', [ids, [...emails]]);
   await pool.query('delete from private.consents where id = any($1)', [[...consents]]);
+  const addresses = [...emails, ...testAddresses];
+  await pool.query('delete from private.refused_addresses where email_hash in (select private.email_hash(e) from unnest($1::text[]) e)', [addresses]);
   await pool.end();
 });
 
@@ -47,6 +49,7 @@ export function born(age, monthsAgo = 6) {
 export async function signUp(name = 'user') {
   const user = { id: uuid(), session: uuid(), email: `${tag}-${name}-${uuid().slice(0, 8)}@example.com`, amr: null };
   users.add(user.id);
+  testAddresses.add(user.email);
   await sql(
     `insert into auth.users (instance_id, id, aud, role, email, email_confirmed_at, last_sign_in_at, created_at, updated_at)
      values ('00000000-0000-0000-0000-000000000000', $1, 'authenticated', 'authenticated', $2, now(), now(), now(), now())`,
@@ -138,8 +141,8 @@ export const denied = (promise) => assert.rejects(promise, (e) => {
   return true;
 });
 
-export const createProfile = (user, name, birthMonth) =>
-  rpc(user, 'create_profile', { p_display_name: name, p_avatar: 'fox', p_birth_month: birthMonth, p_terms_version: TERMS });
+export const createProfile = (user, name, birthMonth, enrollment = null) => rpc(user, 'create_profile',
+  { p_display_name: name, p_avatar: 'fox', p_birth_month: birthMonth, p_terms_version: TERMS, p_enrollment_id: enrollment });
 
 export async function person(name = 'Adult', age = 30) {
   const user = await signUp(name.toLowerCase().replaceAll(' ', ''));
@@ -160,7 +163,7 @@ export async function child(guardian, name = 'Child') {
   const user = await signUp(name.toLowerCase());
   const consent = await grantedConsent(guardian);
   const { enrollment_id } = await rpc(guardian, 'child_enroll', { p_consent_id: consent, p_email: user.email, p_display_name: name });
-  await createProfile(user, name, born(12));
+  await createProfile(user, name, born(12), enrollment_id);
   return { ...user, consent, enrollment: enrollment_id };
 }
 

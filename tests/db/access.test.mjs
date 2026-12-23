@@ -34,7 +34,7 @@ async function callWithNulls(who, fn) {
 
 test('the public functions are exactly the ones in the contract', () => {
   assert.deepEqual(functions.map((f) => f.name), [
-    'accept_request', 'accept_terms', 'apply_age_signal', 'block_user', 'cancel_request', 'child_create_invitation',
+    'accept_guardian', 'accept_request', 'accept_terms', 'apply_age_signal', 'block_user', 'cancel_request', 'child_create_invitation',
     'child_decide_request', 'child_delete', 'child_enroll', 'child_export', 'child_remove_connection', 'child_revoke_consent',
     'child_set_sharing', 'consent_record', 'consent_start', 'consent_status', 'consent_test_approve', 'create_invitation',
     'create_profile', 'decline_request', 'delete_my_account', 'discard_signup', 'dismiss_notice', 'export_my_data', 'list_sessions', 'mod_act',
@@ -149,7 +149,7 @@ test('someone without a profile, suspended, or without consent is stopped in eve
     [bad, 'suspended', { my_status: 'ok', discard_signup: 'profile_exists', create_profile: 'profile_exists', submit_appeal: 'empty_text',
       export_my_data: 'reauth_required', delete_my_account: 'reauth_required' }],
     [kid, 'consent_required', { my_status: 'ok', discard_signup: 'profile_exists', create_profile: 'profile_exists',
-      report: 'not_found', apply_age_signal: 'invalid_input' }],
+      report: 'not_found', apply_age_signal: 'invalid_input', accept_guardian: 'not_found' }],
   ];
   for (const [who, code, exceptions] of cases) {
     for (const fn of functions.filter((f) => !SERVICE_ONLY.includes(f.name))) {
@@ -232,6 +232,7 @@ test('other people’s ids are useless in every function that takes one', async 
     ['cancel_request', { p_id: incoming }, 'not_found'],
     ['revoke_invitation', { p_id: invitation.id }, 'not_found'],
     ['revoke_session', { p_session_id: ana.session }, 'not_found'],
+    ['accept_guardian', { p_enrollment_id: kid.enrollment }, 'not_allowed'],
     ['block_user', { p_user_id: ana.id }, 'not_found'],
     ['report', { p_user_id: ana.id, p_letter_id: note.id, p_reason: 'spam' }, 'not_found'],
     ['consent_status', { p_consent_id: consent }, 'not_found'],

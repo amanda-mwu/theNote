@@ -17,3 +17,7 @@
 - After a restore, sync positions can go backwards. Raise every mailbox counter above its old value or have all sessions sign in again
   (`delete from auth.sessions`), which makes phones download from the start.
 - Practise a restore into a scratch project before launch and every quarter. **Not yet practised on a hosted project.**
+- **Check the sign-in protections after a restore or move.** Triggers on `auth.users` can be missing in the new project, and one of them blocks
+  account takeover by password. This must list three rows:
+  `select tgname from pg_trigger where tgrelid = 'auth.users'::regclass and not tgisinternal;`
+  Then try to sign up with a password over the API and to sign in with it: the second step must fail.

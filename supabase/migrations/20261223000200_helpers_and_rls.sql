@@ -238,6 +238,30 @@ language sql stable set search_path = '' as $$
                                                  or (blocker_id = p_two and blocked_id = p_one))
 $$;
 
+-- However a connection ends, both people keep seeing the name and picture the other had at that moment. A later
+-- display name would be a way to go on writing, and to go on watching.
+create function private.freeze_names() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if new.ended_at is null then
+    new.name_a := null; new.avatar_a := null; new.name_b := null; new.avatar_b := null;
+  elsif old.ended_at is null then
+    select display_name, avatar into new.name_a, new.avatar_a from private.profiles where id = new.user_a;
+    select display_name, avatar into new.name_b, new.avatar_b from private.profiles where id = new.user_b;
+  end if;
+  return new;
+end $$;
+create trigger freeze_names before update on private.connections for each row execute function private.freeze_names();
+
+-- Whether this person's app shows the connection. An ended one is shown while they have letters of it. One they
+-- cannot see is `not_found`; anything else would tell whether the other person still has letters.
+create function private.sees_connection(p_user uuid, c private.connections) returns boolean
+language sql stable set search_path = '' as $$
+  select coalesce(p_user in (c.user_a, c.user_b) and (c.ended_at is null or exists (
+    select 1 from private.mailbox m where m.owner_id = p_user and not m.removed
+      and m.other_id = case when c.user_a = p_user then c.user_b else c.user_a end)), false)
+$$;
+
 create function private.connect(p_one uuid, p_two uuid) returns void
 language plpgsql volatile set search_path = '' as $$
 begin
@@ -304,39 +328,26 @@ begin
   end loop;
 end $$;
 
--- The enrolment waiting for this person's verified email address, if any.
-create function private.waiting_enrollment(p_user uuid) returns private.enrollments
+-- Enrolments with valid consent for this person's verified address that nobody has joined yet. They are only
+-- offers: the person has to choose one (create_profile, accept_guardian).
+create function private.open_enrollments(p_user uuid) returns setof private.enrollments
 language sql stable set search_path = '' as $$
   select e.* from auth.users u
   join private.enrollments e on e.email_hash = private.email_hash(u.email)
   where u.id = p_user and u.email_confirmed_at is not null and e.child_id is null and e.ended_at is null
     and e.guardian_id <> p_user and private.consent_counts(e.consent_id)
-  order by e.created_at limit 1
+  order by e.created_at, e.id
 $$;
 
 create function private.account_state(p_user uuid) returns text
 language plpgsql volatile set search_path = '' as $$
-declare p private.profiles; e private.enrollments;
+declare p private.profiles;
 begin
   perform private.update_band(p_user);
   select * into p from private.profiles where id = p_user;
-  if p.id is null then
-    e := private.waiting_enrollment(p_user);
-    return case when e.id is null then 'needs_profile' else 'child_enrolled' end;
-  end if;
-  -- A child whose account exists without a guardian (a store age signal, or a guardian who left) is linked
-  -- to the guardian who enrols their address now.
-  if p.age_band = 'child' and not exists (select 1 from private.enrollments where child_id = p_user and ended_at is null) then
-    e := private.waiting_enrollment(p_user);
-    if e.id is not null then
-      perform private.lock_people(p_user, e.guardian_id);
-      e := private.waiting_enrollment(p_user);
-      update private.enrollments set child_id = p_user where id = e.id
-        and not exists (select 1 from private.enrollments where child_id = p_user and ended_at is null);
-      if found then update private.profiles set consent_lost_at = null, had_guardian = true where id = p_user; end if;
-    end if;
-  end if;
   return case
+    when p.id is null and exists (select 1 from private.open_enrollments(p_user)) then 'child_enrolled'
+    when p.id is null then 'needs_profile'
     when p.status = 'suspended' then 'suspended'
     when p.age_band = 'child' and not private.child_has_consent(p_user) then 'consent_required'
     else 'active' end;
@@ -367,19 +378,78 @@ begin
   return v;
 end $$;
 
--- An email code entered within the last ten minutes, as recorded in the signed token.
+-- The store reviewers' account, the only one that may have a password. Only an administrator can set this.
+create function private.is_review(p_app_meta_data jsonb) returns boolean
+language sql immutable set search_path = '' as $$ select coalesce(p_app_meta_data -> 'review' = 'true'::jsonb, false) $$;
+
+-- An email code entered within the last ten minutes, as recorded in the signed token. For the review account its
+-- password counts as well.
 create function private.require_recent_code() returns void
 language plpgsql stable set search_path = '' as $$
-declare v_amr jsonb := auth.jwt() -> 'amr'; v_ok boolean;
+declare
+  v_amr jsonb := auth.jwt() -> 'amr'; v_ok boolean;
+  v_review boolean := (select private.is_review(raw_app_meta_data) from auth.users where id = private.caller_id());
 begin
   if jsonb_typeof(v_amr) = 'array' then
-    select bool_or(case when a ->> 'method' = 'otp' and jsonb_typeof(a -> 'timestamp') = 'number'
+    select bool_or(case when (a ->> 'method' = 'otp' or (a ->> 'method' = 'password' and v_review))
+        and jsonb_typeof(a -> 'timestamp') = 'number'
       then to_timestamp((a ->> 'timestamp')::double precision)
            between now() - interval '10 minutes' and now() + interval '1 minute' end)
     into v_ok from jsonb_array_elements(v_amr) a;
   end if;
   if v_ok is not true then raise exception 'reauth_required'; end if;
 end $$;
+
+-- The auth service -----------------------------------------------------------------------------
+-- It shares this database and lets anyone set a password, for any address before its owner joins. These triggers
+-- hold whichever way it, the dashboard or an administrator writes.
+
+create function private.no_password() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not private.is_review(new.raw_app_meta_data) then new.encrypted_password := ''; end if;
+  return new;
+end $$;
+create trigger no_password before insert or update on auth.users for each row execute function private.no_password();
+
+-- Keeps the address of a suspended person refused, however the account is deleted.
+create function private.before_user_deleted() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if old.email is not null and exists (select 1 from private.profiles where id = old.id and status = 'suspended') then
+    insert into private.refused_addresses (email_hash, user_id) values (private.email_hash(old.email), old.id)
+    on conflict (email_hash) do update set created_at = now();
+  end if;
+  return old;
+end $$;
+create trigger keep_refused before delete on auth.users for each row execute function private.before_user_deleted();
+
+-- The auth service logs addresses and never removes them.
+create function private.after_users_deleted() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  delete from auth.audit_log_entries l using gone g
+  where g.id::text in (l.payload ->> 'actor_id', l.payload #>> '{traits,user_id}')
+     or lower(g.email) in (lower(l.payload ->> 'actor_username'), lower(l.payload #>> '{traits,user_email}'));
+  return null;
+end $$;
+create trigger forget_users after delete on auth.users
+  referencing old table as gone for each statement execute function private.after_users_deleted();
+
+create function private.after_status_changed() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if new.status = 'suspended' then
+    insert into private.refused_addresses (email_hash, user_id)
+    select private.email_hash(email), new.id from auth.users where id = new.id and email is not null
+    on conflict (email_hash) do update set user_id = excluded.user_id, created_at = now();
+  else
+    delete from private.refused_addresses where user_id = new.id;
+  end if;
+  return null;
+end $$;
+create trigger status_changed after update of status on private.profiles
+  for each row when (old.status is distinct from new.status) execute function private.after_status_changed();
 
 -- An enrolment that disappears, for whatever reason, ends its consent; the consent record stays.
 create function private.after_enrollments_deleted() returns trigger
