@@ -17,3 +17,6 @@
 | 13 | QR codes carry an invitation link; the phone's own camera reads them | No camera permission needed |
 | 14 | Age 12 stays fully built but unusable in production until a live consent provider is configured | The server accepts only live consent there; the owner decides when to open it |
 | 15 | Store age signals may only lower an age band | State laws require using them; a signal must never unlock more |
+| 16 | A child's side enters a pairing code the guardian tells them in person | A name and a partly hidden address can be imitated by a stranger |
+| 17 | A keyed hash of a locked child's address is kept for 12 months after leaving | Otherwise deleting the account lifts the age lock. **The owner should confirm the period before age 12 opens** |
+| 18 | Cloudflare Turnstile as CAPTCHA, optional through configuration | Slows down testing addresses for accounts; needed before launch on the hosted server |

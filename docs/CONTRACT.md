@@ -170,3 +170,18 @@ Report snapshots and audit rows survive without a link to the profile for the do
 - The trigger on `auth.users` also blanks phone numbers. Enrolling the same address again never extends the 30 days.
 - `delete_my_account` also works while `consent_required` (fresh code needed), so a locked or released person can always leave.
 - `suspend` on a report whose subject left also suspends an account that already came back under the stored address.
+
+## Third security round (2026-12-23); replaces earlier wording where it differs
+- **Pairing code.** `child_enroll` also returns `pairing_code`: 6 digits, shown only to the guardian, who tells the child in person. The guardian can read
+  it again in `my_status` (`children[]`, only while the enrolment waits) and replace it with `child_new_pairing_code(p_enrollment_id)`.
+  `create_profile` (new last parameter `p_pairing_code`) and `accept_guardian(p_enrollment_id, p_pairing_code)` need it for a child. A wrong code gives
+  `wrong_code` as a returned value that stays counted; after 5 wrong tries the enrolment needs a new code. The code is never in what the child's side
+  receives and is stored only as long as the enrolment waits. `guardian_email_hint` stays as extra help.
+- **Leaving does not lift an age lock.** When an account that is in the child band or locked by an age signal is deleted by its holder or purged, a keyed hash of
+  its address is kept for 12 months. Signing up with it as teen or adult gives `guardian_required` in `create_profile`. Enrolment by a guardian still
+  works. A guardian's own deletion of the child's account keeps no hash. An accepted age appeal removes it.
+- `report` locks both people and answers `not_found` if the other one is being deleted. The address kept with a `child_safety` report follows a later change of address.
+- `accept_request` repeated on an accepted request answers the same for a suspended and a removed contact.
+- A guardian who is not an adult any more can still call `child_release` and `child_delete`; a suspended one can call `child_release`.
+- **CAPTCHA.** With `EXPO_PUBLIC_CAPTCHA_SITE_KEY` set (Cloudflare Turnstile), the app gets a token before every code request and password sign-in and passes it as
+  `captchaToken`. A refused token is shown as an error, never as "code sent".
