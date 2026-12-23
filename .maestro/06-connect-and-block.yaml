@@ -1,0 +1,49 @@
+# Two new people connect with an invitation link, write, and one blocks the other. The blocked one can't tell.
+appId: ${APP_ID}
+tags: [people]
+---
+- launchApp: { clearState: true, clearKeychain: true }
+- extendedWaitUntil: { visible: "I have an account", timeout: 20000 }
+- runFlow: { file: helpers/sign-up.yaml, env: { NAME: "Noor" } }
+- evalScript: ${output.noor = output.email}
+- tapOn: "Add someone"
+- tapOn: "Make an invitation"
+- extendedWaitUntil: { visible: "Your invitation", timeout: 10000 }
+- takeScreenshot: { path: "shots/06-invitation" }
+- copyTextFrom: "Code( [0-9A-Z]){10}"
+- evalScript: ${output.invite = maestro.copiedText.replace(/^Code/, '').replace(/[^0-9A-Z]/g, '')}
+- tapOn: "Back"
+- runFlow: helpers/sign-out.yaml
+- runFlow: { file: helpers/sign-up.yaml, env: { NAME: "Wren" } }
+- evalScript: ${output.wren = output.email}
+# The link opens the app and asks first. It never connects by itself.
+- openLink: ${"thenote://invite/" + output.invite}
+- extendedWaitUntil: { visible: "Connect with the person who gave you this code\\?", timeout: 10000 }
+- takeScreenshot: { path: "shots/06-link" }
+- tapOn: "Send request"
+- extendedWaitUntil: { visible: "Your request is on its way", timeout: 10000 }
+- back
+- runFlow: helpers/sign-out.yaml
+- runFlow: { file: helpers/sign-in.yaml, env: { EMAIL: "${output.noor}" } }
+- tapOn: "People.*"
+- extendedWaitUntil: { visible: "Accept", timeout: 10000 }
+- tapOn: "Accept"
+- runFlow:
+    when: { visible: "Do you know this person in real life\\?" }
+    commands: [{ tapOn: "Yes.*" }]
+- extendedWaitUntil: { visible: "Your people", timeout: 10000 }
+- tapOn: "Wren.*"
+- scrollUntilVisible: { element: "Block Wren" }
+- tapOn: "Block Wren"
+- extendedWaitUntil: { visible: "Block Wren\\?", timeout: 5000 }
+- takeScreenshot: { path: "shots/06-block" }
+- tapOn: { text: "Block.*", index: -1 }
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: { path: "shots/06-blocked" }
+- tapOn: "Home.*"
+- runFlow: helpers/sign-out.yaml
+- runFlow: { file: helpers/sign-in.yaml, env: { EMAIL: "${output.wren}" } }
+- tapOn: "People.*"
+- waitForAnimationToEnd: { timeout: 2000 }
+- assertNotVisible: ".*[Bb]lock.*"
+- takeScreenshot: { path: "shots/06-other-side" }
