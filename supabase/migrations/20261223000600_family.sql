@@ -259,6 +259,7 @@ language plpgsql volatile security definer set search_path = '' as $$
 declare v_uid uuid := private.require_adult(); e private.enrollments := private.my_child(v_uid, p_child_id); v jsonb;
 begin
   if e.child_id is null then raise exception 'not_found'; end if;
+  perform private.require_recent_code();
   perform private.rate_hit(v_uid, 'export');
   v := private.account_json(e.child_id);
   return jsonb_build_object('exported_at', private.iso(now()),
@@ -278,6 +279,7 @@ create function public.child_delete(p_child_id uuid) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare v_uid uuid := private.require_adult(); e private.enrollments := private.my_child(v_uid, p_child_id);
 begin
+  perform private.require_recent_code();
   if e.child_id is not null then
     perform private.delete_account(e.child_id);
   else
@@ -301,9 +303,11 @@ begin
 
   perform private.lock_with_related(array[v_uid]);
   select * into p from private.profiles where id = v_uid;
-  if v_band < p.age_band then
+  if v_band < p.age_band and not p.ignores_age_signal then
     -- The real birthday is unknown: assume the stated age was reached today.
     update private.profiles set age_band = v_band, note_id = null, note_id_lookup = false,
+      band_before_signal = coalesce(band_before_signal, age_band),
+      changes_on_before_signal = case when band_before_signal is null then band_changes_on else changes_on_before_signal end,
       band_changes_on = private.utc_day(now()) + make_interval(years => (case v_band when 'child' then 13 else 18 end) - p_max_age)
     where id = v_uid;
     -- Only an adult can be a guardian.

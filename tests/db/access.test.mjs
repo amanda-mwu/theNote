@@ -37,7 +37,7 @@ test('the public functions are exactly the ones in the contract', () => {
     'accept_request', 'accept_terms', 'apply_age_signal', 'block_user', 'cancel_request', 'child_create_invitation',
     'child_decide_request', 'child_delete', 'child_enroll', 'child_export', 'child_remove_connection', 'child_revoke_consent',
     'child_set_sharing', 'consent_record', 'consent_start', 'consent_status', 'consent_test_approve', 'create_invitation',
-    'create_profile', 'decline_request', 'delete_my_account', 'discard_signup', 'export_my_data', 'list_sessions', 'mod_act',
+    'create_profile', 'decline_request', 'delete_my_account', 'discard_signup', 'dismiss_notice', 'export_my_data', 'list_sessions', 'mod_act',
     'mod_decide_appeal', 'mod_list_appeals', 'mod_list_reports', 'mod_set_legal_hold', 'mod_view_report', 'my_status', 'purge_expired',
     'redeem_invitation', 'remove_connection', 'report', 'request_by_note_id', 'revoke_invitation', 'revoke_other_sessions',
     'revoke_session', 'rotate_note_id', 'send_answer', 'send_letter', 'set_connection_prefs', 'set_letter_state', 'set_note_id_lookup',
@@ -146,7 +146,8 @@ test('someone without a profile, suspended, or without consent is stopped in eve
 
   const cases = [
     [fresh, 'no_profile', { my_status: 'ok', discard_signup: 'ok', create_profile: 'invalid_input' }],
-    [bad, 'suspended', { my_status: 'ok', discard_signup: 'profile_exists', create_profile: 'profile_exists', submit_appeal: 'empty_text' }],
+    [bad, 'suspended', { my_status: 'ok', discard_signup: 'profile_exists', create_profile: 'profile_exists', submit_appeal: 'empty_text',
+      export_my_data: 'reauth_required', delete_my_account: 'reauth_required' }],
     [kid, 'consent_required', { my_status: 'ok', discard_signup: 'profile_exists', create_profile: 'profile_exists',
       report: 'not_found', apply_age_signal: 'invalid_input' }],
   ];
@@ -163,7 +164,7 @@ test('tables: anon is refused, signed-in people cannot write and see only their 
   await setState(ben, note.id, { favorite: true });
   const tables = (await sql(`select relname from pg_class where relnamespace = 'private'::regnamespace and relkind = 'r'`)).map((r) => r.relname);
   const readable = { profiles: 'id = $1', preferences: 'user_id = $1', giving_days: 'user_id = $1', unlocked_stamps: 'user_id = $1',
-    invitations: 'inviter_id = $1', reports: 'reporter_id = $1', mailbox: 'owner_id = $1', letters: 'recipient_id = $1 or sender_id = $1',
+    invitations: 'inviter_id = $1', notices: 'user_id = $1', reports: 'reporter_id = $1', mailbox: 'owner_id = $1', letters: 'recipient_id = $1 or sender_id = $1',
     answers: 'letter_id is not null' };
   for (const table of tables) {
     for (const who of ['anon', 'service_role']) {

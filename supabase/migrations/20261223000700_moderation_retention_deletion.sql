@@ -2,7 +2,7 @@
 
 create function public.export_my_data() returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
-declare v_uid uuid := private.require_caller();
+declare v_uid uuid := private.require_caller('suspended');
 begin
   perform private.require_recent_code();
   perform private.rate_hit(v_uid, 'export');
@@ -39,7 +39,7 @@ end $$;
 
 create function public.delete_my_account() returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
-declare v_uid uuid := private.require_caller();
+declare v_uid uuid := private.require_caller('suspended');
 begin
   perform private.require_recent_code();
   perform private.delete_account(v_uid);
@@ -105,6 +105,10 @@ begin
     -- What the reported person wrote: their letter, or only their answer to the reporter's question.
     delete from private.letters where id = r.letter_id and sender_id = r.reported_id;
     delete from private.answers where letter_id = r.letter_id and author_id = r.reported_id;
+  elsif p_action = 'warn' then
+    -- They see that there is a warning, never the note. Someone who has left cannot be warned.
+    if r.reported_id is null then raise exception 'not_found'; end if;
+    insert into private.notices (user_id) values (r.reported_id);
   elsif p_action = 'suspend' then
     update private.profiles set status = 'suspended' where id = r.reported_id;
     if not found then raise exception 'not_found'; end if;
@@ -141,29 +145,54 @@ create function public.mod_list_appeals() returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 begin
   perform private.log_action('service_role', 'list_appeals');
-  return (select coalesce(jsonb_agg(jsonb_build_object('id', a.id, 'created_at', private.iso(a.created_at), 'text', a.body,
+  return (select coalesce(jsonb_agg(jsonb_build_object('id', a.id, 'created_at', private.iso(a.created_at), 'kind', a.kind, 'text', a.body,
       'user', jsonb_build_object('id', p.id, 'display_name', p.display_name, 'age_band', private.band_now(p)))
       order by a.created_at), '[]')
     from private.appeals a join private.profiles p on p.id = a.user_id where a.status = 'open');
 end $$;
 
--- p_uphold = true: the suspension stands. false: it is lifted.
+-- p_uphold = true: the suspension, or the age restriction, stands. false: it is lifted.
 create function public.mod_decide_appeal(p_id uuid, p_moderator text, p_uphold boolean) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
-declare v_user uuid;
+declare v_user uuid; a private.appeals; p private.profiles;
 begin
   if p_uphold is null then raise exception 'invalid_input'; end if;
-  select user_id into v_user from private.appeals where id = p_id and status = 'open';
+  select user_id into v_user from private.appeals where id = p_id;
   perform private.lock_people(v_user);
-  update private.appeals set status = case when p_uphold then 'suspension_upheld' else 'suspension_lifted' end, decided_at = now()
-  where id = p_id and status = 'open';
-  if not found then raise exception 'not_found'; end if;
-  if not p_uphold then update private.profiles set status = 'active' where id = v_user; end if;
-  perform private.log_action(p_moderator, case when p_uphold then 'uphold_suspension' else 'lift_suspension' end, null, p_id);
+  select * into a from private.appeals where id = p_id and status = 'open' for update;
+  if a.id is null then raise exception 'not_found'; end if;
+
+  if not p_uphold and a.kind = 'suspension' then
+    update private.profiles set status = 'active' where id = v_user;
+  elsif not p_uphold then
+    select * into p from private.profiles where id = v_user;
+    -- A guardian may have enrolled the account since; then it is theirs to manage.
+    if private.locked_by_signal(p) is not true then raise exception 'not_allowed'; end if;
+    -- The band from before; if a birthday has passed since, the next call moves it on. Lookup stays off, and
+    -- connections that ended stay ended.
+    update private.profiles set age_band = p.band_before_signal, band_changes_on = p.changes_on_before_signal,
+      note_id = case when p.band_before_signal = 'adult' then private.new_note_id() end,
+      band_before_signal = null, changes_on_before_signal = null, consent_lost_at = null, ignores_age_signal = true
+    where id = v_user;
+  end if;
+  update private.appeals set status = case when p_uphold then 'upheld' else 'lifted' end, decided_at = now() where id = a.id;
+  perform private.log_action(p_moderator, (case when p_uphold then 'uphold_' else 'lift_' end) || a.kind, null, a.id);
   return jsonb_build_object('ok', true);
 end $$;
 
 -- Retention --------------------------------------------------------------------------------------
+
+-- Child accounts 30 days after consent was lost, or 12 months after their last use. Not while an appeal is open.
+create function private.children_to_purge() returns uuid[]
+language sql stable set search_path = '' as $$
+  select array_agg(p.id) from private.profiles p join auth.users u on u.id = p.id
+  where p.age_band = 'child' and private.band_now(p) = 'child'
+    and not exists (select 1 from private.appeals a where a.user_id = p.id and a.status = 'open')
+    and ((p.consent_lost_at < now() - interval '30 days' and not private.child_has_consent(p.id))
+      or greatest(p.created_at, u.last_sign_in_at, (
+          select max(coalesce(s.refreshed_at at time zone 'UTC', s.updated_at, s.created_at)) from auth.sessions s where s.user_id = p.id)
+        ) < now() - interval '12 months')
+$$;
 
 -- Run daily. The periods are promised in docs/PRIVACY.md; change both together.
 create function public.purge_expired() returns jsonb
@@ -176,14 +205,11 @@ begin
   update private.profiles p set consent_lost_at = now()
   where p.age_band = 'child' and p.consent_lost_at is null and private.band_now(p) = 'child'
     and not private.child_has_consent(p.id);
-  select array_agg(p.id) into v_ids from private.profiles p join auth.users u on u.id = p.id
-  where p.age_band = 'child' and private.band_now(p) = 'child' and (
-    (p.consent_lost_at < now() - interval '30 days' and not private.child_has_consent(p.id))
-    or greatest(p.created_at, u.last_sign_in_at,
-        (select max(coalesce(s.refreshed_at at time zone 'UTC', s.updated_at, s.created_at)) from auth.sessions s where s.user_id = p.id)
-      ) < now() - interval '12 months');
+  v_ids := private.children_to_purge();
   if v_ids is not null then
     perform private.lock_with_related(v_ids);
+    -- Asked again under the lock: an appeal or a new consent may have come in.
+    v_ids := array(select unnest(v_ids) intersect select unnest(private.children_to_purge()));
     foreach v_id in array v_ids loop perform private.delete_account(v_id); end loop;
   end if;
   v := v || jsonb_build_object('child_accounts', coalesce(cardinality(v_ids), 0));

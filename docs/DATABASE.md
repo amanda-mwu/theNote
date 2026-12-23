@@ -21,7 +21,8 @@ Postgres 17 on Supabase. What the functions do is in `CONTRACT.md`; this is how 
 | `…0700_moderation_retention_deletion` | Export, deletion, moderation, `purge_expired` |
 
 Main tables: `profiles`, `connections` (one row per pair, reused), `requests`, `letters` and `answers` (content), `mailbox` (one row
-per person per letter: private state or tombstone), `mailbox_counters`, `consents`, `enrollments`, `reports`, `audit`.
+per person per letter: private state or tombstone), `mailbox_counters`, `consents`, `enrollments`, `reports`,
+`appeals`, `notices`, `audit`.
 `settings` is one row: environment, terms version, hashing key, consent provider.
 
 ## Access
@@ -64,17 +65,24 @@ Measured locally with 10,000 letters: 50 pages of 200 in about 0.6–1.2 s (medi
 | Rate counters | 7 days |
 | Sign-up without a profile | 24 hours after the last sign-in |
 | Enrolment nobody used, undecided consent | 30 days |
-| Child account without valid consent | 30 days |
+| Child account without valid consent | 30 days, but not while an appeal is open |
 | Child account without any use | 12 months since last sign-in or session refresh |
 | Consent record | 3 years after it ended |
 | Closed reports, decided appeals | 180 days |
 | Audit | 2 years |
+| Notice (warning) | When the person dismisses it |
 
 A legal hold keeps the report, its snapshot, its audit rows and the ids of both people. It cannot be lifted within a year.
 
 ## Alerts
 A `child_safety` report adds a row (id, reason, time) to `private.report_alerts`. Point the `report-alert` webhook at inserts into
 **that table, not `reports`**: a webhook sends the whole row, and a report row contains the letter.
+
+## Appeals and age signals
+An appeal is against a suspension or against an account locked by a store age signal (`appeals.kind`), one open at a time for each.
+The second kind is only for accounts no guardian ever enrolled (`profiles.had_guardian`). The first signal that lowers an account keeps
+the band it had. Deciding with `p_uphold = false` restores it and sets `ignores_age_signal`. Lookup stays off, and connections that
+ended stay ended. If a guardian enrolled the account in the meantime, the appeal can only be upheld.
 
 ## Content filter
 `private.blocked_phrases` holds a short list of severe threats and commands. Text is folded first (case, accents, full-width letters,

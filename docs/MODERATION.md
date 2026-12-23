@@ -57,8 +57,8 @@ Register with NCMEC as a provider before launch. An archived NCMEC page gives es
 
 ## Appeals
 A suspended person can use `submit_appeal`. Aim to answer in 7 days. Someone other than the first moderator decides when there
-is more than one; otherwise the owner re-reads it after a day. For `mod_decide_appeal(id, moderator, p_uphold)`, confirm with
-the backend whether "uphold" means the suspension or the appeal, and show that wording in the tool.
+is more than one; otherwise the owner re-reads it after a day. `uphold` keeps the restriction in place and
+`overturn` lifts it, for suspensions and age locks alike.
 
 ## Must be in place before launch
 - [ ] A named moderator, a backup, and a daily check including weekends

@@ -97,7 +97,11 @@ language sql volatile set search_path = '' as $$
     'reports', (
       select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'created_at', private.iso(r.created_at),
         'status', case r.status when 'closed' then 'closed' else 'open' end) order by r.created_at, r.id), '[]')
-      from private.reports r where r.reporter_id = p_user)
+      from private.reports r where r.reporter_id = p_user),
+    'notices', (
+      select coalesce(jsonb_agg(jsonb_build_object('id', n.id, 'kind', n.kind, 'created_at', private.iso(n.created_at))
+             order by n.created_at, n.id), '[]')
+      from private.notices n where n.user_id = p_user)
   ) || private.people_view(p_user)
 $$;
 grant execute on function private.people_view(uuid), private.account_json(uuid) to authenticated;
@@ -137,9 +141,11 @@ begin
     if e.id is null then raise exception 'guardian_required'; end if;
   end if;
 
-  insert into private.profiles (id, display_name, avatar, age_band, band_changes_on, note_id, note_id_lookup, terms_version)
+  insert into private.profiles (id, display_name, avatar, age_band, band_changes_on, note_id, note_id_lookup, terms_version,
+    had_guardian)
   values (v_uid, v_name, p_avatar::private.avatar, v_age.band, v_age.changes_on,
-    case when v_age.band = 'adult' then private.new_note_id() end, v_age.band = 'adult', p_terms_version)
+    case when v_age.band = 'adult' then private.new_note_id() end, v_age.band = 'adult', p_terms_version,
+    v_age.band = 'child')
   on conflict (id) do nothing;
   if not found then raise exception 'profile_exists'; end if;
 
@@ -223,6 +229,15 @@ begin
   return v;
 end $$;
 
+-- Acknowledges a notice. The same reply for any id, also one that is already gone.
+create function public.dismiss_notice(p_id uuid) returns jsonb
+language plpgsql volatile security definer set search_path = '' as $$
+declare v_uid uuid := private.require_caller();
+begin
+  delete from private.notices where id = p_id and user_id = v_uid;
+  return jsonb_build_object('ok', true);
+end $$;
+
 create function public.list_sessions() returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare v_uid uuid := private.require_caller(); v_current uuid := (auth.jwt() ->> 'session_id')::uuid;
@@ -253,5 +268,5 @@ end $$;
 
 grant execute on function public.sync_account(), public.my_status(), public.create_profile(text, text, text, text),
   public.discard_signup(), public.accept_terms(text), public.update_profile(text, text), public.rotate_note_id(), public.set_note_id_lookup(boolean),
-  public.set_preferences(jsonb), public.list_sessions(), public.revoke_session(uuid), public.revoke_other_sessions()
+  public.set_preferences(jsonb), public.dismiss_notice(uuid), public.list_sessions(), public.revoke_session(uuid), public.revoke_other_sessions()
   to authenticated;

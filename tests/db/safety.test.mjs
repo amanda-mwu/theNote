@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   account, adult, answer, ask, child, connect, denied, fails, grantedConsent, purge, question, rpc, send, setState, signUp, sql, sync,
-  transaction, uuid, value, withCode,
+  teen, transaction, uuid, value, withCode,
 } from './helpers.mjs';
 
 const report = (who, other, letter = null, reason = 'harassment', details = '') =>
@@ -117,6 +117,137 @@ test('appeals: p_uphold true keeps the suspension, false lifts it', async () => 
   assert.equal((await rpc(a, 'my_status')).state, 'active');
   assert.deepEqual((await sql('select action from private.audit where appeal_id = any($1) order by id', [[first.id, second.id]])).map((r) => r.action),
     ['uphold_suspension', 'lift_suspension']);
+});
+
+test('a warning shows up as a notice without the moderator’s note, until it is dismissed', async () => {
+  const { a, b } = await pair();
+  const { id } = await report(b, a);
+  await act(id, 'warn', 'internal words');
+  const { notices } = await account(a);
+  assert.deepEqual(notices.map((n) => [n.kind, Object.keys(n).sort()]), [['warning', ['created_at', 'id', 'kind']]]);
+  assert.ok(!JSON.stringify(await account(a)).includes('internal words'));
+  assert.deepEqual((await account(b)).notices, []);
+  assert.deepEqual(await rpc(b, 'dismiss_notice', { p_id: notices[0].id }), { ok: true }, 'someone else’s id does nothing');
+  assert.equal((await account(a)).notices.length, 1);
+  for (let i = 0; i < 2; i += 1) assert.deepEqual(await rpc(a, 'dismiss_notice', { p_id: notices[0].id }), { ok: true });
+  assert.deepEqual((await account(a)).notices, []);
+
+  const second = await report(b, a);
+  await rpc(withCode(a), 'delete_my_account');
+  await fails('not_found', act(second.id, 'warn'));
+  await act(second.id, 'dismiss');
+});
+
+test('a suspended person can still take their data and leave, with a fresh code', async () => {
+  const { a, b, ab } = await pair();
+  const l = await send(a, ab, { p_body: 'my words' });
+  await act((await report(b, a)).id, 'suspend');
+  await fails('suspended', account(a));
+  for (const fn of ['export_my_data', 'delete_my_account']) await fails('reauth_required', rpc(a, fn));
+  assert.deepEqual((await rpc(withCode(a), 'export_my_data')).letters.map((x) => x.body), ['my words']);
+  await rpc(withCode(a), 'delete_my_account');
+  assert.deepEqual((await sync(b)).removed, [l.id]);
+});
+
+const signal = (who, max) => rpc(who, 'apply_age_signal', { p_max_age: max });
+const decide = (id, uphold) => rpc('service_role', 'mod_decide_appeal', { p_id: id, p_moderator: 'maya', p_uphold: uphold });
+const appeal = (who, text = 'I am an adult') => rpc(who, 'submit_appeal', { p_text: text });
+
+test('an account locked by an age signal alone can appeal; success restores the band for good', async () => {
+  const [a, t, s] = [await adult('Aa'), await teen('Tt'), await adult('Ss')];
+  const changes = (who) => value('select band_changes_on::text from private.profiles where id = $1', [who.id]);
+  const teenChanges = await changes(t);
+
+  assert.deepEqual(await signal(a, 15), { state: 'active' });
+  await fails('not_allowed', appeal(a));
+  for (const who of [a, t]) {
+    assert.deepEqual(await signal(who, 10), { state: 'consent_required' });
+    const { id } = await appeal(who, 'first');
+    assert.deepEqual(await appeal(who), { id });
+    await decide(id, false);
+    assert.equal((await rpc(who, 'my_status')).state, 'active');
+    assert.deepEqual(await signal(who, 10), { state: 'active' });
+  }
+  const adultNow = (await account(a)).profile;
+  assert.deepEqual([adultNow.age_band, adultNow.note_id_lookup], ['adult', false], 'the band before the first signal');
+  assert.match(adultNow.note_id, /^NOTE-/);
+  assert.deepEqual([(await account(t)).profile.age_band, await changes(t)], ['teen', teenChanges]);
+
+  // Turned down: still locked, and may ask again. Suspension and age are separate appeals.
+  await signal(s, 10);
+  const first = await appeal(s);
+  await decide(first.id, true);
+  assert.equal((await rpc(s, 'my_status')).state, 'consent_required');
+  const age = await appeal(s);
+  await sql(`update private.profiles set status = 'suspended' where id = $1`, [s.id]);
+  const suspension = await appeal(s);
+  assert.notEqual(age.id, suspension.id);
+  await decide(suspension.id, false);
+  assert.equal((await rpc(s, 'my_status')).state, 'consent_required');
+  await decide(age.id, false);
+  assert.equal((await rpc(s, 'my_status')).state, 'active');
+  assert.deepEqual((await sql('select action from private.audit where appeal_id = any($1) order by id', [[first.id, age.id, suspension.id]]))
+    .map((r) => r.action), ['uphold_age', 'lift_suspension', 'lift_age']);
+});
+
+test('a birthday that passed while the account was locked counts after a successful appeal', async () => {
+  const t = await teen();
+  await signal(t, 10);
+  await sql(`update private.profiles set changes_on_before_signal = private.utc_day(now()) - 1 where id = $1`, [t.id]);
+  await decide((await appeal(t)).id, false);
+  assert.equal((await account(t)).profile.age_band, 'adult');
+});
+
+test('a child who ever had a guardian cannot appeal, also after the guardian left', async () => {
+  const guardian = await adult('Guardian');
+  const kid = await child(guardian);
+  const grown = await child(guardian, 'Grown');
+  await sql(`update private.profiles set band_changes_on = private.utc_day(now()) where id = $1`, [grown.id]);
+  assert.equal((await account(grown)).profile.age_band, 'teen');
+  await rpc(withCode(guardian), 'delete_my_account');
+  await signal(grown, 10);
+  for (const who of [kid, grown]) {
+    assert.equal((await rpc(who, 'my_status')).state, 'consent_required');
+    await fails('consent_required', appeal(who));
+  }
+
+  // Enrolled while the appeal was waiting: the guardian decides from now on.
+  const [a, parent] = [await adult('Aa'), await adult('Parent')];
+  await signal(a, 10);
+  const { id } = await appeal(a);
+  await rpc(parent, 'child_enroll', { p_consent_id: await grantedConsent(parent), p_email: a.email, p_display_name: 'Aa' });
+  assert.equal((await rpc(a, 'my_status')).state, 'active');
+  await fails('not_allowed', decide(id, false));
+  await decide(id, true);
+  assert.equal((await account(a)).profile.age_band, 'child');
+});
+
+test('purge waits for an open appeal, and looks again once it has the lock', async () => {
+  const [open, decided, late] = [await adult('Open'), await adult('Decided'), await adult('Late')];
+  for (const who of [open, decided, late]) await signal(who, 10);
+  await appeal(open);
+  const { id: closed } = await appeal(decided);
+  await decide(closed, true);
+  const lapse = (who) => sql(`update private.profiles set consent_lost_at = now() - interval '31 days' where id = $1`, [who.id]);
+  await lapse(open);
+  await lapse(decided);
+  await purge();
+  assert.deepEqual([await exists('auth.users', open.id), await exists('auth.users', decided.id)], [true, false]);
+  // The appeal outlives the account, so the usual clean-up cannot find it.
+  await sql('delete from private.audit where appeal_id = $1', [closed]);
+  await sql('delete from private.appeals where id = $1', [closed]);
+
+  await lapse(late);
+  const t = await transaction();
+  try {
+    await t.as(late);
+    await t.rpc('submit_appeal', { p_text: 'just in time' });
+    const purging = purge();
+    await new Promise((r) => setTimeout(r, 400));
+    await t.commit();
+    await purging;
+  } finally { await t.rollback(); }
+  assert.equal(await exists('auth.users', late.id), true);
 });
 
 test('export needs a fresh code, holds one’s own mailbox, and is limited to 5 a day', async () => {
@@ -252,7 +383,7 @@ test('purge removes what is past its date and nothing that is one day short of i
   }
   for (const [name, days] of [['old', 181], ['new', 179]]) {
     await put(`report ${name}`, 'private.reports', `insert into private.reports (reporter_id, reason, status, closed_at) values ($1, 'spam', 'closed', $2)`, [a.id, ago(days)]);
-    await put(`appeal ${name}`, 'private.appeals', `insert into private.appeals (user_id, body, status, decided_at) values ($1, 'x', 'suspension_upheld', $2)`, [a.id, ago(days)]);
+    await put(`appeal ${name}`, 'private.appeals', `insert into private.appeals (user_id, kind, body, status, decided_at) values ($1, 'age', 'x', 'upheld', $2)`, [a.id, ago(days)]);
   }
   await put('open report new', 'private.reports', `insert into private.reports (reporter_id, reason, created_at) values ($1, 'spam', $2)`, [a.id, ago(900)]);
   for (const [name, days] of [['old', 732], ['new', 729]]) {

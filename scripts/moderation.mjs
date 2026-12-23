@@ -9,7 +9,9 @@ const usage = `Usage:
   npm run moderation -- view <report id>
   npm run moderation -- act <report id> <dismiss|warn|remove_letter|suspend|escalate> "<note>"
   npm run moderation -- appeals
-  npm run moderation -- decide <appeal id> <uphold|overturn>`;
+  npm run moderation -- decide <appeal id> <uphold|overturn>
+      uphold keeps the restriction in place, overturn lifts it. "kind" in the list says
+      whether it is a suspension or an age lock.`;
 
 const [command, id, action, note = ''] = process.argv.slice(2);
 const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, MODERATOR_ID } = process.env;

@@ -333,7 +333,7 @@ begin
       e := private.waiting_enrollment(p_user);
       update private.enrollments set child_id = p_user where id = e.id
         and not exists (select 1 from private.enrollments where child_id = p_user and ended_at is null);
-      if found then update private.profiles set consent_lost_at = null where id = p_user; end if;
+      if found then update private.profiles set consent_lost_at = null, had_guardian = true where id = p_user; end if;
     end if;
   end if;
   return case
@@ -351,11 +351,11 @@ begin
   return v;
 end $$;
 
-create function private.require_caller(p_also_allow text default null) returns uuid
+create function private.require_caller(variadic p_also_allow text[] default '{}') returns uuid
 language plpgsql volatile security definer set search_path = '' as $$
 declare v uuid := private.require_user(); v_state text := private.account_state(v);
 begin
-  if v_state = 'active' or v_state = p_also_allow then return v; end if;
+  if v_state = 'active' or v_state = any (p_also_allow) then return v; end if;
   raise exception '%', case when v_state in ('needs_profile', 'child_enrolled') then 'no_profile' else v_state end;
 end $$;
 
@@ -465,6 +465,7 @@ create policy own on private.giving_days for select to authenticated using (user
 create policy own on private.unlocked_stamps for select to authenticated using (user_id = (select private.caller_id()));
 create policy own on private.invitations for select to authenticated using (inviter_id = (select private.caller_id()));
 create policy own on private.reports for select to authenticated using (reporter_id = (select private.caller_id()));
+create policy own on private.notices for select to authenticated using (user_id = (select private.caller_id()));
 create policy own on private.mailbox for select to authenticated using (owner_id = (select private.caller_id()));
 create policy in_my_mailbox on private.letters for select to authenticated using (
   exists (select 1 from private.mailbox m
@@ -474,10 +475,10 @@ create policy in_my_mailbox on private.answers for select to authenticated using
           where m.owner_id = (select private.caller_id()) and m.letter_id = answers.letter_id and not m.removed));
 
 grant select (id, display_name, avatar, age_band, status, note_id, note_id_lookup, terms_version, created_at) on private.profiles to authenticated;
-grant select on private.preferences, private.giving_days, private.unlocked_stamps, private.mailbox, private.letters,
+grant select on private.preferences, private.giving_days, private.unlocked_stamps, private.notices, private.mailbox, private.letters,
   private.answers to authenticated;
 grant select (id, inviter_id, created_at, expires_at, used_at, revoked_at) on private.invitations to authenticated;
 grant select (id, reporter_id, created_at, status) on private.reports to authenticated;
 
-grant execute on function private.caller_id(), private.require_user(), private.require_caller(text), private.iso(timestamptz)
+grant execute on function private.caller_id(), private.require_user(), private.require_caller(text[]), private.iso(timestamptz)
   to authenticated;

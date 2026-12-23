@@ -227,20 +227,24 @@ test('the guardian’s export holds what the child wrote and nothing others wrot
   await send(friend, id, { p_body: 'private words of the friend' });
   await answer(kid, (await question(friend, id, 'question of the friend')).id, 'answer by the child');
   await answer(friend, (await question(kid, id, 'question by the child')).id, 'reply of the friend');
-  const data = await rpc(guardian, 'child_export', { p_child_id: kid.id });
+  await fails('reauth_required', rpc(guardian, 'child_export', { p_child_id: kid.id }));
+  await fails('reauth_required', rpc(withCode(guardian, 11), 'child_export', { p_child_id: kid.id }));
+  const data = await rpc(withCode(guardian), 'child_export', { p_child_id: kid.id });
   assert.deepEqual(Object.keys(data).sort(), ['answers', 'connections', 'exported_at', 'letters', 'preferences', 'profile', 'stamps']);
   assert.deepEqual(data.letters.map((l) => l.body), ['written by the child', 'question by the child']);
   assert.deepEqual(data.answers.map((l) => l.body), ['answer by the child']);
   assert.ok(!JSON.stringify(data).includes('of the friend'));
-  for (let i = 0; i < 4; i += 1) await rpc(guardian, 'child_export', { p_child_id: kid.id });
-  await fails('rate_limited', rpc(guardian, 'child_export', { p_child_id: kid.id }));
+  for (let i = 0; i < 4; i += 1) await rpc(withCode(guardian), 'child_export', { p_child_id: kid.id });
+  await fails('rate_limited', rpc(withCode(guardian), 'child_export', { p_child_id: kid.id }));
 });
 
 test('deleting a child, joined or only invited; the consent cannot be used again but its record stays', async () => {
   const guardian = await adult('Guardian');
   const [kid, friend] = [await child(guardian), await adult('Friend')];
   const letter = await send(kid, await connect(kid, friend, guardian));
-  await rpc(guardian, 'child_delete', { p_child_id: kid.id });
+  await fails('reauth_required', rpc(guardian, 'child_delete', { p_child_id: kid.id }));
+  assert.equal((await rpc(kid, 'my_status')).state, 'active');
+  await rpc(withCode(guardian), 'child_delete', { p_child_id: kid.id });
   assert.equal(await value('select count(*)::int from auth.users where id = $1', [kid.id]), 0);
   assert.deepEqual((await sync(friend)).removed, [letter.id]);
   assert.deepEqual((await account(guardian)).children, []);
@@ -248,7 +252,8 @@ test('deleting a child, joined or only invited; the consent cannot be used again
   await fails('consent_required', enroll(guardian, kid.consent, 'again@example.com'));
 
   const { enrollment_id } = await enroll(guardian, await grantedConsent(guardian), `${uuid()}@example.com`);
-  await rpc(guardian, 'child_delete', { p_child_id: enrollment_id });
+  await fails('reauth_required', rpc(guardian, 'child_delete', { p_child_id: enrollment_id }));
+  await rpc(withCode(guardian), 'child_delete', { p_child_id: enrollment_id });
   assert.deepEqual((await account(guardian)).children, []);
 });
 

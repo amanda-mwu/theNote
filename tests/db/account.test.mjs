@@ -34,7 +34,7 @@ test('create_profile: adult gets a Note ID, starter stamps and default preferenc
   assert.deepEqual(a.stamps.unlocked.map((s) => s.stamp), ['heart', 'sprout', 'moon']);
   assert.deepEqual(a.preferences, { theme: 'system', stationery: 'meadow', envelope: 'classic', stamp: 'heart', seal: 'flower',
     animations: true, haptics: true, celebrations: true });
-  assert.deepEqual(Object.keys(a).sort(), ['blocked', 'children', 'connections', 'guardian', 'invitations', 'preferences', 'profile',
+  assert.deepEqual(Object.keys(a).sort(), ['blocked', 'children', 'connections', 'guardian', 'invitations', 'notices', 'preferences', 'profile',
     'reports', 'requests_in', 'requests_out', 'stamps']);
   await fails('profile_exists', createProfile(user, 'Again', born(30)));
   await fails('profile_exists', rpc(user, 'discard_signup'));

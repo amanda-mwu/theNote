@@ -283,15 +283,32 @@ begin
   return jsonb_build_object('id', v_id);
 end $$;
 
--- One open appeal at a time; sending another replaces its text.
+-- Locked by a store age signal and nothing else.
+create function private.locked_by_signal(p private.profiles) returns boolean
+language sql stable set search_path = '' as $$
+  select p.age_band = 'child' and p.band_before_signal is not null and not p.had_guardian
+$$;
+
+-- Against a suspension, or against a store age signal that locked the account. One open appeal for each;
+-- sending another replaces its text.
 create function public.submit_appeal(p_text text) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
-declare v_uid uuid := private.require_caller('suspended'); v_id uuid;
+declare v_uid uuid := private.require_caller('suspended', 'consent_required'); p private.profiles; v_kind text; v_id uuid;
 begin
-  if (select status from private.profiles where id = v_uid) <> 'suspended' then raise exception 'not_allowed'; end if;
-  insert into private.appeals as a (user_id, body)
-  values (v_uid, private.clean_text(p_text, private.max_length('reportDetails')))
-  on conflict (user_id) where status = 'open' do update set body = excluded.body returning a.id into v_id;
+  perform private.lock_people(v_uid);
+  select * into p from private.profiles where id = v_uid;
+  if p.status = 'suspended' then
+    v_kind := 'suspension';
+  elsif private.locked_by_signal(p) then
+    v_kind := 'age';
+  elsif p.age_band = 'child' and not private.child_has_consent(v_uid) then
+    raise exception 'consent_required';
+  else
+    raise exception 'not_allowed';
+  end if;
+  insert into private.appeals as a (user_id, kind, body)
+  values (v_uid, v_kind, private.clean_text(p_text, private.max_length('reportDetails')))
+  on conflict (user_id, kind) where status = 'open' do update set body = excluded.body returning a.id into v_id;
   return jsonb_build_object('id', v_id);
 end $$;
 

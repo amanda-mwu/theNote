@@ -86,6 +86,13 @@ create table private.profiles (
   terms_accepted_at timestamptz not null default now(),
   -- When a child account was first seen without valid consent; it is deleted 30 days later.
   consent_lost_at timestamptz,
+  -- Whether a guardian ever enrolled this account; only without one can an age signal be appealed.
+  had_guardian boolean not null default false,
+  -- The band before the first store age signal lowered it, so that a successful appeal can restore it.
+  band_before_signal private.age_band,
+  changes_on_before_signal date,
+  -- Set by a successful appeal: later signals no longer count.
+  ignores_age_signal boolean not null default false,
   created_at timestamptz not null default now(),
   check ((age_band = 'adult') = (band_changes_on is null)),
   check ((age_band = 'adult') = (note_id is not null)),
@@ -322,13 +329,24 @@ create table private.report_alerts (
 create table private.appeals (
   id uuid primary key default gen_random_uuid(),
   user_id uuid references private.profiles (id) on delete set null,
+  -- Against a suspension, or against an account locked by a store age signal.
+  kind text not null check (kind in ('suspension', 'age')),
   body text not null check (char_length(body) between 1 and private.max_length('reportDetails')),
-  status text not null default 'open' check (status in ('open', 'suspension_upheld', 'suspension_lifted')),
+  status text not null default 'open' check (status in ('open', 'upheld', 'lifted')),
   created_at timestamptz not null default now(),
   decided_at timestamptz
 );
-create unique index appeals_one_open on private.appeals (user_id) where status = 'open';
+create unique index appeals_one_open on private.appeals (user_id, kind) where status = 'open';
 create index appeals_user on private.appeals (user_id);
+
+-- Warnings from a moderator, until the person has acknowledged them.
+create table private.notices (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references private.profiles (id) on delete cascade,
+  kind text not null default 'warning' check (kind = 'warning'),
+  created_at timestamptz not null default now()
+);
+create index notices_user on private.notices (user_id);
 
 -- Ids of reports and appeals only, never of people, so nothing here links back to a deleted profile.
 create table private.audit (
