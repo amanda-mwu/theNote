@@ -31,8 +31,7 @@ export function EnvelopeChoices({ style, name, stamps, onChange }: EnvelopeChoic
       </Section>
       <Section title="Stamp">
         <StampPicker
-          value={style.stamp} unlocked={stamps} onChange={(stamp) => onChange({ stamp })}
-          lockedText={(s) => (s.givingDays === 1 ? 'After 1 day' : `After ${s.givingDays} days`)}
+          value={style.stamp} unlocked={stamps} onChange={(stamp) => onChange({ stamp })} onlyUnlocked
         />
       </Section>
       <Section title="Seal">

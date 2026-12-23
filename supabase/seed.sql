@@ -120,13 +120,13 @@ begin
   perform public.set_letter_state(v_letter, '{"opened":true,"favorite":true}');
   update private.answers set answered_at = now() - interval '5 days' where letter_id = v_letter;
   perform pg_temp.write('theo', v_mina_theo, 'question', 'Which song have you been humming all week?', 'garden', 'classic', 'crane', 'flower', 2);
-  perform pg_temp.write('ada', v_mina_ada, 'note', 'The plant you gave me has a new leaf. I named it after you.', 'garden', 'scallop', 'sprout', 'leaf', 4);
+  perform pg_temp.write('ada', v_mina_ada, 'note', 'The plant you gave me has a new leaf. I named it after you.', 'cloud', 'scallop', 'sprout', 'leaf', 4);
   perform pg_temp.write('mina', v_mina_ada, 'question', 'If we had a free afternoon, what would we do?', 'meadow', 'classic', 'sprout', 'button', 3);
   perform pg_temp.write('sam', v_ada_sam, 'note', 'Thank you for listening yesterday. It helped more than I said.', 'cloud', 'airmail', 'moon', 'star', 1);
   perform pg_temp.write('ada', v_remy_ada, 'note', 'Good luck with the recital, Remy. Play it like nobody is counting.', 'midnight', 'airmail', 'crane', 'button', 3);
   perform pg_temp.write('remy', v_remy_ada, 'question', 'What were you like when you were my age?', 'sunset', 'kraft', 'heart', 'heart', 1);
   perform pg_temp.write('mina', v_kit_mina, 'note', 'There is a surprise in your lunch box. No peeking before noon!', 'meadow', 'kraft', 'strawberry', 'star', 2);
-  perform pg_temp.write('kit', v_kit_mina, 'note', 'I peeked. Thank you for the strawberries.', 'garden', 'scallop', 'sprout', 'flower', 1);
+  perform pg_temp.write('kit', v_kit_mina, 'note', 'I peeked. Thank you for the strawberries.', 'sunday', 'scallop', 'sprout', 'flower', 1);
 end $$;
 
 -- Leave no trace of the setup: people sign in with their own sessions.
