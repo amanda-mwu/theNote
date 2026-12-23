@@ -6,6 +6,14 @@ Official requirements checked on 2026-12-23; sources are in `CHILD_SAFETY.md` an
 `app.config.ts` uses development identifiers (`dev.thenote.app`, plus `.dev` and `.preview`). Replace them with ones the owner controls
 **before** the first upload: they can never change afterwards.
 
+## Expo account
+Needed for every `eas-cli` command below. Not run yet.
+1. `npx eas-cli login`.
+2. `npx eas-cli init` creates the project and shows its id. Our configuration is code, so `init` can't write the id into it: set it as
+   `EAS_PROJECT_ID` in your terminal and in the Expo environments of step 3. `app.config.ts` reads it. It is not a secret.
+3. Set the public variables of `.env.example` for the `preview` and `production` environments with `npx eas-cli env:create`. A production
+   build is refused while one is missing.
+
 ## Android
 - Test build: `npm run build:android:test` creates an APK signed with a debug key. Good for phones, refused by Google Play.
 - Store build: `npx eas-cli build --profile production --platform android` creates an app bundle signed with a key EAS makes and keeps.
@@ -21,10 +29,10 @@ Official requirements checked on 2026-12-23; sources are in `CHILD_SAFETY.md` an
 - TestFlight: `npx eas-cli submit --platform ios`, then add internal testers in App Store Connect.
 
 ## For the reviewers
-Reviewers cannot read emailed codes. Create one account with a password in the dashboard, mark it with
-`update auth.users set raw_app_meta_data = raw_app_meta_data || '{"review": true}' where email = '…'` and then set the password (passwords are blanked for everyone else), set `EXPO_PUBLIC_REVIEW_EMAIL` to its address,
-connect it to a second made-up account with a few letters, and give the password only in the store's review form. Walkthrough: `STORE_LISTING.md`.
+Reviewers cannot read emailed codes. Make the one account that may have a password as described in `DATABASE.md`, "Review account": join in
+the app first, then run the SQL there. Set `EXPO_PUBLIC_REVIEW_EMAIL` to its address before building, connect it to a second made-up
+account with a few letters, and give the password only in the store's review form. Walkthrough: `STORE_LISTING.md`.
 
 ## Versions
 Raise `version` in `app.config.ts` for each release. EAS raises the build numbers.
-Before every release: `npm run check`, `npm run test:db`, device flows, and the list in `KNOWN_LIMITATIONS.md`.
+Before every release: `npm run check`, `npm run test:db`, device flows, and "What blocks a release" in `KNOWN_LIMITATIONS.md`.

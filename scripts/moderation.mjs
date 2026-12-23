@@ -10,7 +10,7 @@ const usage = `Usage:
   npm run moderation -- hold <report id>       keep it: nothing of it is deleted until the hold is lifted.
       Child abuse material: hold FIRST. "suspend" closes a report, and closed reports are deleted.
   npm run moderation -- lift-hold <report id>  refused in the first year
-  npm run moderation -- act <report id> <dismiss|warn|remove_letter|suspend|escalate> "<note>"
+  npm run moderation -- act <report id> <dismiss|warn|remove_letter|suspend|suspend_and_remove|escalate> "<note>"
   npm run moderation -- appeals
   npm run moderation -- decide <appeal id> <uphold|overturn>
       uphold keeps the restriction in place, overturn lifts it. "kind" in the list says

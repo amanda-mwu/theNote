@@ -314,7 +314,9 @@ begin
   insert into private.reports (reporter_id, reported_id, letter_id, reason, details, snapshot, subject_id, subject_email)
   values (v_uid, v_other, p_letter_id, p_reason::private.report_reason, v_details, v_snapshot, v_subject, v_email)
   returning id into v_id;
-  if p_reason = 'child_safety' then insert into private.report_alerts (id, reason) values (v_id, 'child_safety'); end if;
+  if p_reason in ('child_safety', 'threat', 'self_harm') then
+    insert into private.report_alerts (id, reason) values (v_id, p_reason::private.report_reason);
+  end if;
   return jsonb_build_object('id', v_id);
 end $$;
 

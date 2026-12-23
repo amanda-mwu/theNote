@@ -1,7 +1,8 @@
 # Security
 
-Reviewed 2026-12-23 against the local stack only (Auth 2.195.0, PostgREST 16.1, Postgres 17). The hosted project, a phone and the
-screens were not tested. "Tested" below means an attack was run; "read" means the code was only read.
+**No outside professional has reviewed or penetration-tested this app.** This was an internal review by someone other than the author of
+the code, on 2026-12-23, against the local stack only (Auth 2.195.0, PostgREST 16.1, Postgres 17). The hosted project was not tested. Checks on a
+virtual Android phone came later and are in [QA_RESULTS.md](QA_RESULTS.md). "Tested" below means an attack was run; "read" means the code was only read.
 `tests/db/security.test.mjs` holds the tests for the findings that a test can show. A failing test there is an open finding.
 The reviewer attacked the fixes again the same day; numbers 12 to 18 are what that round found. A second pass on 8, 9 and 12 to 18, also on
 2026-12-23, found 12, 14, 15, 17 and 18 closed, opened 13 again, found 19, and left smaller gaps in 8, 12 and 16. The database engineer fixed
@@ -39,7 +40,7 @@ unlocked phone, a store reviewer, a moderator, the operator. The app itself is n
 | A wrong invitation code stays counted, also with request headers meant to undo it | Tested |
 | Sending while being blocked, and accepting after declining, are refused | Tested |
 | Webhook: HMAC over the raw body, constant-time check, 5 minutes, a repeated message changes nothing | Read |
-| Phone database: SQLCipher or no start; key for this device only; key deleted before the file | Read |
+| Phone database: SQLCipher or no start; key for this device only; key deleted before the file | Read; encrypted file and complete wipe tested on a virtual phone |
 | Browser stand-ins are not in the Android and iOS bundles and throw outside a browser | Bundles tested, throw read |
 | An invitation link never sends anything by itself; the app reads no session from links | Read |
 
@@ -101,6 +102,8 @@ unlocked phone, a store reviewer, a moderator, the operator. The app itself is n
 - [ ] Hosted project: hook on, hosted rate limits kept (never push `config.toml`: its limits are for tests), CAPTCHA, `environment = 'production'`
 - [ ] `consent-webhook` deployed with `--no-verify-jwt`, like `report-alert`; otherwise the provider's calls are refused
 - [ ] `purge_expired()` scheduled and checked; nothing runs it today, so no retention period holds yet
-- [ ] On a phone: the database file is unreadable without its key, wipe on sign-out, account switch, screenshot of the app switcher
-- [ ] Upper age bound on iOS: check whether "under 13" arrives as 12 or 13. With 13 the account would count as a teen
+- [x] On a virtual Android phone: database file unreadable, wipe on sign-out, account switch ([QA_RESULTS.md](QA_RESULTS.md))
+- [ ] The picture in the app switcher: not checked. Nothing in the code hides an open letter there
+- [ ] The same checks on an iPhone
+- [ ] Store age signals with real accounts. On iOS the code takes an upper bound of 13 as "under 13"; confirm what Apple really sends
 - [ ] Review account made as in `DATABASE.md`; its password is only in the store consoles. Remove the flag when it is not needed

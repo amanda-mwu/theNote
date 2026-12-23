@@ -19,8 +19,14 @@ GitHub runs everything except the live and phone tests on every push to `main`, 
 2. `npm run build:android:test`, then `adb install -r dist/app-release.apk`.
 3. `npm run test:device`, or one journey: `npm run test:device -- .maestro/02-send-a-note.yaml`.
 
-`.maestro/extra` holds two that don't run by themselves: `tour.yaml` photographs the main screens (`NAME=dark npm run test:device -- .maestro/extra/tour.yaml`), and
-`captcha.yaml` needs a build with Cloudflare's test key (`EXPO_PUBLIC_CAPTCHA_SITE_KEY=3x00000000000000000000FF npm run build:android:test`).
+`.maestro/extra` holds five journeys that don't run by themselves, and a script:
+
+| File | Does |
+|---|---|
+| `tour.yaml` | Photographs the main screens: `NAME=dark npm run test:device -- .maestro/extra/tour.yaml` |
+| `store.yaml`, `store-mina.yaml` | Take the store pictures |
+| `captcha.yaml` | Needs a build with Cloudflare's test key: `EXPO_PUBLIC_CAPTCHA_SITE_KEY=3x00000000000000000000FF npm run build:android:test` |
+| `many-letters.yaml` | Times 10,000 letters. First `node .maestro/extra/many.mjs`, which prints the address to pass as `NAME` |
 
 Screenshots go to `~/.maestro/tests`. Run one emulator at a time on a computer with 16 GB of memory.
 

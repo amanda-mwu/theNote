@@ -9,12 +9,13 @@ Deno.serve(async (request) => {
 
   const record = (await request.json().catch(() => null))?.record;
   if (!record?.id) return new Response(null, { status: 400 });
-  if (record.reason !== 'child_safety') return new Response(null, { status: 204 });
+  const kind = { child_safety: 'child safety', threat: 'threat', self_harm: 'self-harm' }[record.reason as string];
+  if (!kind) return new Response(null, { status: 204 });
 
   const response = await fetch(target, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ text: `The Note: urgent child safety report ${record.id} needs review now.` }),
+    body: JSON.stringify({ text: `The Note: urgent ${kind} report ${record.id} needs review now.` }),
   });
   // A failed alert must be retried and noticed, so pass the failure on.
   return new Response(null, { status: response.ok ? 204 : 502 });

@@ -72,7 +72,7 @@ begin
   if p_status is null or p_status not in ('open', 'escalated', 'closed') then raise exception 'invalid_input'; end if;
   return (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'created_at', private.iso(created_at), 'reason', reason,
       'status', status, 'has_letter', snapshot is not null, 'held', held_at is not null)
-      order by reason <> 'child_safety', created_at), '[]')
+      order by reason <> 'child_safety', reason not in ('threat', 'self_harm'), created_at), '[]')
     from private.reports where status = p_status);
 end $$;
 
@@ -98,15 +98,18 @@ end $$;
 
 create function public.mod_act(p_report_id uuid, p_moderator text, p_action text, p_note text default null) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
-declare r private.reports; v_email text; v_returned uuid; v_target uuid;
+declare
+  r private.reports; v_email text; v_returned uuid; v_target uuid;
+  v_suspend boolean := p_action in ('suspend', 'suspend_and_remove');
+  v_remove boolean := p_action in ('remove_letter', 'suspend_and_remove');
 begin
-  if p_action is null or p_action not in ('dismiss', 'warn', 'remove_letter', 'suspend', 'escalate') then
+  if p_action is null or p_action not in ('dismiss', 'warn', 'remove_letter', 'suspend', 'suspend_and_remove', 'escalate') then
     raise exception 'invalid_input';
   end if;
   select * into r from private.reports where id = p_report_id;
   if r.id is null then raise exception 'not_found'; end if;
   -- People before the report, as everywhere: account deletion locks in that order too.
-  if p_action = 'suspend' then
+  if v_suspend then
     v_email := coalesce(r.subject_email, r.held_reported_email);
     if v_email is not null then
       perform private.lock_address(private.email_hash(v_email));
@@ -118,16 +121,17 @@ begin
   select * into r from private.reports where id = p_report_id for update;
   if r.status = 'closed' then raise exception 'not_allowed'; end if;
 
-  if p_action = 'remove_letter' then
+  if v_remove then
     if r.letter_id is null then raise exception 'invalid_input'; end if;
     -- What the reported person wrote: their letter, or only their answer to the reporter's question.
     delete from private.letters where id = r.letter_id and sender_id = r.reported_id;
     delete from private.answers where letter_id = r.letter_id and author_id = r.reported_id;
-  elsif p_action = 'warn' then
+  end if;
+  if p_action = 'warn' then
     -- They see that there is a warning, never the note. Someone who has left cannot be warned.
     if r.reported_id is null then raise exception 'not_found'; end if;
     insert into private.notices (user_id) values (r.reported_id);
-  elsif p_action = 'suspend' then
+  elsif v_suspend then
     update private.profiles set status = 'suspended' where id = coalesce(r.reported_id, v_returned) returning id into v_target;
     if v_target is null and v_email is null then raise exception 'not_found'; end if;
     perform private.withdraw_consent(null, v_target);

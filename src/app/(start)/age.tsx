@@ -35,7 +35,7 @@ export default function Age() {
       footer={<Button label="Continue" loading={busy} disabled={!birthMonth} onPress={() => void next()} />}
     >
       <Text variant="title">When were you born?</Text>
-      <Text tone="muted">Only the month and year. We keep an age group, not your birthday.</Text>
+      <Text tone="muted">Only the month and year, to set your age group. Nobody else sees it.</Text>
       <BirthMonth
         value={value} error={invalid ? 'Please check the month and year.' : error} onSubmit={() => void next()}
         onChange={(changed) => {

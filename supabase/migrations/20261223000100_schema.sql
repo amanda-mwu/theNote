@@ -369,7 +369,7 @@ create table private.age_locked_addresses (
   created_at timestamptz not null default now()
 );
 
--- One row for each new child_safety report, without content. The report-alert webhook listens here and not on
+-- One row for each new report that can't wait: child_safety, threat, self_harm. Without content. The report-alert webhook listens here and not on
 -- `reports`, because a webhook sends the whole row.
 create table private.report_alerts (
   id uuid primary key references private.reports (id) on delete cascade,

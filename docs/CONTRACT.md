@@ -187,6 +187,7 @@ Report snapshots and audit rows survive without a link to the profile for the do
   `captchaToken`. A refused token is shown as an error, never as "code sent".
 - **Requests look alike to the sender.** Whatever the reason a request can't reach someone, `requests_out` changes at the same moments and in the same way as for a request
   that was delivered and ignored, also when the sender blocks that person, reconnects with them or deletes the request.
+- `mod_act` also takes `suspend_and_remove`. Reports with the reason `threat` or `self_harm` alert like `child_safety` and are listed right after it.
 - **Unsent letters.** Letters to one person go out in the order they were written. A letter refused because the connection ended can be sent again once the two are
   connected again. After an attempt with an unknown outcome, taking it back says that it may already have arrived.
 - **Answers.** Words someone wrote are always reachable, also when the question is gone or was answered on another device. Home shows a new answer also when the

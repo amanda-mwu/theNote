@@ -44,6 +44,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   name: VARIANTS[variant].name,
   slug: 'the-note',
   scheme: 'thenote',
+  // Made by `eas init`, see docs/RELEASE.md. Not a secret.
+  extra: process.env.EAS_PROJECT_ID ? { eas: { projectId: process.env.EAS_PROJECT_ID } } : {},
   version: '0.1.0',
   orientation: 'default',
   userInterfaceStyle: 'automatic',

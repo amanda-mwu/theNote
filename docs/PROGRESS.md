@@ -17,13 +17,17 @@ Checkpoint for resuming work. Update it with every milestone.
 | Store release | waits for all of the above and the legal texts |
 
 ## Steps only the owner can take
+What each open point blocks is listed in [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md).
+
 | Step | Where | Unlocks |
 |---|---|---|
-| Create the hosted project (Pro plan before real users) | [DEPLOYMENT.md](DEPLOYMENT.md), part 1 | Everything outside this computer |
+| Create the hosted project (Pro plan before real users) | [DEPLOYMENT.md](DEPLOYMENT.md), part 2 | Everything outside this computer |
 | Choose an email sender and a domain | [DEPLOYMENT.md](DEPLOYMENT.md) | Sign-in codes for real people |
 | Create a Cloudflare Turnstile key | [DEPLOYMENT.md](DEPLOYMENT.md) | Production builds; they refuse to start without it |
 | Choose the final app identifiers | [RELEASE.md](RELEASE.md) | Store builds; they can't be changed later |
-| Join the Apple and Google developer programs | [RELEASE.md](RELEASE.md) | iPhone build, store testing |
-| Fill in the legal name, address and contacts, and have the texts read by a lawyer | `site/README.md` | Public pages, store forms |
-| Appoint a moderator and a second person | [MODERATION.md](MODERATION.md) | Reports are handled |
+| Create an Expo account; join the Apple and Google developer programs | [RELEASE.md](RELEASE.md) | Store builds, iPhone build, store testing |
+| Provide real store test accounts for the age signals | [CHILD_SAFETY.md](CHILD_SAFETY.md) | Any US production release |
+| Fill in the legal name, address and contacts, and have the texts read by a lawyer. Ask about teens in Tennessee, Nebraska and Virginia | `site/README.md`, [CHILD_SAFETY.md](CHILD_SAFETY.md) | Public pages, store forms, release to teens |
+| Accept the data agreements of Supabase, Cloudflare and the email sender; write the security program and name its coordinator | [PRIVACY.md](PRIVACY.md) | Release |
+| Appoint a moderator, a second person and a child safety contact; register with NCMEC | [MODERATION.md](MODERATION.md) | Reports are handled |
 | Decide whether and when to open age 12 | [CHILD_SAFETY.md](CHILD_SAFETY.md) | Needs a consent provider and legal review. Recommended: start at 13 |

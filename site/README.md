@@ -22,7 +22,8 @@ Search for `OWNER TO CONFIRM`. Do not publish while any remain.
 
 ## Before publishing
 - Have a lawyer read privacy, terms and child-safety.
-- The retention times must match the server's `purge_expired()`. Source: `docs/PRIVACY.md`.
+- The daily clean-up must be running (`docs/DEPLOYMENT.md`). Without it the times on privacy and delete-account are not true.
+- The times must match `docs/PRIVACY.md`, which follows the server's `purge_expired()`.
 - Keep the version in `terms.html` equal to `TERMS_VERSION` in `src/domain/limits.ts`.
 - Steps that name Settings or Report must match the finished app.
 - The stores need the addresses of `privacy.html`, `support.html`, `delete-account.html` and, if asked, `child-safety.html`.

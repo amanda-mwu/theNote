@@ -8,13 +8,18 @@ Only what people report. There is no routine reading of letters. A word filter s
 monitor, but it does require action once we know ([18 USC 2258A](https://www.law.cornell.edu/uscode/text/18/2258A)).
 
 ## Handling a report
-1. `mod_list_reports(...)` for open reports, most serious first.
-2. `mod_view_report(id, moderator)`. The view is logged. Read only the snapshot. `left_but_known: true` means the person has left,
+Use the tool in this repository, on one trusted computer with Node, after `npm ci`. It needs three environment variables:
+`SUPABASE_URL`, `MODERATOR_ID` (your name in the log; one for each person) and `SUPABASE_SERVICE_ROLE_KEY`. That key opens the whole
+database: set it for the session only, never in a file in the project. Every command starts with `npm run moderation --`.
+
+1. `list` shows open reports, child safety first, then the oldest. `list escalated` shows those passed on. Check both every day.
+2. `view <report id>`. The view is logged. Read only the snapshot. `left_but_known: true` means the person has left,
    but `suspend` still works: it keeps their address out.
 3. Decide using the guidelines. Consider age groups, repeats and context.
-4. `mod_act(...)` with `dismiss`, `warn`, `remove_letter`, `suspend` or `escalate`, and a short factual note that does not
-   quote the letter.
-5. Never tell the reported person who reported them.
+4. `act <report id> <dismiss|warn|remove_letter|suspend|suspend_and_remove|escalate> "<note>"`, with a short factual note that does not quote the
+   letter. **Everything except `escalate` closes the report.** A closed report takes no second action, and is deleted after 180 days
+   unless it is on hold.
+5. Never tell the reported person who reported them. A warning or a removed letter can still let them guess.
 
 | Level | Reasons | First look | Decision |
 |---|---|---|---|
@@ -31,6 +36,7 @@ These are internal targets. Publicly we say only that the most serious reports c
 | Warn | A first, minor breach |
 | Remove letter | The letter itself breaks a rule |
 | Suspend | Serious or repeated harm, or an adult contacting a minor sexually |
+| Suspend and remove | Both at once: a report takes only one closing action |
 | Escalate | Anything at level 1, or where the moderator is unsure |
 
 ## Child sexual exploitation
@@ -39,12 +45,19 @@ duty includes enticement and child sex trafficking, not only images, so it can a
 report can bring a fine of up to $600,000 for a first violation by a service our size (same law). The lawyer should confirm
 that we count as a "provider"; plan as if we do.
 
-1. Suspend the account. Do not contact or warn the person.
-2. Do not copy, forward, screenshot or email the material.
-3. If someone is in immediate danger, call 911 first. Then report to NCMEC's CyberTipline
-   ([missingkids.org](https://www.missingkids.org/gethelpnow/cybertipline), 1-800-843-5678).
-4. Keep the reported content for **one year** in restricted storage. **Pause normal deletion for it.**
+If someone is in immediate danger, call 911 first.
+
+1. **Hold the report before anything else:** `npm run moderation -- hold <report id>`. It keeps the report, the copy of the letter, the
+   history, and the ids and email addresses of both people, also when they delete their accounts.
+2. Suspend, and take the letter out of both mailboxes: `npm run moderation -- act <report id> suspend_and_remove "<note>"`
+   (`suspend` if no letter was reported). The held report keeps its copy. Do not contact or warn the person.
+3. Do not copy, forward, screenshot or email the material.
+4. Report to NCMEC's CyberTipline ([missingkids.org](https://www.missingkids.org/gethelpnow/cybertipline), 1-800-843-5678).
 5. Record the report number and time. Tell the lawyer.
+6. Keep the hold for at least **one year from the NCMEC report**. It has no end date. `lift-hold <report id>` ends it, and is refused
+   in the first year after the hold began. Normal deletion then applies again.
+
+Forgot the hold? It still works on a closed report, until the clean-up deletes that report.
 
 Register with NCMEC as a provider before launch. An archived NCMEC page gives espteam@ncmec.org; confirm the address first.
 
@@ -57,16 +70,18 @@ Register with NCMEC as a provider before launch. An archived NCMEC page gives es
   account, give a reference number and act within **48 hours**.
 
 ## Appeals
-A suspended person can use `submit_appeal`. Aim to answer in 7 days. Someone other than the first moderator decides when there
+A suspended person, or one locked by a store age signal, can appeal in the app. `appeals` lists them and
+`decide <appeal id> <uphold|overturn>` answers. Aim for 7 days. Someone other than the first moderator decides when there
 is more than one; otherwise the owner re-reads it after a day. `uphold` keeps the restriction in place and
 `overturn` lifts it, for suspensions and age locks alike.
 
 ## Must be in place before launch
 - [ ] A named moderator, a backup, and a daily check including weekends
 - [ ] A named child safety contact with a monitored address
-- [ ] An alert when a level 1 report arrives. **Gap:** nothing in the contract notifies a person
-- [ ] A way to run the moderation functions without handing out the service key
-- [ ] A legal hold, so `purge_expired()` and account deletion skip preserved material. **Gap**
+- [x] Legal hold: built and tested on the local server
+- [ ] Alert for reports about a child at risk, a threat or self-harm: built. Deploy it and see a test alert arrive (`DEPLOYMENT.md`). Other
+      reasons send no alert and wait for the daily check
+- [ ] A trusted computer for the tool. It uses the service key, so only the owner and the named moderators may use it
 - [ ] NCMEC registration and one written rehearsal
 - [ ] Lawyer's contact, and the local police non-emergency route
 - [ ] Support for the moderator: this work can be distressing

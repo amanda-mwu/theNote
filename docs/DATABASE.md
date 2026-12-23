@@ -125,7 +125,7 @@ Measured locally with 10,000 letters: 50 pages of 200 in about 0.6–1.2 s (medi
 A legal hold keeps the report, its snapshot, its audit rows, and the ids and addresses of both people (`held_…` columns). It cannot be lifted within a year.
 
 ## Alerts
-A `child_safety` report adds a row (id, reason, time) to `private.report_alerts`. Point the `report-alert` webhook at inserts into
+A `child_safety`, `threat` or `self_harm` report adds a row (id, reason, time) to `private.report_alerts`. Point the `report-alert` webhook at inserts into
 **that table, not `reports`**: a webhook sends the whole row, and a report row contains the letter.
 
 ## Appeals and age signals

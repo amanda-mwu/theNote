@@ -49,8 +49,8 @@ src/domain           limits, catalogues, errors, types shared with the server co
 
 ## Search
 Text is folded (case, accents, width, composition) and stored next to the letter; queries are matched with `instr`, so %, _ and quotes
-have no meaning. Measured with Node's SQLite on a desktop, not on a phone: 10,000 letters (5 million characters) in under 20 ms per
-query. `tests/data/search.test.ts` prints the figures; a device measurement is still to be done.
+have no meaning. With 10,000 letters: under 20 ms per query in Node on a desktop (`tests/data/search.test.ts` prints it), and 0.1 s after typing
+on a virtual Android phone, including the test tool ([QA_RESULTS.md](QA_RESULTS.md)).
 
 ## Signing in
 - The age question comes first. An answer under 13 stays in secure storage until that birthday, also after signing out.

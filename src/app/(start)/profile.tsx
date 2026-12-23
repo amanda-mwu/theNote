@@ -118,7 +118,7 @@ function AboutYou({ guardian, onBack }: { guardian: Offer | undefined; onBack: (
         <AvatarPicker value={avatar} onChange={setAvatar} />
       </Section>
       {answered ? null : (
-        <Section title="When were you born?" subtitle="Only the month and year. We keep an age group, not your birthday.">
+        <Section title="When were you born?" subtitle="Only the month and year, to set your age group. Nobody else sees it.">
           <BirthMonth value={birth} onChange={setBirth} error={checked && !birthMonth ? 'Please check the month and year.' : undefined} />
         </Section>
       )}

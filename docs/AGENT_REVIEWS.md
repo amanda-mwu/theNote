@@ -1,6 +1,7 @@
 # Reviews
 
-Who looked at what, independently of the person who made it. All on 2026-12-23, against the local server and a virtual Android phone.
+**No outside professional has reviewed or penetration-tested this app, and no lawyer has read its texts.** These were internal reviews, done
+by someone other than the author of the code. All on 2026-12-23, against the local server and a virtual Android phone.
 
 | Review | Looked at | Found | Outcome |
 |---|---|---|---|

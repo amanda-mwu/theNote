@@ -54,7 +54,7 @@ NO PRESSURE, ON PURPOSE
 • No reminders that you owe someone a reply
 
 JUST YOUR PEOPLE
-There is no public directory and no feed. Connect with an invitation you share yourself. Teens can only connect by invitation.
+There is no public directory and no feed. Connect with an invitation you share yourself. Adults can also turn on a Note ID for people who have it. Teens can only connect by invitation.
 
 KEEP WHAT MATTERS
 Save favorites, put letters away for later, and search the ones you’ve kept. Collect new stamps as you write. Missing a day never costs you anything.
@@ -105,28 +105,28 @@ The Android pictures are in `assets/store/android` (1080 × 2160, taken on a vir
 Confirm sizes in each console. Google Play also asks for a feature graphic: an envelope on ivory with the name.
 
 ## Review walkthrough
-**Blocker:** sign-in uses an emailed code, and a reviewer cannot read the inbox. Apple requires a login that does not expire.
-Provide two demo accounts that can sign in without email, limited strictly to those accounts, or a mailbox reviewers can open.
+Sign-in uses an emailed code, which a reviewer cannot read. One account may therefore sign in with a password. Make it as in
+`DATABASE.md`, "Review account", and connect it to a second made-up account that has sent it a few letters. The password goes only
+into the stores' review forms.
 
-> The Note lets people who know each other exchange short letters. There is no feed, public profile, people search or contact
-> with strangers.
-> 1. Sign in with demo account A: [OWNER TO CONFIRM: login].
-> 2. Mailbox: open the sealed letter from demo account B.
+> The Note lets people who know each other exchange short letters. There is no feed, public profile or list of people. Nobody can
+> write to someone who has not accepted them. Adults can turn on a Note ID; whoever has that exact ID can ask to connect.
+> 1. Choose "I have an account", enter [OWNER TO CONFIRM: review address] and, in place of the code, the password in this form.
+> 2. Mailbox: open the sealed letter.
 > 3. Write: choose a person, paper, stamp and seal, then send.
 > 4. Report or block: from an open letter, or from the person's page.
 > 5. Filter: a letter with abusive words is refused before sending.
-> 6. Delete the account: in Settings. A fresh sign-in code is required.
+> 6. Delete the account: in Settings. It asks for a fresh code; for this account, the password.
 > 7. Contact details: in Settings.
 >
 > Ages: birth month is asked before an account is made. Teens have no searchable ID and connect only by invitation. Accounts
 > for 12-year-olds need verified parental consent and are not available in this version.
 > Encryption: HTTPS, and a locally encrypted database.
 
-Check every step against the final build. "Birth month is asked before an account is made" is true only once gap G1 in
-`CHILD_SAFETY.md` is closed.
+Check every step against the final build.
 
 ## Apple App Privacy (draft)
-Tracking: **No.** Everything declared is linked to the person and used for **App Functionality** only.
+Same as the privacy manifest in `app.config.ts`; change both together. Tracking: **No.** Everything declared is linked to the person and used for **App Functionality** only.
 Definitions: [Apple](https://developer.apple.com/app-store/app-privacy-details/).
 
 | Type | Declare | Why |
@@ -135,13 +135,13 @@ Definitions: [Apple](https://developer.apple.com/app-store/app-privacy-details/)
 | Name | Yes | Display name |
 | User ID | Yes | Account ID, Note ID |
 | Emails or Text Messages | Yes | Letters and answers |
-| Other User Content | Yes | Nicknames, labels |
+| Other User Content | Yes | Nicknames, labels, settings |
 | Customer Support | Yes | Reports and appeals |
-| Other Data Types | Yes | Age group |
+| Other Data Types | Yes | Age group; device signals of the sign-in check (Cloudflare Turnstile) |
 | Location, contacts, photos, browsing, purchases, advertising data | No | Not collected |
 | Diagnostics | No | Change if crash reporting is added |
 
-The privacy manifest must match, and give reasons for any [required-reason APIs](https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api) used by the app and its libraries.
+The manifest also gives reasons for four [required-reason APIs](https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api). Check them against the first iPhone build.
 
 ## Google Data safety (draft)
 Definitions: [Google](https://support.google.com/googleplay/android-developer/answer/10787469).
@@ -167,7 +167,7 @@ Definitions: [Google](https://support.google.com/googleplay/android-developer/an
 | Social media capabilities | **No**: no feed or discovery. [Answer required since September 2026](https://developer.apple.com/news/?id=tlur8uvi) |
 | Shared Location; Dating and Relationships | **No.** [Due by 2027-01-12](https://developer.apple.com/news/?id=yxkh08us). Don't market it as a way to meet people |
 | Unrestricted web access, advertising, gambling, loot boxes | No |
-| Age assurance | Yes, once store signals are built |
+| Age assurance | Yes: the store age signal is used. Test it in the real store first |
 | Parental controls | Only once age 12 is live |
 | Violence, sexual content, drugs, horror, medical | None |
 

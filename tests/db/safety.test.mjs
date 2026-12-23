@@ -52,15 +52,18 @@ test('reports need a real relation, a letter of that person, a known reason, and
   await fails('rate_limited', report(b, a));
 });
 
-test('child safety comes first and leaves an alert without content', async () => {
+test('urgent reports come first and leave an alert without content', async () => {
   const { a, b, ab } = await pair();
   const l = await send(a, ab, { p_body: 'worrying words' });
   const plain = await report(b, a, l.id, 'spam');
+  const threat = await report(b, a, l.id, 'threat');
+  const harm = await report(b, a, l.id, 'self_harm');
   const urgent = await report(b, a, l.id, 'child_safety', 'details here');
   const ids = (await rpc('service_role', 'mod_list_reports')).map((r) => r.id);
-  assert.ok(ids.indexOf(urgent.id) < ids.indexOf(plain.id));
-  const alerts = await sql('select * from private.report_alerts where id = any($1)', [[plain.id, urgent.id]]);
-  assert.deepEqual(alerts.map((r) => [r.id, r.reason, Object.keys(r).length]), [[urgent.id, 'child_safety', 3]]);
+  assert.deepEqual(ids.filter((id) => [plain.id, threat.id, harm.id, urgent.id].includes(id)), [urgent.id, threat.id, harm.id, plain.id]);
+  const alerts = await sql('select * from private.report_alerts where id = any($1) order by reason', [[plain.id, threat.id, harm.id, urgent.id]]);
+  assert.deepEqual(alerts.map((r) => [r.id, r.reason, Object.keys(r).length]),
+    [[urgent.id, 'child_safety', 3], [harm.id, 'self_harm', 3], [threat.id, 'threat', 3]]);
 });
 
 test('moderator actions: warn, escalate, remove a letter or only an answer, suspend; every one is audited', async () => {
@@ -92,6 +95,22 @@ test('moderator actions: warn, escalate, remove a letter or only an answer, susp
     [{ action: 'escalate', note: null }, { action: 'remove_letter', note: 'breaks a rule' }]);
   assert.equal((await account(b)).reports.every((r) => r.status === 'closed'), true);
   assert.equal(await value(`select count(*)::int from private.audit where report_id = any($1)`, [[r1.id, r2.id, r3.id, r4.id]]), 5);
+});
+
+test('one action suspends the writer and removes the letter, and a held report keeps its copy', async () => {
+  const { a, b, ab } = await pair();
+  const [bad, other] = [await send(a, ab, { p_body: 'must go' }), await send(a, ab, { p_body: 'stays' })];
+  const { cursor } = await sync(b);
+  const [r, without] = [await report(b, a, bad.id, 'child_safety'), await report(b, a)];
+  await fails('invalid_input', act(without.id, 'suspend_and_remove'));
+  assert.equal((await rpc(a, 'my_status')).state, 'active', 'a refused action changes nothing');
+  await rpc('service_role', 'mod_set_legal_hold', { p_report_id: r.id, p_moderator: 'maya', p_hold: true });
+  await act(r.id, 'suspend_and_remove', 'both');
+  assert.equal((await rpc(a, 'my_status')).state, 'suspended');
+  assert.deepEqual((await sync(b, cursor)).removed, [bad.id]);
+  assert.equal(await value('select count(*)::int from private.letters where id = $1', [other.id]), 1);
+  assert.match(JSON.stringify(await value('select snapshot from private.reports where id = $1', [r.id])), /must go/);
+  assert.equal(await value("select count(*)::int from private.audit where report_id = $1 and action = 'suspend_and_remove'", [r.id]), 1);
 });
 
 test('appeals: p_uphold true keeps the suspension, false lifts it', async () => {
