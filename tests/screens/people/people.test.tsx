@@ -77,6 +77,11 @@ describe('a request to a minor', () => {
     await press('Accept Hugo');
     await press('Yes, I know them');
     expect(await screen.findByText(/Your parent or guardian needs to say yes to Hugo first/)).toBeOnTheScreen();
-    expect(screen.queryByText(/can write to each other/)).toBeNull();
+    expect(screen.queryByText(/^Accepted/)).toBeNull();
+  });
+  it('never claims a connection that may still wait for the other side', async () => {
+    await show(<PeopleScreen />, { account: { requests_in: [request()] }, replies: { accept_request: { needs_guardian: false } } });
+    await press('Accept Hugo');
+    expect(await screen.findByText('Accepted. You can write to Hugo as soon as they’re in your people.')).toBeOnTheScreen();
   });
 });

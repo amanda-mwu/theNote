@@ -201,7 +201,7 @@ function ReleaseDialog({ id, name, visible, onClose }: { id: string; name: strin
   return (
     <ConfirmDialog
       visible={visible} title={`Release ${name}’s account?`}
-      message={`Another parent or guardian can then give permission and look after it, if ${name} agrees. You won’t be able to manage it, get a copy or delete it anymore. If you want a copy, get it first.`}
+      message={`Another parent or guardian can then give permission and look after it, if ${name} agrees. You won’t be able to manage it, get a copy or delete it anymore. If you want a copy, get it first. If nobody gives permission in time, we still delete the account 30 days after you took yours back.`}
       confirmLabel="Release account" tone="danger" loading={busy} onCancel={close}
       onConfirm={() =>
         run(async () => {

@@ -39,7 +39,8 @@ export function RequestCard({ request, minor }: RequestCardProps) {
       toast.show(
         needs_guardian
           ? { message: `Almost there. Your parent or guardian needs to say yes to ${name} first.`, duration: 9000 }
-          : { message: `You and ${name} can write to each other.`, tone: 'success' },
+          : // The other side may still wait for a guardian. The server doesn't say, so this is the same for everyone.
+            { message: `Accepted. You can write to ${name} as soon as they’re in your people.`, tone: 'success' },
       );
     });
   const decline = () =>
