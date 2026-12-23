@@ -53,6 +53,29 @@ jobs:
       - run: supabase db lint --level error --fail-on error
       - run: npm run test:db
 
+  # The server as a plain installation, reached only through its network door. The Supabase CLI hides some dangerous defaults.
+  pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env: { PILOT_NAME: the-note-trial, PILOT_PORT: 55431, PILOT_MAIL_PORT: 55434 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with: { node-version: 24 }
+      - run: node scripts/pilot.mjs start
+      - run: node tests/pilot/two-people.mjs
+      - run: node scripts/pilot.mjs stop
+
+  dependencies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with: { node-version: 24 }
+      # The known high ones sit in build tools and in an SVG feature the app does not use (docs/SECURITY.md); no fixed version exists for Expo 58.
+      - run: npm audit --omit=dev --audit-level=critical
+
   secrets:
     runs-on: ubuntu-latest
     timeout-minutes: 5

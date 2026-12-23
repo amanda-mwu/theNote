@@ -299,4 +299,14 @@ grant execute on function public.mod_list_reports(text), public.mod_view_report(
   public.mod_set_legal_hold(uuid, text, boolean), public.mod_list_appeals(text), public.mod_decide_appeal(uuid, text, boolean),
   public.purge_expired() to service_role;
 
+-- Refuses to install on a server where other rights slipped in: visitors may call nothing, people nothing of the moderators.
+do $$
+declare v text;
+begin
+  select string_agg(p.proname, ', ') into v from pg_proc p
+  where p.pronamespace = 'public'::regnamespace and (has_function_privilege('anon', p.oid, 'execute')
+    or has_function_privilege('authenticated', p.oid, 'execute') and has_function_privilege('service_role', p.oid, 'execute'));
+  if v is not null then raise exception 'These functions are open to the wrong people: %', v; end if;
+end $$;
+
 notify pgrst, 'reload schema';

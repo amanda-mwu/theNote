@@ -9,6 +9,8 @@ revoke all on schema private from public;
 -- New functions are executable by PUBLIC unless this is changed for the creating role as a whole
 -- (a per-schema default cannot take a privilege away). Grants are always explicit from here on.
 alter default privileges for role postgres revoke execute on functions from public;
+-- A plain Supabase server hands every new function in `public` to visitors; the local CLI does not, so tests there never show it.
+alter default privileges for role postgres in schema public revoke all on functions from anon, authenticated, service_role;
 alter default privileges for role postgres in schema public revoke all on tables from anon, authenticated, service_role;
 alter default privileges for role postgres in schema public revoke all on sequences from anon, authenticated, service_role;
 

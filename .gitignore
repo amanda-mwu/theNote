@@ -40,3 +40,6 @@ test-results/
 playwright-report/
 
 supabase/functions/**/deno.lock
+# the private pilot server: its secrets and its backups
+.pilot/
+backups/

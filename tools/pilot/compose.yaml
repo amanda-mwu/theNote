@@ -1,0 +1,91 @@
+# The private pilot server: only for two people testing in one home network. Started by scripts/pilot.mjs, which makes the secrets.
+# Only the gateway can be reached from the network. The mailbox answers this computer alone, the database nobody.
+name: ${PILOT_NAME}
+services:
+  db:
+    image: public.ecr.aws/supabase/postgres:17.6.1.159
+    restart: unless-stopped
+    command: [postgres, -c, config_file=/etc/postgresql/postgresql.conf]
+    environment:
+      POSTGRES_HOST: /var/run/postgresql
+      POSTGRES_PASSWORD: ${PILOT_DB_PASSWORD}
+      JWT_SECRET: ${PILOT_JWT_SECRET}
+      JWT_EXP: "3600"
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck: { test: [CMD, pg_isready, -U, postgres, -h, 127.0.0.1], interval: 2s, timeout: 3s, retries: 60 }
+
+  auth:
+    image: public.ecr.aws/supabase/gotrue:v2.195.0
+    restart: unless-stopped
+    environment:
+      API_EXTERNAL_URL: http://gateway/auth/v1
+      GOTRUE_API_HOST: 0.0.0.0
+      GOTRUE_API_PORT: "9999"
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DB_DATABASE_URL: postgresql://supabase_auth_admin:${PILOT_DB_PASSWORD}@db:5432/postgres
+      GOTRUE_SITE_URL: thenote://
+      GOTRUE_JWT_SECRET: ${PILOT_JWT_SECRET}
+      GOTRUE_JWT_EXP: "3600"
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_JWT_ADMIN_ROLES: service_role
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
+      GOTRUE_EXTERNAL_PHONE_ENABLED: "false"
+      GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: "false"
+      GOTRUE_MAILER_AUTOCONFIRM: "false"
+      GOTRUE_MAILER_SECURE_EMAIL_CHANGE_ENABLED: "true"
+      GOTRUE_MAILER_OTP_LENGTH: "6"
+      GOTRUE_MAILER_OTP_EXP: "600"
+      GOTRUE_SMTP_HOST: mail
+      GOTRUE_SMTP_PORT: "1025"
+      GOTRUE_SMTP_ADMIN_EMAIL: thenote@example.com
+      GOTRUE_SMTP_SENDER_NAME: The Note
+      GOTRUE_SMTP_MAX_FREQUENCY: 5s
+      GOTRUE_RATE_LIMIT_EMAIL_SENT: "100"
+      GOTRUE_MAILER_SUBJECTS_MAGIC_LINK: &subject Your code for The Note
+      GOTRUE_MAILER_SUBJECTS_CONFIRMATION: *subject
+      GOTRUE_MAILER_SUBJECTS_RECOVERY: *subject
+      GOTRUE_MAILER_SUBJECTS_REAUTHENTICATION: *subject
+      GOTRUE_MAILER_SUBJECTS_EMAIL_CHANGE: Confirm your new email for The Note
+      GOTRUE_MAILER_TEMPLATES_MAGIC_LINK: &template http://gateway:8088/code.html
+      GOTRUE_MAILER_TEMPLATES_CONFIRMATION: *template
+      GOTRUE_MAILER_TEMPLATES_RECOVERY: *template
+      GOTRUE_MAILER_TEMPLATES_REAUTHENTICATION: *template
+      GOTRUE_MAILER_TEMPLATES_EMAIL_CHANGE: *template
+      GOTRUE_SECURITY_REFRESH_TOKEN_ROTATION_ENABLED: "true"
+      GOTRUE_SECURITY_REFRESH_TOKEN_REUSE_INTERVAL: "10"
+      GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_REAUTHENTICATION: "true"
+      GOTRUE_HOOK_BEFORE_USER_CREATED_ENABLED: "true"
+      GOTRUE_HOOK_BEFORE_USER_CREATED_URI: pg-functions://postgres/app/before_user_created
+
+  rest:
+    image: public.ecr.aws/supabase/postgrest:v16.1
+    restart: unless-stopped
+    environment:
+      PGRST_DB_URI: postgresql://authenticator:${PILOT_DB_PASSWORD}@db:5432/postgres
+      PGRST_DB_SCHEMAS: public
+      PGRST_DB_EXTRA_SEARCH_PATH: public,extensions
+      PGRST_DB_MAX_ROWS: "500"
+      PGRST_DB_ANON_ROLE: anon
+      PGRST_JWT_SECRET: ${PILOT_JWT_SECRET}
+
+  mail:
+    image: public.ecr.aws/supabase/mailpit:v1.30.2
+    restart: unless-stopped
+    environment: { MP_MAX_MESSAGES: "50" }
+    ports: ["127.0.0.1:${PILOT_MAIL_PORT}:8025"]
+
+  gateway:
+    image: nginx:1.29-alpine@sha256:5616878291a2eed594aee8db4dade5878cf7edcb475e59193904b198d9b830de
+    restart: unless-stopped
+    environment: { PILOT_KEY: "${PILOT_KEY}", PILOT_ANON: "${PILOT_ANON}", NGINX_ENVSUBST_FILTER: PILOT_ }
+    volumes:
+      - ./gateway.conf:/etc/nginx/templates/default.conf.template:ro
+      - ../../supabase/templates:/templates:ro
+      - ../../site:/site:ro
+      - ${PILOT_WWW}:/www:ro
+    ports: ["${PILOT_PORT}:80"]
+    healthcheck: { test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:8088/code.html"], interval: 2s, timeout: 2s, retries: 15 }
+
+volumes:
+  db:
