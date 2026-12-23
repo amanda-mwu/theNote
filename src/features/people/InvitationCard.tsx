@@ -1,0 +1,98 @@
+import * as Clipboard from 'expo-clipboard';
+import { create } from 'qrcode';
+import { memo, useMemo } from 'react';
+import { Share, StyleSheet, View } from 'react-native';
+import Svg, { Path, Rect } from 'react-native-svg';
+
+import type { InvitationWithCode } from '@/domain/types';
+import { Button, Card, Text, useToast } from '@/ui/components';
+import { lightColors, useTheme } from '@/ui/theme';
+
+import { formatDate } from '../settings/format';
+import { groupCode, inviteLink } from './codes';
+
+/** Empty border that cameras need, in modules. */
+const QUIET = 4;
+
+/** Always dark on light, also in dark mode: many cameras cannot read it the other way round. */
+export const QrCode = memo(function QrCode({ value, size, label }: { value: string; size: number; label: string }) {
+  const { side, path } = useMemo(() => {
+    const { modules } = create(value, { errorCorrectionLevel: 'M' });
+    let d = '';
+    for (let y = 0; y < modules.size; y++) {
+      for (let x = 0; x < modules.size; x++) {
+        if (modules.data[y * modules.size + x]) d += `M${x + QUIET} ${y + QUIET}h1v1h-1z`;
+      }
+    }
+    return { side: modules.size + QUIET * 2, path: d };
+  }, [value]);
+  return (
+    <View accessible accessibilityRole="image" accessibilityLabel={label}>
+      <Svg width={size} height={size} viewBox={`0 0 ${side} ${side}`}>
+        <Rect width={side} height={side} rx={2} fill={lightColors.surface} />
+        <Path d={path} fill={lightColors.ink} />
+      </Svg>
+    </View>
+  );
+});
+
+export interface InvitationCardProps {
+  invitation: InvitationWithCode;
+  /** Set when a guardian made it for a child. */
+  childName?: string | undefined;
+}
+
+/** A new invitation. The code can be seen only here: the server keeps no readable copy. */
+export function InvitationCard({ invitation, childName }: InvitationCardProps) {
+  const { colors, radii } = useTheme();
+  const toast = useToast();
+  const link = inviteLink(invitation.code);
+  const code = groupCode(invitation.code);
+
+  const copy = async () => {
+    await Clipboard.setStringAsync(code);
+    toast.show({ message: 'Code copied.', tone: 'success' });
+  };
+  const share = async () => {
+    try {
+      await Share.share({
+        message: `Here’s an invitation to write to ${childName ?? 'me'} on The Note. With the app installed, open ${link} or enter the code ${code}.`,
+      });
+    } catch {
+      toast.show({ message: 'Sharing isn’t available here. You can copy the code instead.', tone: 'error' });
+    }
+  };
+
+  return (
+    <Card variant="raised" style={styles.card}>
+      <Text variant="heading" align="center">{childName ? `${childName}’s invitation` : 'Your invitation'}</Text>
+      <View style={[styles.code, { backgroundColor: colors.surfaceSunken, borderRadius: radii.md }]}>
+        <Text
+          variant="title" align="center" selectable accessibilityRole="text"
+          accessibilityLabel={`Code ${invitation.code.split('').join(' ')}`}
+        >
+          {code}
+        </Text>
+      </View>
+      <QrCode value={link} size={208} label="QR picture of the invitation" />
+      <Text variant="caption" tone="muted" align="center">
+        In the same room? They point their phone’s own camera at the picture and tap the link. They need The Note
+        installed.
+      </Text>
+      <View style={styles.buttons}>
+        <Button label="Share invitation" icon="share" onPress={share} />
+        <Button label="Copy code" icon="copy" variant="secondary" onPress={copy} />
+      </View>
+      <Text variant="caption" tone="muted" align="center">
+        For one person, until {formatDate(invitation.expires_at)}. We can’t show this code again after you leave this
+        page.
+      </Text>
+    </Card>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { alignItems: 'center', gap: 14 },
+  code: { alignSelf: 'stretch', paddingVertical: 14, paddingHorizontal: 8 },
+  buttons: { alignSelf: 'stretch', gap: 8 },
+});
