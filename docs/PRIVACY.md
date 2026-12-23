@@ -44,7 +44,8 @@ encrypted**: the service operator can technically read stored content. Never wri
 - Deleting an account removes the profile, sessions, connections, preferences, stamps and every letter and answer that
   person wrote, **from both mailboxes**. Answers to their questions go with the questions.
 - A phone that is offline removes its copy when it next connects.
-- Reports and audit rows stay, unlinked from the profile, for the periods above. Backups age out in 7 days.
+- Reports and audit rows stay, unlinked from the profile, for the periods above. The exception is a child-safety report: it keeps
+  the reported person's account id and email address for as long as the report, so they can be kept out after leaving. Backups age out in 7 days.
 - Copies someone saved another way, such as a screenshot or export, are outside our control. We say so.
 - People who no longer have the app use `site/delete-account.html`. The operator confirms control of the email first.
 

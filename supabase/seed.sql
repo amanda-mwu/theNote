@@ -45,7 +45,7 @@ begin
   perform pg_temp.act(p_inviter);
   v_code := public.create_invitation() ->> 'code';
   perform pg_temp.act(p_guest);
-  perform public.redeem_invitation(v_code);
+  perform public.redeem_invitation(v_code, true);
   select id into v_request from private.requests where from_id = v_guest and to_id = v_inviter;
   perform pg_temp.act(p_inviter);
   perform public.accept_request(v_request);
@@ -57,8 +57,9 @@ begin
     where user_a = least(v_inviter, v_guest) and user_b = greatest(v_inviter, v_guest) and ended_at is null);
 end $$;
 
--- Writes a letter and moves it, and the giving day it earned, some days into the past.
-create function pg_temp.write(p_from text, p_connection uuid, p_kind text, p_body text, p_stationery text, p_days integer)
+-- Writes a letter (with a stamp the writer has earned by then) and moves it, and the giving day it earned, some days into the past.
+create function pg_temp.write(p_from text, p_connection uuid, p_kind text, p_body text, p_stationery text,
+  p_envelope text, p_stamp text, p_seal text, p_days integer)
 returns uuid language plpgsql as $$
 declare
   v_id uuid := gen_random_uuid(); v_from uuid := (select id from seed_people where name = p_from);
@@ -67,7 +68,7 @@ begin
   perform pg_temp.act(p_from);
   -- Frees today, so that every letter counts for its own day.
   delete from private.giving_days where user_id = v_from and day = private.utc_day(now());
-  perform public.send_letter(v_id, p_kind, p_connection, p_body, p_stationery, 'classic', 'heart', 'flower');
+  perform public.send_letter(v_id, p_kind, p_connection, p_body, p_stationery, p_envelope, p_stamp, p_seal);
   update private.letters set sent_at = sent_at - make_interval(days => p_days) where id = v_id;
   delete from private.giving_days where user_id = v_from and day = v_day;
   update private.giving_days set day = v_day where user_id = v_from and day = private.utc_day(now());
@@ -111,21 +112,21 @@ begin
   perform public.set_connection_prefs(v_mina_theo, '{"label":"partner","color":"berry","favorite":true}');
   perform public.set_connection_prefs(v_mina_ada, '{"label":"best_friend","color":"lavender"}');
 
-  perform pg_temp.write('theo', v_mina_theo, 'note', 'Your tea is in the blue cup. I made it the way you like, a little too strong.', 'sunday', 9);
-  perform pg_temp.write('mina', v_mina_theo, 'note', 'I found the ticket from our first train ride in your old coat. I am keeping it.', 'sunset', 8);
-  v_letter := pg_temp.write('mina', v_mina_theo, 'question', 'What is a small thing we should do every winter?', 'midnight', 6);
+  perform pg_temp.write('theo', v_mina_theo, 'note', 'Your tea is in the blue cup. I made it the way you like, a little too strong.', 'sunday', 'kraft', 'moon', 'leaf', 9);
+  perform pg_temp.write('mina', v_mina_theo, 'note', 'I found the ticket from our first train ride in your old coat. I am keeping it.', 'sunset', 'airmail', 'heart', 'heart', 8);
+  v_letter := pg_temp.write('mina', v_mina_theo, 'question', 'What is a small thing we should do every winter?', 'midnight', 'scallop', 'crane', 'star', 6);
   perform pg_temp.act('theo');
   perform public.send_answer(v_letter, 'Walk to the lake on the first frozen morning, then soup.', 'cloud');
   perform public.set_letter_state(v_letter, '{"opened":true,"favorite":true}');
   update private.answers set answered_at = now() - interval '5 days' where letter_id = v_letter;
-  perform pg_temp.write('theo', v_mina_theo, 'question', 'Which song have you been humming all week?', 'garden', 2);
-  perform pg_temp.write('ada', v_mina_ada, 'note', 'The plant you gave me has a new leaf. I named it after you.', 'garden', 4);
-  perform pg_temp.write('mina', v_mina_ada, 'question', 'If we had a free afternoon, what would we do?', 'meadow', 3);
-  perform pg_temp.write('sam', v_ada_sam, 'note', 'Thank you for listening yesterday. It helped more than I said.', 'cloud', 1);
-  perform pg_temp.write('ada', v_remy_ada, 'note', 'Good luck with the recital, Remy. Play it like nobody is counting.', 'midnight', 3);
-  perform pg_temp.write('remy', v_remy_ada, 'question', 'What were you like when you were my age?', 'sunset', 1);
-  perform pg_temp.write('mina', v_kit_mina, 'note', 'There is a surprise in your lunch box. No peeking before noon!', 'meadow', 2);
-  perform pg_temp.write('kit', v_kit_mina, 'note', 'I peeked. Thank you for the strawberries.', 'garden', 1);
+  perform pg_temp.write('theo', v_mina_theo, 'question', 'Which song have you been humming all week?', 'garden', 'classic', 'crane', 'flower', 2);
+  perform pg_temp.write('ada', v_mina_ada, 'note', 'The plant you gave me has a new leaf. I named it after you.', 'garden', 'scallop', 'sprout', 'leaf', 4);
+  perform pg_temp.write('mina', v_mina_ada, 'question', 'If we had a free afternoon, what would we do?', 'meadow', 'classic', 'sprout', 'button', 3);
+  perform pg_temp.write('sam', v_ada_sam, 'note', 'Thank you for listening yesterday. It helped more than I said.', 'cloud', 'airmail', 'moon', 'star', 1);
+  perform pg_temp.write('ada', v_remy_ada, 'note', 'Good luck with the recital, Remy. Play it like nobody is counting.', 'midnight', 'airmail', 'crane', 'button', 3);
+  perform pg_temp.write('remy', v_remy_ada, 'question', 'What were you like when you were my age?', 'sunset', 'kraft', 'heart', 'heart', 1);
+  perform pg_temp.write('mina', v_kit_mina, 'note', 'There is a surprise in your lunch box. No peeking before noon!', 'meadow', 'kraft', 'strawberry', 'star', 2);
+  perform pg_temp.write('kit', v_kit_mina, 'note', 'I peeked. Thank you for the strawberries.', 'garden', 'scallop', 'sprout', 'flower', 1);
 end $$;
 
 -- Leave no trace of the setup: people sign in with their own sessions.

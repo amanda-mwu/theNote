@@ -168,3 +168,5 @@ Report snapshots and audit rows survive without a link to the profile for the do
 - A connection to a suspended person is shown as ended while the suspension lasts.
 - Reconnecting creates a new connection id and empty private settings, always.
 - The trigger on `auth.users` also blanks phone numbers. Enrolling the same address again never extends the 30 days.
+- `delete_my_account` also works while `consent_required` (fresh code needed), so a locked or released person can always leave.
+- `suspend` on a report whose subject left also suspends an account that already came back under the stored address.

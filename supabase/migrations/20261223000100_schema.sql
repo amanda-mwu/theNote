@@ -133,7 +133,7 @@ create table private.rate_events (
 create index rate_events_lookup on private.rate_events (user_id, action, at);
 create index rate_events_age on private.rate_events (at);
 
--- One row for each pair, reused when two people reconnect.
+-- One row for each pair, replaced when two people reconnect.
 create table private.connections (
   id uuid primary key default gen_random_uuid(),
   user_a uuid not null references private.profiles (id) on delete cascade,
@@ -314,6 +314,10 @@ create table private.reports (
   reason private.report_reason not null,
   details text not null default '' check (char_length(details) <= private.max_length('reportDetails')),
   snapshot jsonb,
+  -- Only for child_safety: who it is about, also after they delete their account. Goes with the report.
+  subject_id uuid,
+  subject_email text,
+  check (reason = 'child_safety' or (subject_id is null and subject_email is null)),
   status text not null default 'open' check (status in ('open', 'escalated', 'closed')),
   created_at timestamptz not null default now(),
   closed_at timestamptz,

@@ -68,7 +68,7 @@ begin
   return jsonb_build_object('code', 'P0001', 'message', p_code, 'details', null, 'hint', null);
 end $$;
 
-create function public.redeem_invitation(p_code text) returns jsonb
+create function public.redeem_invitation(p_code text, p_adult_confirmed boolean default false) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare v_uid uuid := private.require_caller(); v_code text; i private.invitations; v_to uuid; v_adult boolean; v_id uuid;
 begin
@@ -78,21 +78,29 @@ begin
   if i.id is null or i.inviter_id = v_uid then return private.soft_error('invalid_code'); end if;
 
   perform private.lock_people(v_uid, i.inviter_id);
-  update private.invitations set used_at = now()
-  where id = i.id and used_at is null and revoked_at is null and expires_at > now();
-  if not found then return private.soft_error('invalid_code'); end if;
-
-  -- Only a minor hears it, so that the app can explain and offer to cancel the request.
+  if not exists (select 1 from private.invitations
+                 where id = i.id and used_at is null and revoked_at is null and expires_at > now()) then
+    return private.soft_error('invalid_code');
+  end if;
+  -- A minor hears that the code belongs to an adult before anything exists that the adult could accept.
   if (select age_band from private.profiles where id = v_uid) <> 'adult' then
     select private.band_now(p) = 'adult' into v_adult from private.profiles p where p.id = i.inviter_id;
+    if v_adult and p_adult_confirmed is not true then
+      return jsonb_build_object('ok', false, 'request_id', null, 'other_is_adult', true);
+    end if;
   end if;
+  update private.invitations set used_at = now() where id = i.id and used_at is null and revoked_at is null;
+  if not found then return private.soft_error('invalid_code'); end if;
 
-  -- Already connected: the code is used up and there is nothing to wait for.
+  -- Already connected: the code is used up and there is nothing to wait for. When the other person is suspended,
+  -- it goes on as after an ended connection, but the request leads nowhere.
   if exists (select 1 from private.connections c where c.user_a = least(v_uid, i.inviter_id)
-             and c.user_b = greatest(v_uid, i.inviter_id) and c.ended_at is null) then
+             and c.user_b = greatest(v_uid, i.inviter_id) and private.sees_active(v_uid, c)) then
     return jsonb_build_object('ok', true, 'request_id', null, 'other_is_adult', v_adult);
   end if;
   if not private.blocked_between(v_uid, i.inviter_id) and not exists (
+    select 1 from private.connections c where c.user_a = least(v_uid, i.inviter_id)
+      and c.user_b = greatest(v_uid, i.inviter_id) and c.ended_at is null) and not exists (
     select 1 from private.requests r where r.from_id = v_uid and r.to_id = i.inviter_id and r.declined_at is null
       and r.cancelled_at is null and r.connected_at is null and r.expires_at > now()) then
     v_to := i.inviter_id;
@@ -188,9 +196,9 @@ declare
 begin
   perform private.check_patch(p_patch, '{"nickname":"text?","label":"private.label?","label_custom":"text?",
     "color":"private.person_color?","favorite":"boolean","muted":"boolean","stationery":"private.stationery?"}');
-  if not exists (select 1 from private.connections c where c.id = p_id and private.sees_connection(v_uid, c)) then
-    raise exception 'not_found';
-  end if;
+  -- Held until the end, because reconnecting replaces the row.
+  perform 1 from private.connections c where c.id = p_id and private.sees_connection(v_uid, c) for key share;
+  if not found then raise exception 'not_found'; end if;
   insert into private.connection_prefs (owner_id, connection_id) values (v_uid, p_id) on conflict do nothing;
   select * into s from private.connection_prefs where owner_id = v_uid and connection_id = p_id for update;
 
@@ -227,8 +235,8 @@ begin
   select from_id into v from private.requests where id = p_id and to_id = p_user;
   if v is not null then return v; end if;
   if p_id = p_user then raise exception 'invalid_input'; end if;
-  if exists (select 1 from private.connections where user_a = least(p_user, p_id) and user_b = greatest(p_user, p_id)
-             and ended_at is null)
+  if exists (select 1 from private.connections c where c.user_a = least(p_user, p_id) and c.user_b = greatest(p_user, p_id)
+             and private.sees_active(p_user, c))
      or exists (select 1 from private.mailbox where owner_id = p_user and other_id = p_id and not removed)
      or exists (select 1 from private.blocks where blocker_id = p_user and blocked_id = p_id) then
     select id into v from private.profiles where id = p_id;
@@ -293,8 +301,11 @@ begin
     if v_snapshot is null then raise exception 'not_found'; end if;
   end if;
   perform private.rate_hit(v_uid, 'report');
-  insert into private.reports (reporter_id, reported_id, letter_id, reason, details, snapshot)
-  values (v_uid, v_other, p_letter_id, p_reason::private.report_reason, v_details, v_snapshot) returning id into v_id;
+  -- Someone reported for this must not get away by deleting the account first.
+  insert into private.reports (reporter_id, reported_id, letter_id, reason, details, snapshot, subject_id, subject_email)
+  select v_uid, v_other, p_letter_id, p_reason::private.report_reason, v_details, v_snapshot, u.id, u.email
+  from (select 1) one left join auth.users u on u.id = v_other and p_reason = 'child_safety'
+  returning id into v_id;
   if p_reason = 'child_safety' then insert into private.report_alerts (id, reason) values (v_id, 'child_safety'); end if;
   return jsonb_build_object('id', v_id);
 end $$;
@@ -329,6 +340,6 @@ begin
 end $$;
 
 grant execute on function public.request_by_note_id(text), public.create_invitation(), public.revoke_invitation(uuid),
-  public.redeem_invitation(text), public.accept_request(uuid), public.decline_request(uuid), public.cancel_request(uuid),
+  public.redeem_invitation(text, boolean), public.accept_request(uuid), public.decline_request(uuid), public.cancel_request(uuid),
   public.remove_connection(uuid), public.set_connection_prefs(uuid, jsonb), public.block_user(uuid),
   public.unblock_user(uuid), public.report(uuid, uuid, text, text), public.submit_appeal(text) to authenticated;

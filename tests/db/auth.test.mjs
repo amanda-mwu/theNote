@@ -1,20 +1,13 @@
 // The real thing over HTTP: sign-up hook, email code, API roles. Needs the whole local stack, not only the database.
 import assert from 'node:assert/strict';
-import { execSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { before, test } from 'node:test';
 import { createClient } from '@supabase/supabase-js';
-import { adult, born, emails, grantedConsent, rpc, TERMS, transaction, value } from './helpers.mjs';
+import { adult, born, emails, grantedConsent, localApi, rpc, TERMS, transaction, value } from './helpers.mjs';
 
 const MAIL = process.env.TEST_MAIL_URL ?? 'http://127.0.0.1:55324';
 let url, key;
-before(() => {
-  url = process.env.SUPABASE_URL; key = process.env.SUPABASE_ANON_KEY;
-  if (!url || !key) {
-    const status = JSON.parse(execSync('supabase status -o json', { stdio: ['ignore', 'pipe', 'ignore'] }).toString());
-    url = status.API_URL; key = status.ANON_KEY ?? status.PUBLISHABLE_KEY;
-  }
-});
+before(async () => { ({ url, key } = await localApi()); });
 
 const client = () => createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 const address = () => { const e = `http-${randomUUID()}@example.com`; emails.add(e); return e; };
@@ -97,7 +90,7 @@ test('an enrolled child can sign up; signing out ends the token', async () => {
   const { enrollment_id } = await rpc(guardian, 'child_enroll', { p_consent_id: await grantedConsent(guardian), p_email: email, p_display_name: 'Kit' });
   const c = await signIn(email, { age_band: 'child' });
   assert.deepEqual((await c.rpc('my_status')).data, { state: 'child_enrolled', display_name: 'Kit',
-    enrollments: [{ enrollment_id, guardian_name: 'Guardian', display_name: 'Kit' }] });
+    enrollments: [{ enrollment_id, guardian_name: 'Guardian', guardian_email_hint: `${guardian.email.slice(0, 2)}•••@example.com`, display_name: 'Kit' }] });
   const profile = { p_display_name: 'Kit', p_avatar: 'fox', p_birth_month: born(12), p_terms_version: TERMS, p_enrollment_id: enrollment_id };
   assert.equal((await c.rpc('create_profile', profile)).data.profile.age_band, 'child');
   const token = (await c.auth.getSession()).data.session.access_token;

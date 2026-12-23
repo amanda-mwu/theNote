@@ -83,7 +83,7 @@ test('an expired request disappears for both and cannot be accepted', async () =
 test('invitations: one use, not one’s own, not revoked, not expired; every failure is the same and is counted', async () => {
   const [a, b, c] = await Promise.all([adult(), teen(), adult()]);
   const invite = () => rpc(a, 'create_invitation');
-  const redeem = (who, code) => rpc(who, 'redeem_invitation', { p_code: code });
+  const redeem = (who, code) => rpc(who, 'redeem_invitation', { p_code: code, p_adult_confirmed: true });
 
   const one = await invite();
   assert.match(one.code, /^[23456789ABCDEFGHJKMNPQRSTVWXYZ]{10}$/);
@@ -207,9 +207,11 @@ test('removal and blocking look the same to the other person, and reconnecting n
   assert.deepEqual((await account(a)).blocked, []);
   assert.equal((await account(blocked)).connections[0].active, false, 'unblocking does not reconnect');
   await connect(a, blocked);
-  assert.equal(await connectionId(a, blocked), ids[1]);
+  const renewed = await connectionId(a, blocked);
+  assert.notEqual(renewed, ids[1]);
+  await fails('not_connected', send(blocked, ids[1]));
   assert.equal((await account(blocked)).connections[0].active, true);
-  await send(blocked, ids[1]);
+  await send(blocked, renewed);
 });
 
 test('an ended connection stays only while the person still has letters', async () => {

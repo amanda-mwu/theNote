@@ -37,9 +37,10 @@ begin
   delete from auth.users where id = p_user;
 end $$;
 
+-- Everybody can always leave, also a locked child account.
 create function public.delete_my_account() returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
-declare v_uid uuid := private.require_caller('suspended');
+declare v_uid uuid := private.require_caller('suspended', 'consent_required');
 begin
   perform private.require_recent_code();
   perform private.delete_account(v_uid);
@@ -77,6 +78,8 @@ begin
   perform private.log_action(p_moderator, 'view', r.id);
   return jsonb_build_object('id', r.id, 'created_at', private.iso(r.created_at), 'reason', r.reason, 'details', r.details,
     'status', r.status, 'held_at', private.iso(r.held_at), 'letter', r.snapshot,
+    -- They deleted their account, but suspending still refuses their address.
+    'left_but_known', r.reported_id is null and coalesce(r.subject_email, r.held_reported_email) is not null,
     'reporter', (select jsonb_build_object('id', p.id, 'display_name', p.display_name, 'age_band', private.band_now(p))
                  from private.profiles p where p.id = r.reporter_id),
     'reported', (select jsonb_build_object('id', p.id, 'display_name', p.display_name, 'age_band', private.band_now(p),
@@ -88,7 +91,7 @@ end $$;
 
 create function public.mod_act(p_report_id uuid, p_moderator text, p_action text, p_note text default null) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
-declare r private.reports;
+declare r private.reports; v_email text; v_returned uuid; v_target uuid;
 begin
   if p_action is null or p_action not in ('dismiss', 'warn', 'remove_letter', 'suspend', 'escalate') then
     raise exception 'invalid_input';
@@ -96,7 +99,15 @@ begin
   select * into r from private.reports where id = p_report_id;
   if r.id is null then raise exception 'not_found'; end if;
   -- People before the report, as everywhere: account deletion locks in that order too.
-  perform private.lock_with_related(array_remove(array[r.reporter_id, r.reported_id], null));
+  if p_action = 'suspend' then
+    v_email := coalesce(r.subject_email, r.held_reported_email);
+    if v_email is not null then
+      perform private.lock_address(private.email_hash(v_email));
+      -- Someone who left may be back already, under the same address.
+      select p.id into v_returned from auth.users u join private.profiles p on p.id = u.id where lower(u.email) = lower(v_email);
+    end if;
+  end if;
+  perform private.lock_with_related(array_remove(array[r.reporter_id, r.reported_id, v_returned], null));
   select * into r from private.reports where id = p_report_id for update;
   if r.status = 'closed' then raise exception 'not_allowed'; end if;
 
@@ -110,9 +121,13 @@ begin
     if r.reported_id is null then raise exception 'not_found'; end if;
     insert into private.notices (user_id) values (r.reported_id);
   elsif p_action = 'suspend' then
-    update private.profiles set status = 'suspended' where id = r.reported_id;
-    if not found then raise exception 'not_found'; end if;
-    perform private.withdraw_consent(null, r.reported_id);
+    update private.profiles set status = 'suspended' where id = coalesce(r.reported_id, v_returned) returning id into v_target;
+    if v_target is null and v_email is null then raise exception 'not_found'; end if;
+    perform private.withdraw_consent(null, v_target);
+    if v_email is not null then
+      insert into private.refused_addresses as a (email_hash, user_id) values (private.email_hash(v_email), v_target)
+      on conflict (email_hash) do update set user_id = coalesce(excluded.user_id, a.user_id), created_at = now();
+    end if;
   end if;
 
   update private.reports set status = case when p_action = 'escalate' then 'escalated' else 'closed' end,
@@ -130,9 +145,9 @@ begin
   select * into r from private.reports where id = p_report_id for update;
   if r.id is null then raise exception 'not_found'; end if;
   if p_hold and r.held_at is null then
-    update private.reports set held_at = now(), held_reporter_id = reporter_id, held_reported_id = reported_id,
+    update private.reports set held_at = now(), held_reporter_id = reporter_id, held_reported_id = coalesce(reported_id, subject_id),
       held_reporter_email = (select email from auth.users where id = reporter_id),
-      held_reported_email = (select email from auth.users where id = reported_id) where id = r.id;
+      held_reported_email = coalesce((select email from auth.users where id = reported_id), subject_email) where id = r.id;
   elsif not p_hold and r.held_at is not null then
     -- The law asks for at least one year.
     if r.held_at > now() - interval '1 year' then raise exception 'not_allowed'; end if;

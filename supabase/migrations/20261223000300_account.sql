@@ -17,7 +17,7 @@ begin
         'id', c.id, 'user_id', o.id,
         'display_name', coalesce(case when c.user_a = p_user then c.name_b else c.name_a end, o.display_name),
         'avatar', coalesce(case when c.user_a = p_user then c.avatar_b else c.avatar_a end, o.avatar),
-        'active', c.ended_at is null, 'created_at', private.iso(c.created_at),
+        'active', private.sees_active(p_user, c), 'created_at', private.iso(c.created_at),
         'nickname', s.nickname, 'label', s.label, 'label_custom', s.label_custom, 'color', s.color,
         'favorite', coalesce(s.favorite, false), 'muted', coalesce(s.muted, false), 'stationery', s.stationery
       ) order by c.created_at, c.id), '[]')
@@ -59,7 +59,7 @@ begin
                  order by c.created_at, c.id), '[]')
           from private.connections c
           join private.profiles o on o.id = case when c.user_a = k.id then c.user_b else c.user_a end
-          where k.id in (c.user_a, c.user_b) and c.ended_at is null),
+          where k.id in (c.user_a, c.user_b) and private.sees_active(k.id, c)),
         'pending', (
           select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'display_name', o.display_name, 'avatar', o.avatar,
                  'created_at', private.iso(r.created_at), 'other_is_adult', private.band_now(o) = 'adult')
@@ -113,15 +113,23 @@ begin
   return private.account_json(private.require_caller());
 end $$;
 
+-- Enough of an address to recognise it: mi•••@example.com.
+create function private.email_hint(p_email text) returns text
+language sql immutable strict set search_path = '' as $$
+  select left(p_email, least(2, strpos(p_email, '@') - 2)) || '•••' || substr(p_email, strpos(p_email, '@'))
+$$;
+
 -- `enrollments` are guardians who would like to look after this account. The person agrees to one, or to none.
+-- Anyone can choose any name, so part of the guardian's verified address goes with it.
 create function public.my_status() returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare v_uid uuid := private.require_user(); v_state text := private.account_state(v_uid); v jsonb := '[]'::jsonb;
 begin
   if v_state in ('child_enrolled', 'consent_required') then
     select coalesce(jsonb_agg(jsonb_build_object('enrollment_id', e.id, 'guardian_name', g.display_name,
-      'display_name', e.display_name) order by e.created_at, e.id), '[]')
-    into v from private.open_enrollments(v_uid) e join private.profiles g on g.id = e.guardian_id;
+      'guardian_email_hint', private.email_hint(u.email), 'display_name', e.display_name) order by e.created_at, e.id), '[]')
+    into v from private.open_enrollments(v_uid) e join private.profiles g on g.id = e.guardian_id
+    join auth.users u on u.id = g.id;
   end if;
   return jsonb_build_object('state', v_state, 'enrollments', v,
     'display_name', case when v_state = 'child_enrolled' then v #>> '{0,display_name}' end);
@@ -145,8 +153,12 @@ returns jsonb language plpgsql volatile security definer set search_path = '' as
 declare
   v_uid uuid := private.require_user();
   v_name text; v_age record; e private.enrollments;
+  v_address bytea := (select private.email_hash(email) from auth.users where id = v_uid);
 begin
   if exists (select 1 from private.profiles where id = v_uid) then raise exception 'profile_exists'; end if;
+  -- Told only here, after the emailed code: at sign-up anyone could test addresses for it.
+  perform private.lock_address(v_address);
+  if exists (select 1 from private.refused_addresses where email_hash = v_address) then raise exception 'not_allowed'; end if;
   if p_terms_version is distinct from (select terms_version from private.settings) then raise exception 'invalid_input'; end if;
   v_name := private.clean_line(p_display_name, private.max_length('displayName'));
   perform private.check_content(v_name);
@@ -188,7 +200,7 @@ begin
   e := private.lock_enrollment(v_uid, p_enrollment_id);
   if private.account_state(v_uid) <> 'consent_required' then raise exception 'not_allowed'; end if;
   if e.id is null then raise exception 'not_found'; end if;
-  -- An earlier guardian whose consent no longer counts makes room.
+  -- Theirs from before, if they enrolled a new address of the same child.
   delete from private.enrollments where child_id = v_uid and ended_at is null;
   update private.enrollments set child_id = v_uid where id = e.id;
   if not found then raise exception 'not_found'; end if;

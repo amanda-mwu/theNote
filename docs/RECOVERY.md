@@ -18,6 +18,7 @@
   (`delete from auth.sessions`), which makes phones download from the start.
 - Practise a restore into a scratch project before launch and every quarter. **Not yet practised on a hosted project.**
 - **Check the sign-in protections after a restore or move.** Triggers on `auth.users` can be missing in the new project, and one of them blocks
-  account takeover by password. This must list three rows:
-  `select tgname from pg_trigger where tgrelid = 'auth.users'::regclass and not tgisinternal;`
+  account takeover by password and stored phone numbers. This must list `no_password`, `keep_refused` and `forget_users` on
+  `auth.users`, and `no_phone` on `auth.identities`:
+  `select tgname from pg_trigger where tgrelid in ('auth.users'::regclass, 'auth.identities'::regclass) and not tgisinternal;`
   Then try to sign up with a password over the API and to sign in with it: the second step must fail.

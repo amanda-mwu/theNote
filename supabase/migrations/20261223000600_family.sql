@@ -6,7 +6,7 @@ language sql stable set search_path = '' as $$
   with roots as (
     select unnest(p_ids) as id
     union select child_id from private.enrollments where guardian_id = any (p_ids) and ended_at is null)
-  select array_agg(distinct x.id) from (
+  select coalesce(array_agg(distinct x.id), '{}') from (
     select id from roots
     union all select guardian_id from private.enrollments where child_id in (select id from roots)
     union all select user_b from private.connections where user_a in (select id from roots)
@@ -93,7 +93,7 @@ create function public.consent_test_approve(p_consent_id uuid) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare v_uid uuid := private.require_adult();
 begin
-  if not private.is_development() then raise exception 'not_allowed'; end if;
+  if private.is_development() is not true then raise exception 'not_allowed'; end if;
   update private.consents set status = 'granted', provider = 'test', decided_at = now()
   where id = p_consent_id and guardian_id = v_uid and status = 'pending';
   if not found and not exists (select 1 from private.consents
@@ -169,8 +169,8 @@ begin
   if v_by_email.id is not null then
     if v_by_consent.id is not null and v_by_consent.id <> v_by_email.id then raise exception 'invalid_input'; end if;
     -- The same child again, for example after consent was withdrawn: the new consent takes over.
-    update private.enrollments set consent_id = c.id, display_name = v_name,
-      created_at = case when child_id is null then now() else created_at end
+    -- Its 30 days go on: otherwise one guardian could hold up an address for ever.
+    update private.enrollments set consent_id = c.id, display_name = v_name
     where id = v_by_email.id returning id into v_id;
     if v_by_email.consent_id <> c.id then
       update private.consents set ended_at = now() where id = v_by_email.consent_id and ended_at is null;
@@ -179,7 +179,7 @@ begin
   elsif v_by_consent.id is not null then
     -- One consent covers one child. A mistyped address can be corrected until the child has joined.
     if v_by_consent.child_id is not null then raise exception 'invalid_input'; end if;
-    update private.enrollments set email_hash = v_hash, display_name = v_name, created_at = now()
+    update private.enrollments set email_hash = v_hash, display_name = v_name
     where id = v_by_consent.id returning id into v_id;
   else
     insert into private.enrollments (guardian_id, consent_id, email_hash, display_name)
@@ -232,7 +232,7 @@ declare v_uid uuid := private.require_adult(); e private.enrollments := private.
 begin
   -- Only what the guardian sees, which is never an ended one: whether the child kept its letters stays private.
   if not exists (select 1 from private.connections
-                 where id = p_connection_id and e.child_id in (user_a, user_b) and ended_at is null) then
+                 where id = p_connection_id and e.child_id in (user_a, user_b) and private.sees_active(e.child_id, connections)) then
     raise exception 'not_found';
   end if;
   perform private.end_connection(p_connection_id);
@@ -256,6 +256,20 @@ declare v_uid uuid := private.require_adult(); e private.enrollments := private.
 begin
   perform private.lock_with_related(array_remove(array[v_uid, e.child_id], null));
   perform private.withdraw_consent(e.id);
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- After consent was withdrawn: gives the account free, so that the child can accept another guardian. Whoever comes
+-- next can export what the child wrote, so only this guardian decides it. Purge still deletes the account in time.
+create function public.child_release(p_child_id uuid) returns jsonb
+language plpgsql volatile security definer set search_path = '' as $$
+declare v_uid uuid := private.require_adult(); e private.enrollments := private.my_child(v_uid, p_child_id);
+begin
+  if e.child_id is null then raise exception 'not_found'; end if;
+  perform private.lock_people(v_uid, e.child_id);
+  if private.child_has_consent(e.child_id) then raise exception 'not_allowed'; end if;
+  delete from private.enrollments where id = e.id;
+  if not found then raise exception 'not_found'; end if;
   return jsonb_build_object('ok', true);
 end $$;
 
@@ -351,10 +365,9 @@ create function app.before_user_created(event jsonb) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare v_band text := event #>> '{user,user_metadata,age_band}'; v_email text := event #>> '{user,email}';
 begin
-  if not exists (select 1 from private.refused_addresses where email_hash = private.email_hash(v_email))
-    and (v_band in ('teen', 'adult') or (v_band = 'child' and exists (
+  if v_band in ('teen', 'adult') or (v_band = 'child' and exists (
     select 1 from private.enrollments where email_hash = private.email_hash(v_email)
-      and child_id is null and ended_at is null and private.consent_counts(consent_id))))
+      and child_id is null and ended_at is null and private.consent_counts(consent_id)))
   then
     return '{}'::jsonb;
   end if;
@@ -366,5 +379,5 @@ grant execute on function app.before_user_created(jsonb) to supabase_auth_admin;
 grant execute on function public.consent_start(text), public.consent_test_approve(uuid), public.consent_status(uuid),
   public.child_enroll(uuid, text, text), public.child_set_sharing(uuid, boolean), public.child_decide_request(uuid, boolean),
   public.child_remove_connection(uuid, uuid), public.child_create_invitation(uuid), public.child_revoke_consent(uuid),
-  public.child_export(uuid), public.child_delete(uuid), public.apply_age_signal(integer) to authenticated;
+  public.child_release(uuid), public.child_export(uuid), public.child_delete(uuid), public.apply_age_signal(integer) to authenticated;
 grant execute on function public.consent_record(uuid, text, text, boolean) to service_role;

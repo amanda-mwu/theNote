@@ -1,6 +1,6 @@
 -- Who is calling, shared rules, locking, and row-level security.
 --
--- Lock order, always the same: rate limit (advisory) -> people (profiles, by id) -> request, invitation or
+-- Lock order, always the same: rate limit or address (advisory) -> people (profiles, by id) -> request, invitation or
 -- letter -> mailbox counters (by owner).
 
 -- Caller ---------------------------------------------------------------------------------------
@@ -196,6 +196,12 @@ begin
   perform 1 from private.profiles where id = any (p_ids) order by id for no key update;
 end $$;
 
+-- Held while an address is refused or used for a new profile, so that one always sees the other. Taken before people.
+create function private.lock_address(p_hash bytea) returns void
+language sql volatile set search_path = '' as $$
+  select pg_advisory_xact_lock(hashtextextended('address:' || encode(p_hash, 'hex'), 0))
+$$;
+
 create function private.rate_lock(p_user uuid, p_action text) returns void
 language sql volatile set search_path = '' as $$
   select pg_advisory_xact_lock(hashtextextended('rate:' || p_action || ':' || p_user, 0))
@@ -243,21 +249,25 @@ $$;
 create function private.freeze_names() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
-  if new.ended_at is null then
-    new.name_a := null; new.avatar_a := null; new.name_b := null; new.avatar_b := null;
-  elsif old.ended_at is null then
-    select display_name, avatar into new.name_a, new.avatar_a from private.profiles where id = new.user_a;
-    select display_name, avatar into new.name_b, new.avatar_b from private.profiles where id = new.user_b;
-  end if;
+  select display_name, avatar into new.name_a, new.avatar_a from private.profiles where id = new.user_a;
+  select display_name, avatar into new.name_b, new.avatar_b from private.profiles where id = new.user_b;
   return new;
 end $$;
-create trigger freeze_names before update on private.connections for each row execute function private.freeze_names();
+create trigger freeze_names before update on private.connections for each row
+  when (old.ended_at is null and new.ended_at is not null) execute function private.freeze_names();
+
+-- Whether this person sees the connection as a current one. While the other person is suspended it looks ended.
+create function private.sees_active(p_user uuid, c private.connections) returns boolean
+language sql stable set search_path = '' as $$
+  select c.ended_at is null and exists (select 1 from private.profiles o
+    where o.id = case when c.user_a = p_user then c.user_b else c.user_a end and o.status = 'active')
+$$;
 
 -- Whether this person's app shows the connection. An ended one is shown while they have letters of it. One they
 -- cannot see is `not_found`; anything else would tell whether the other person still has letters.
 create function private.sees_connection(p_user uuid, c private.connections) returns boolean
 language sql stable set search_path = '' as $$
-  select coalesce(p_user in (c.user_a, c.user_b) and (c.ended_at is null or exists (
+  select coalesce(p_user in (c.user_a, c.user_b) and (private.sees_active(p_user, c) or exists (
     select 1 from private.mailbox m where m.owner_id = p_user and not m.removed
       and m.other_id = case when c.user_a = p_user then c.user_b else c.user_a end)), false)
 $$;
@@ -265,8 +275,11 @@ $$;
 create function private.connect(p_one uuid, p_two uuid) returns void
 language plpgsql volatile set search_path = '' as $$
 begin
-  insert into private.connections as c (user_a, user_b) values (least(p_one, p_two), greatest(p_one, p_two))
-  on conflict (user_a, user_b) do update set ended_at = null, created_at = now() where c.ended_at is not null;
+  -- Always a new row, without the old nicknames: an old one would only still be there if somebody kept letters.
+  delete from private.connections
+  where user_a = least(p_one, p_two) and user_b = greatest(p_one, p_two) and ended_at is not null;
+  insert into private.connections (user_a, user_b) values (least(p_one, p_two), greatest(p_one, p_two))
+  on conflict (user_a, user_b) do nothing;
   -- Every other request between them is settled too, also one that was declined earlier.
   update private.requests set connected_at = now()
   where connected_at is null and ((from_id = p_one and to_id = p_two) or (from_id = p_two and to_id = p_one));
@@ -329,13 +342,16 @@ begin
 end $$;
 
 -- Enrolments with valid consent for this person's verified address that nobody has joined yet. They are only
--- offers: the person has to choose one (create_profile, accept_guardian).
+-- offers: the person has to choose one (create_profile, accept_guardian). While an account still belongs to an
+-- earlier guardian, only that guardian's offers count; see child_release.
 create function private.open_enrollments(p_user uuid) returns setof private.enrollments
 language sql stable set search_path = '' as $$
   select e.* from auth.users u
   join private.enrollments e on e.email_hash = private.email_hash(u.email)
   where u.id = p_user and u.email_confirmed_at is not null and e.child_id is null and e.ended_at is null
     and e.guardian_id <> p_user and private.consent_counts(e.consent_id)
+    and not exists (select 1 from private.enrollments h
+      where h.child_id = p_user and h.ended_at is null and h.guardian_id <> e.guardian_id)
   order by e.created_at, e.id
 $$;
 
@@ -401,16 +417,27 @@ begin
 end $$;
 
 -- The auth service -----------------------------------------------------------------------------
--- It shares this database and lets anyone set a password, for any address before its owner joins. These triggers
+-- It shares this database and lets anyone set a password, for any address before its owner joins, and signed-in
+-- people any phone number. These triggers
 -- hold whichever way it, the dashboard or an administrator writes.
 
 create function private.no_password() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
   if not private.is_review(new.raw_app_meta_data) then new.encrypted_password := ''; end if;
+  new.phone := null; new.phone_confirmed_at := null; new.phone_change := '';
   return new;
 end $$;
 create trigger no_password before insert or update on auth.users for each row execute function private.no_password();
+
+-- The auth service copies a phone number into two more places. Refusing the first undoes the whole request.
+create function private.no_phone() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  raise exception 'phone numbers are not used';
+end $$;
+create trigger no_phone before insert or update on auth.identities
+  for each row when (new.provider = 'phone') execute function private.no_phone();
 
 -- Keeps the address of a suspended person refused, however the account is deleted.
 create function private.before_user_deleted() returns trigger

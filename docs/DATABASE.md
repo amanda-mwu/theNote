@@ -20,7 +20,7 @@ Postgres 17 on Supabase. What the functions do is in `CONTRACT.md`; this is how 
 | `…0600_family` | Consent, enrolment, guardian controls, store age signal, sign-up hook |
 | `…0700_moderation_retention_deletion` | Export, deletion, moderation, `purge_expired` |
 
-Main tables: `profiles`, `connections` (one row per pair, reused), `requests`, `letters` and `answers` (content), `mailbox` (one row
+Main tables: `profiles`, `connections` (one row per pair, replaced when they reconnect), `requests`, `letters` and `answers` (content), `mailbox` (one row
 per person per letter: private state or tombstone), `mailbox_counters`, `consents`, `enrollments`, `reports`,
 `appeals`, `refused_addresses`, `notices`, `audit`.
 `settings` is one row: environment, terms version, hashing key, consent provider.
@@ -34,25 +34,30 @@ per person per letter: private state or tombstone), `mailbox_counters`, `consent
 - What must stay hidden is decided in `private.people_view`: a request without a real target has `to_id` null, and a declined or
   blocked one keeps showing as pending.
 - An ended connection keeps the name and picture both people had at that moment (`freeze_names`, on `connections`); a block keeps
-  them for the list of blocked people. Reconnecting shows the current ones again.
+  them for the list of blocked people. Reconnecting makes a new row: new id, current names, no nickname or label from before.
+- A connection to a suspended person looks ended in every reply (`sees_active`) and comes back when the suspension is lifted.
 - An ended connection the caller has no letters of is `not_found` everywhere (`sees_connection`), before and after purge. Any other
   answer would show whether the other person kept the letters.
-- An enrolment is only an offer. The account holder links it, with `create_profile` or `accept_guardian`; nothing else does.
+- An enrolment is only an offer. The account holder links it, with `create_profile` or `accept_guardian`; nothing else does. While
+  the account belongs to an earlier guardian, only that guardian's offers count, until `child_release`. A guardian who is suspended,
+  or turns out to be a minor, cannot release; then support deletes the row in `private.enrollments`, or the 30 days end.
+- Whether an address is refused is checked in `create_profile`, after the emailed code, so nobody can test other people's addresses.
 - `redeem_invitation` returns its failure with HTTP status 400 instead of raising it, so that the attempt stays counted.
   `supabase-js` shows an ordinary error. **Direct SQL callers get the error object as a value.**
 
 ## The auth service
-Supabase Auth writes to the same database and has its own public endpoints, whatever our functions allow. Triggers on `auth.users` hold
+Supabase Auth writes to the same database and has its own public endpoints, whatever our functions allow. Triggers on its tables hold
 for all of them, for the dashboard and for SQL:
 
 | Trigger | Does |
 |---|---|
-| `no_password` | Blanks the password on every insert and update, except for the review account |
-| `keep_refused` | Keeps the hashed address of a suspended person who is deleted, so that it cannot sign up again |
+| `no_password` | Blanks the password on every insert and update, except for the review account; blanks phone numbers for everyone |
+| `no_phone` (on `auth.identities`) | Refuses the copy of a phone number there, which undoes the whole request |
+| `keep_refused` | Keeps the hashed address of a suspended person who is deleted, so that it cannot get a profile again |
 | `forget_users` | Removes the person's rows from `auth.audit_log_entries` |
 
-`postgres` may create triggers on `auth.users` but not drop or disable them, so a later migration changes the function instead.
-After restoring into another project, check that all three exist: they belong to the `auth` schema, which dumps usually leave out.
+`postgres` may create triggers on `auth.users` (and `auth.identities`) but not drop or disable them, so a later migration changes the function instead.
+After restoring into another project, check that all four exist: they belong to the `auth` schema, which dumps usually leave out.
 
 **Review account** (app store reviewers cannot read a mailbox). Sign up with a code and create the profile in the app, then run in the
 SQL editor, with a long random password:
@@ -65,7 +70,7 @@ Its password then signs in, and for 10 minutes counts as a fresh code. End it by
 `update auth.users set raw_app_meta_data = raw_app_meta_data - 'review' where email = '<address>';`
 
 ## Locks
-Always in this order: rate limit (advisory, per person and action) → people (`profiles` rows by id, `private.lock_people`) → request,
+Always in this order: rate limit (per person and action) or address (both advisory) → people (`profiles` rows by id, `private.lock_people`) → request,
 invitation, letter or report → mailbox counters by owner. After waiting, functions read again before they decide.
 Whatever changes several people (deletion, consent, suspension) uses `private.lock_with_related`.
 
@@ -92,11 +97,12 @@ Measured locally with 10,000 letters: 50 pages of 200 in about 0.6–1.2 s (medi
 | Ended connections without letters | 30 days |
 | Rate counters | 7 days |
 | Sign-up without a profile | 24 hours after the last sign-in |
-| Enrolment nobody used, undecided consent | 30 days |
+| Enrolment nobody used, undecided consent | 30 days; enrolling the address again does not extend it |
 | Child account without valid consent | 30 days, but not while an appeal is open |
 | Child account without any use | 12 months since last sign-in or session refresh |
 | Consent record | 3 years after it ended |
 | Closed reports, decided appeals | 180 days; appeals also with the account |
+| Id and address of someone reported for `child_safety` | With the report |
 | Hashed address of a suspended person | 2 years after the suspension or the deletion, or when the suspension is lifted |
 | Auth's own log | 30 days, or with the account |
 | Audit | 2 years |

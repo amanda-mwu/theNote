@@ -9,7 +9,8 @@ monitor, but it does require action once we know ([18 USC 2258A](https://www.law
 
 ## Handling a report
 1. `mod_list_reports(...)` for open reports, most serious first.
-2. `mod_view_report(id, moderator)`. The view is logged. Read only the snapshot.
+2. `mod_view_report(id, moderator)`. The view is logged. Read only the snapshot. `left_but_known: true` means the person has left,
+   but `suspend` still works: it keeps their address out.
 3. Decide using the guidelines. Consider age groups, repeats and context.
 4. `mod_act(...)` with `dismiss`, `warn`, `remove_letter`, `suspend` or `escalate`, and a short factual note that does not
    quote the letter.

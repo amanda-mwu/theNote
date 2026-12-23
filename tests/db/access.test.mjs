@@ -35,7 +35,7 @@ async function callWithNulls(who, fn) {
 test('the public functions are exactly the ones in the contract', () => {
   assert.deepEqual(functions.map((f) => f.name), [
     'accept_guardian', 'accept_request', 'accept_terms', 'apply_age_signal', 'block_user', 'cancel_request', 'child_create_invitation',
-    'child_decide_request', 'child_delete', 'child_enroll', 'child_export', 'child_remove_connection', 'child_revoke_consent',
+    'child_decide_request', 'child_delete', 'child_enroll', 'child_export', 'child_release', 'child_remove_connection', 'child_revoke_consent',
     'child_set_sharing', 'consent_record', 'consent_start', 'consent_status', 'consent_test_approve', 'create_invitation',
     'create_profile', 'decline_request', 'delete_my_account', 'discard_signup', 'dismiss_notice', 'export_my_data', 'list_sessions', 'mod_act',
     'mod_decide_appeal', 'mod_list_appeals', 'mod_list_reports', 'mod_set_legal_hold', 'mod_view_report', 'my_status', 'purge_expired',
@@ -149,7 +149,8 @@ test('someone without a profile, suspended, or without consent is stopped in eve
     [bad, 'suspended', { my_status: 'ok', discard_signup: 'profile_exists', create_profile: 'profile_exists', submit_appeal: 'empty_text',
       export_my_data: 'reauth_required', delete_my_account: 'reauth_required' }],
     [kid, 'consent_required', { my_status: 'ok', discard_signup: 'profile_exists', create_profile: 'profile_exists',
-      report: 'not_found', apply_age_signal: 'invalid_input', accept_guardian: 'not_found' }],
+      report: 'not_found', apply_age_signal: 'invalid_input', accept_guardian: 'not_found',
+      delete_my_account: 'reauth_required' }],
   ];
   for (const [who, code, exceptions] of cases) {
     for (const fn of functions.filter((f) => !SERVICE_ONLY.includes(f.name))) {
@@ -243,6 +244,7 @@ test('other people’s ids are useless in every function that takes one', async 
     ['child_remove_connection', { p_child_id: kid.id, p_connection_id: ab }, 'not_found'],
     ['child_create_invitation', { p_child_id: kid.id }, 'not_found'],
     ['child_revoke_consent', { p_child_id: kid.id }, 'not_found'],
+    ['child_release', { p_child_id: kid.id }, 'not_found'],
     ['child_export', { p_child_id: kid.id }, 'not_found'],
     ['child_delete', { p_child_id: kid.id }, 'not_found'],
   ];

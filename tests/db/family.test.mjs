@@ -29,7 +29,7 @@ test('enrolment: consent first, a 12-year-old joins with the enrolled address on
     [[enrollment_id, null, 'Kit', 'invited']]);
 
   assert.deepEqual(await rpc(kid, 'my_status'), { state: 'child_enrolled', display_name: 'Kit',
-    enrollments: [{ enrollment_id, guardian_name: 'Guardian', display_name: 'Kit' }] });
+    enrollments: [{ enrollment_id, guardian_name: 'Guardian', guardian_email_hint: `${guardian.email.slice(0, 2)}•••@example.com`, display_name: 'Kit' }] });
   const other = await signUp('other');
   await fails('guardian_required', createProfile(other, 'Other', born(12)));
   await fails('guardian_required', createProfile(other, 'Other', born(12), enrollment_id));
@@ -175,6 +175,10 @@ test('test consent is worth nothing in production', async () => {
     await fails('guardian_required', attempt(joining, () => t.rpc('create_profile',
       { p_display_name: 'J', p_avatar: 'fox', p_birth_month: born(12), p_terms_version: '2026-12-1', p_enrollment_id: enrollment_id })));
     await fails('not_allowed', attempt(guardian, () => t.rpc('consent_test_approve', { p_consent_id: pending })));
+    await t.query('savepoint without_settings');
+    await t.query('delete from private.settings');
+    await fails('not_allowed', attempt(guardian, () => t.rpc('consent_test_approve', { p_consent_id: pending })));
+    await t.query('rollback to savepoint without_settings');
     assert.equal((await attempt(guardian, () => t.rpc('consent_start', { p_notice_version: '1' }))).mode, 'unavailable');
     await fails('invalid_input', attempt('service_role', () => t.rpc('consent_record',
       { p_consent_id: pending, p_provider: 'test', p_provider_ref: 'x', p_granted: true })));
@@ -280,7 +284,7 @@ test('a guardian who deletes the account or is suspended has withdrawn consent',
   // Another guardian can take over with a consent of their own.
   const { enrollment_id } = await enroll(f1, await grantedConsent(f1), k1.email);
   assert.deepEqual(await rpc(k1, 'my_status'), { state: 'consent_required', display_name: null,
-    enrollments: [{ enrollment_id, guardian_name: 'Fa', display_name: 'Kid' }] });
+    enrollments: [{ enrollment_id, guardian_name: 'Fa', guardian_email_hint: `${f1.email.slice(0, 2)}•••@example.com`, display_name: 'Kid' }] });
   assert.deepEqual(await rpc(k1, 'accept_guardian', { p_enrollment_id: enrollment_id }), { ok: true });
   assert.equal((await rpc(k1, 'my_status')).state, 'active');
 });

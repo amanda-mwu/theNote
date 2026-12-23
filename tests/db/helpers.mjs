@@ -1,6 +1,7 @@
 // Shared by the database tests. Behaviour is always exercised as `authenticated`, `anon` or `service_role` with the
 // claims the API would set and a real auth.sessions row; the postgres role only prepares and inspects data.
 import assert from 'node:assert/strict';
+import { execSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { after } from 'node:test';
 import pg from 'pg';
@@ -37,6 +38,18 @@ after(async () => {
 /** Runs SQL as postgres, for preparing and inspecting. */
 export const sql = async (text, params) => (await pool.query(text, params)).rows;
 export const value = async (text, params) => Object.values((await sql(text, params))[0] ?? { none: undefined })[0];
+
+/** Address and public key of the local API. One at a time: the command fails when two copies write its settings file. */
+export async function localApi() {
+  const { SUPABASE_URL: url, SUPABASE_ANON_KEY: key } = process.env;
+  if (url && key) return { url, key };
+  const t = await transaction();
+  try {
+    await t.query(`select pg_advisory_xact_lock(hashtextextended('test: supabase status', 0))`);
+    const status = JSON.parse(execSync('supabase status -o json', { stdio: ['ignore', 'pipe', 'ignore'] }).toString());
+    return { url: status.API_URL, key: status.ANON_KEY ?? status.PUBLISHABLE_KEY };
+  } finally { await t.rollback(); }
+}
 
 /** `YYYY-MM` for someone who turned this age some months ago. */
 export function born(age, monthsAgo = 6) {
@@ -172,7 +185,7 @@ export const account = (user) => rpc(user, 'sync_account');
 /** The guest redeems the inviter's code; returns the request id. */
 export async function ask(guest, inviter) {
   const { code } = await rpc(inviter, 'create_invitation');
-  await rpc(guest, 'redeem_invitation', { p_code: code });
+  await rpc(guest, 'redeem_invitation', { p_code: code, p_adult_confirmed: true });
   return value('select id from private.requests where from_id = $1 and to_id = $2 order by created_at desc limit 1', [guest.id, inviter.id]);
 }
 
