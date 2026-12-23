@@ -109,6 +109,8 @@ test('one action suspends the writer and removes the letter, and a held report k
   assert.equal((await rpc(a, 'my_status')).state, 'suspended');
   assert.deepEqual((await sync(b, cursor)).removed, [bad.id]);
   assert.equal(await value('select count(*)::int from private.letters where id = $1', [other.id]), 1);
+  assert.equal(await value('select status::text from private.reports where id = $1', [r.id]), 'closed');
+  assert.equal(await value('select count(*)::int from private.notices where user_id = $1', [a.id]), 0, 'no warning');
   assert.match(JSON.stringify(await value('select snapshot from private.reports where id = $1', [r.id])), /must go/);
   assert.equal(await value("select count(*)::int from private.audit where report_id = $1 and action = 'suspend_and_remove'", [r.id]), 1);
 });

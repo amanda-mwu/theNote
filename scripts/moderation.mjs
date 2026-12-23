@@ -8,7 +8,7 @@ const usage = `Usage:
   npm run moderation -- list [open|escalated|closed]
   npm run moderation -- view <report id>
   npm run moderation -- hold <report id>       keep it: nothing of it is deleted until the hold is lifted.
-      Child abuse material: hold FIRST. "suspend" closes a report, and closed reports are deleted.
+      Child abuse material: hold FIRST. every action but "escalate" closes a report, and closed reports are deleted after 180 days.
   npm run moderation -- lift-hold <report id>  refused in the first year
   npm run moderation -- act <report id> <dismiss|warn|remove_letter|suspend|suspend_and_remove|escalate> "<note>"
   npm run moderation -- appeals

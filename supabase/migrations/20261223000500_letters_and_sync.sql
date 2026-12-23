@@ -75,12 +75,13 @@ begin
   perform private.rate_lock(v_uid, 'letter');
   v_letter := private.sent_before(v_uid, p_id);
   if v_letter is not null then return jsonb_build_object('letter', v_letter, 'new_stamp', null); end if;
-  perform private.rate_hit(v_uid, 'letter');
 
   select * into c from private.connections where id = p_connection_id and v_uid in (user_a, user_b);
   if c.id is null then raise exception 'not_connected'; end if;
   perform private.lock_people(c.user_a, c.user_b);
-  -- Read again: a removal, block, pause or account deletion may have finished while waiting.
+  -- Read again: a removal, block, pause, suspension or account deletion may have finished while waiting.
+  perform private.require_caller();
+  perform private.rate_hit(v_uid, 'letter');
   perform private.check_can_write(v_uid);
   v_other := case when c.user_a = v_uid then c.user_b else c.user_a end;
   perform private.check_connected(v_uid, v_other);
@@ -124,6 +125,7 @@ begin
   -- Two devices answering at once wait here; the second one sees the first answer.
   perform private.rate_lock(v_uid, 'answer');
   perform private.lock_people(l.sender_id, v_uid);
+  perform private.require_caller(); -- a suspension may have finished while waiting
   if not exists (select 1 from private.mailbox where owner_id = v_uid and letter_id = l.id and not removed) then
     raise exception 'not_found';
   end if;

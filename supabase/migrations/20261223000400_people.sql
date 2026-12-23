@@ -10,11 +10,11 @@ begin
      or v_hint = (select note_id from private.profiles where id = v_uid) then
     raise exception 'invalid_input';
   end if;
-  perform private.rate_hit(v_uid, 'note_id_request');
-
   select coalesce((select id from private.profiles where note_id = v_hint),
     (select user_id from private.retired_note_ids where note_id = v_hint and user_id <> v_uid)) into v_target;
   perform private.lock_people(v_uid, v_target);
+  perform private.require_caller();
+  perform private.rate_hit(v_uid, 'note_id_request');
   select id into v_target from private.profiles where id = v_target; -- null when deleted meanwhile
   if exists (select 1 from private.requests where from_id = v_uid and hint = v_hint
              and cancelled_at is null and connected_at is null and expires_at > now()) then
@@ -74,12 +74,12 @@ create function public.redeem_invitation(p_code text, p_adult_confirmed boolean 
 language plpgsql volatile security definer set search_path = '' as $$
 declare v_uid uuid := private.require_caller(); v_code text; i private.invitations; v_to uuid; v_adult boolean; v_id uuid;
 begin
-  perform private.rate_hit(v_uid, 'redeem');
   v_code := upper(regexp_replace(left(coalesce(p_code, ''), 100), '[-\s]', '', 'g'));
   select * into i from private.invitations where code_hash = private.keyed_hash('invitation', v_code);
-  if i.id is null or i.inviter_id = v_uid then return private.soft_error('invalid_code'); end if;
-
   perform private.lock_people(v_uid, i.inviter_id);
+  perform private.require_caller();
+  perform private.rate_hit(v_uid, 'redeem');
+  if i.id is null or i.inviter_id = v_uid then return private.soft_error('invalid_code'); end if;
   if not exists (select 1 from private.invitations
                  where id = i.id and used_at is null and revoked_at is null and expires_at > now()) then
     return private.soft_error('invalid_code');
@@ -302,10 +302,10 @@ begin
     where m.owner_id = v_uid and m.letter_id = p_letter_id and m.other_id = v_other;
     if v_snapshot is null then raise exception 'not_found'; end if;
   end if;
-  perform private.rate_hit(v_uid, 'report');
   perform private.lock_people(v_uid, v_other);
   -- Either account may have been deleted while this waited.
   if (select count(*) from private.profiles where id in (v_uid, v_other)) < 2 then raise exception 'not_found'; end if;
+  perform private.rate_hit(v_uid, 'report');
   if p_reason = 'child_safety' then
     -- Someone reported for this must not get away by deleting the account first. Locked, so that a change of address
     -- is either read here or finds the report.

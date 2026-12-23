@@ -12,7 +12,7 @@ Use the tool in this repository, on one trusted computer with Node, after `npm c
 `SUPABASE_URL`, `MODERATOR_ID` (your name in the log; one for each person) and `SUPABASE_SERVICE_ROLE_KEY`. That key opens the whole
 database: set it for the session only, never in a file in the project. Every command starts with `npm run moderation --`.
 
-1. `list` shows open reports, child safety first, then the oldest. `list escalated` shows those passed on. Check both every day.
+1. `list` shows open reports, child safety first, then threats and self-harm, then the oldest. `list escalated` shows those passed on. Check both every day.
 2. `view <report id>`. The view is logged. Read only the snapshot. `left_but_known: true` means the person has left,
    but `suspend` still works: it keeps their address out.
 3. Decide using the guidelines. Consider age groups, repeats and context.
@@ -48,9 +48,12 @@ that we count as a "provider"; plan as if we do.
 If someone is in immediate danger, call 911 first.
 
 1. **Hold the report before anything else:** `npm run moderation -- hold <report id>`. It keeps the report, the copy of the letter, the
-   history, and the ids and email addresses of both people, also when they delete their accounts.
+   history, and the ids and email addresses of both people, also when they delete
+   their accounts afterwards. (If the reported person left first, only a child-safety report still knows their address.)
 2. Suspend, and take the letter out of both mailboxes: `npm run moderation -- act <report id> suspend_and_remove "<note>"`
-   (`suspend` if no letter was reported). The held report keeps its copy. Do not contact or warn the person.
+   (`suspend` if no letter was reported). The held report keeps its copy.
+   The writer can notice which letter is gone and guess who reported it. If that could put the reporter in danger, use `suspend` and ask
+   the lawyer how to remove the letter. Do not contact or warn the person.
 3. Do not copy, forward, screenshot or email the material.
 4. Report to NCMEC's CyberTipline ([missingkids.org](https://www.missingkids.org/gethelpnow/cybertipline), 1-800-843-5678).
 5. Record the report number and time. Tell the lawyer.

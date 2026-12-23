@@ -221,6 +221,7 @@ language sql volatile set search_path = '' as $$
   select pg_advisory_xact_lock(hashtextextended('rate:' || p_action || ':' || p_user, 0))
 $$;
 
+-- Call it after lock_people: the new row holds on to the profile, and an account deletion would wait for it in a circle.
 -- Counts one attempt, or refuses it. An error raised later in the same call takes the count back.
 create function private.rate_hit(p_user uuid, p_action text) returns void
 language plpgsql volatile set search_path = '' as $$

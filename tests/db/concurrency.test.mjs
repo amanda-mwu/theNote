@@ -163,7 +163,7 @@ test('consent is withdrawn while the child is sending', async () => {
   const kid = await child(guardian, 'Kid');
   const id = await connect(kid, friend, guardian);
   const r = await race(guardian, (t) => t.rpc('child_revoke_consent', { p_child_id: kid.id }), kid, (t) => t.rpc('send_letter', letterArgs(id)));
-  assert.equal(r.error?.message, 'not_connected');
+  assert.equal(r.error?.message, 'consent_required');
   assert.deepEqual((await sync(friend)).letters, []);
 });
 
@@ -230,4 +230,50 @@ test('sync never passes a letter that is still being committed', async () => {
     const { id } = await late;
     assert.deepEqual((await sync(me, cursor)).letters.map((l) => l.id), [id]);
   } finally { await failing.rollback(); }
+});
+
+test('a letter or answer under way while its writer is suspended does not arrive', async () => {
+  for (const answer of [false, true]) {
+    const [a, b] = [await adult('Aa'), await adult('Bb')];
+    const ab = await connect(a, b);
+    const q = await send(b, ab, { p_kind: 'question' });
+    const { id } = await rpc(b, 'report', { p_user_id: a.id, p_letter_id: null, p_reason: 'harassment', p_details: '' });
+    const { error } = await race(
+      'service_role', (t) => t.rpc('mod_act', { p_report_id: id, p_moderator: 'maya', p_action: 'suspend', p_note: null }),
+      a, (t) => answer
+        ? t.rpc('send_answer', { p_letter_id: q.id, p_body: 'late', p_stationery: 'cloud' })
+        : t.rpc('send_letter', letterArgs(ab)));
+    assert.equal(error?.message, 'suspended');
+  }
+});
+
+test('deleting an account wins over what the same person is doing on another device', async () => {
+  const actions = {
+    send_letter: ({ ab }) => letterArgs(ab),
+    report: ({ b }) => ({ p_user_id: b.id, p_letter_id: null, p_reason: 'spam', p_details: '' }),
+    request_by_note_id: ({ noteId }) => ({ p_note_id: noteId }),
+    redeem_invitation: ({ code }) => ({ p_code: code }),
+  };
+  for (const [name, args] of Object.entries(actions)) {
+    const { a, b, ab } = await pair();
+    const noteId = await value('select note_id from private.profiles where id = $1', [b.id]);
+    const { code } = await rpc(b, 'create_invitation');
+    const [holder, leaving, acting] = [await transaction(), await transaction(), await transaction()];
+    try {
+      // Both calls wait for the other person, the deletion first in line. Then they are let go.
+      await holder.query('select 1 from private.profiles where id = $1 for no key update', [b.id]);
+      await leaving.as(withCode(a));
+      await acting.as(a);
+      const deletion = leaving.rpc('delete_my_account').then(() => leaving.commit()).then(() => 'ok', (e) => e.message);
+      await untilBlocked(leaving.client);
+      const action = acting.rpc(name, args({ b, ab, noteId, code })).then(() => null, (e) => e);
+      await untilBlocked(acting.client);
+      await holder.rollback();
+      const error = await action;
+      assert.equal(await deletion, 'ok', name);
+      assert.equal(error?.code, 'P0001', `${name}: ${error?.message}`);
+    } finally {
+      for (const t of [holder, leaving, acting]) await t.rollback();
+    }
+  }
 });

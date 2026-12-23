@@ -11,6 +11,7 @@ Constants live in `src/domain/`; a parity test compares them with the database.
 - Errors: `raise exception '<code>'`, sqlstate `P0001`. Codes: `src/domain/errors.ts`. Messages never contain content.
 - A sender can never learn whether a letter was opened, saved, drafted, archived, deleted or reported,
   nor that a request was declined, or that they were blocked (it looks the same as a removed connection).
+  One exception: a letter that a moderator removes also leaves the writer's mailbox, so they can guess that it was reported.
 - Text is trimmed at the ends, NFC normalised and counted in Unicode code points on both sides.
 - Timestamps are ISO 8601 UTC. Ids of letters are UUIDs made by the client; they are the idempotency keys.
 

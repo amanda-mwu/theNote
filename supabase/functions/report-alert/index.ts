@@ -1,4 +1,4 @@
-// Tells a person that a "child at risk" report is waiting. Called by a database webhook on
+// Tells a person that a report about a child at risk, a threat or self-harm is waiting. Called by a database webhook on
 // inserts into private.report_alerts, never the reports table (set up in docs/DEPLOYMENT.md). Sends no letter text and no names.
 // Secrets: ALERT_TOKEN (shared with the webhook), ALERT_WEBHOOK_URL (chat or paging tool of the owner).
 Deno.serve(async (request) => {
