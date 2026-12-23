@@ -12,13 +12,13 @@ tags: [ios]
 - tapOn: "Create an account"
 - extendedWaitUntil: { visible: "When were you born\\?", timeout: 60000 }
 - tapOn: "March"
-- tapOn: "Year"
+# On iOS the word above the field is found first, the field itself second.
+- tapOn: { text: "Year", index: 1 }
 - inputText: "1994"
+- assertVisible: "1994"
 - takeScreenshot: { path: "shots/ios-3-age" }
-- pressKey: Enter
-- runFlow:
-    when: { visible: "Continue" }
-    commands: [{ tapOn: "Continue" }]
+# The number pad has no Enter key, so "Continue" must be within reach above it.
+- tapOn: "Continue"
 - extendedWaitUntil: { visible: "What’s your email\\?", timeout: 60000 }
 - takeScreenshot: { path: "shots/ios-4-email" }
 # The encrypted database and the keychain start with the app; a fault there ends in an error page instead of the welcome pages.
