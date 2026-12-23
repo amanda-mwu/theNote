@@ -254,7 +254,7 @@ const scenes: Record<StampId, Scene> = {
       <>
         <G opacity={0.35}>
           {Array.from({ length: 16 }, (_, i) => (
-            <Path key={i} d="M36 43 33.7 13h4.6Z" fill={k.rose} transform={`rotate(${i * 22.5} 36 43)`} />
+            <Path key={i} d="M36 43 33.9 16.5h4.2Z" fill={k.rose} transform={`rotate(${i * 22.5} 36 43)`} />
           ))}
         </G>
         <Path d="M17 71c5-1 9-3.5 11-8M55 71c-5-1-9-3.5-11-8" stroke={k.honey} strokeWidth={1.4} strokeLinecap="round" fill="none" />
