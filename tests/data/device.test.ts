@@ -4,13 +4,15 @@ import { join } from 'node:path';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { AgeGate } from '@/data/ageGate';
+import { maxAgeOf } from '@/data/ageSignal';
 import { SESSION_KEY, codeRequestError, codeVerifyError, createAuth } from '@/data/auth';
 import { publicConfigProblems } from '@/data/env';
+import { ageSignal } from '@/data/platform/ageRange';
 import { databaseFiles } from '@/data/platform/files';
 import { practiceAnswer, practiceLetter } from '@/data/practice';
 import { ChunkedStore } from '@/data/secureStore';
 import { toErrorCode } from '@/data/serverErrors';
-import { UnreadableDatabaseError, Vault } from '@/data/vault';
+import { UnreadableDatabaseError, Vault, WipeError } from '@/data/vault';
 
 import { ANA, BEN, MemoryFiles, MemoryStore, STYLE, codeOf } from './helpers';
 
@@ -30,6 +32,55 @@ jest.mock('expo-sqlite', () => ({
     throw new Error("Database 'x' not found");
   },
 }));
+
+const mockRange = { reply: { lowerBound: null, upperBound: 12 } as object, error: null as Error | null, asked: [] as unknown[] };
+jest.mock('expo-age-range', () => ({
+  isEligibleForAgeFeaturesAsync: async () => null,
+  requestAgeSignalsAccessAsync: async () => null, // iOS
+  requestAgeRangeAsync: async (gates: unknown) => {
+    mockRange.asked.push(gates);
+    if (mockRange.error) throw mockRange.error;
+    return mockRange.reply;
+  },
+}));
+
+describe('age range of the store', () => {
+  const band = (maxAge: number | null) => (maxAge === null ? null : maxAge < 13 ? 'child' : maxAge < 18 ? 'teen' : 'adult');
+  it.each([
+    // The values in Apple's sandbox table and in Google's documentation.
+    ['ios', null, 12, 12, 'child'],
+    ['ios', 13, 15, 15, 'teen'],
+    ['ios', 13, 17, 17, 'teen'],
+    ['ios', 16, 17, 17, 'teen'],
+    ['ios', 18, null, null, null],
+    ['android', 0, 12, 12, 'child'],
+    ['android', 13, 15, 15, 'teen'],
+    ['android', 16, 17, 17, 'teen'],
+    ['android', 18, null, null, null],
+    // The other reading of Apple's page: the bound is the gate the person is still below.
+    ['ios', null, 13, 12, 'child'],
+    ['ios', 13, 18, 17, 'teen'],
+    // 13-year-olds in ranges of other regions or of the Play Console.
+    ['ios', 12, 13, 13, 'teen'],
+    ['android', 0, 13, 13, 'teen'],
+    ['android', 11, 13, 13, 'teen'],
+    ['ios', null, null, null, null],
+  ] as const)('%s %s to %s means at most %s', (os, lower, upper, maxAge, expected) => {
+    expect(maxAgeOf(os, lower, upper)).toBe(maxAge);
+    expect(band(maxAgeOf(os, lower, upper))).toBe(expected);
+  });
+  it('asks for 13 and 18 and passes the bound through that rule', async () => {
+    mockRange.reply = { lowerBound: null, upperBound: 13 };
+    expect(await ageSignal.read()).toEqual({ shared: true, maxAge: 12 });
+    expect(mockRange.asked).toEqual([{ threshold1: 13, threshold2: 18 }]);
+  });
+  it('treats only a refusal as a refusal', async () => {
+    mockRange.error = Object.assign(new Error('declined'), { code: 'ERR_AGE_RANGE_USER_DECLINED' });
+    expect(await ageSignal.read()).toEqual({ shared: false, maxAge: null });
+    mockRange.error = Object.assign(new Error('no iCloud'), { code: 'ERR_AGE_RANGE_NOT_AVAILABLE' });
+    await expect(ageSignal.read()).rejects.toThrow('no iCloud');
+  });
+});
 
 describe('encrypted database on a phone', () => {
   beforeEach(() => Object.assign(mockNative, { cipher: '4.9.0', readable: true, sql: [], closed: 0 }));
@@ -70,6 +121,48 @@ describe('vault', () => {
     await vault.wipeAllExcept(BEN);
     expect([...files.files.keys()]).toEqual([`note-${BEN}.db`]);
     expect([await vault.has(ANA), await vault.has(BEN)]).toEqual([false, true]);
+  });
+  it('tries every key and file although some fail, then reports, and finishes later', async () => {
+    const { keys, files, vault } = make();
+    await vault.open(ANA);
+    await vault.open(BEN);
+    const [removeKey, removeFile] = [keys.remove.bind(keys), files.remove.bind(files)];
+    keys.remove = async (key) => {
+      if (key === `thenote.dbkey.${ANA}`) throw new Error('keychain');
+      return removeKey(key);
+    };
+    files.remove = async (name) => {
+      if (name === `note-${BEN}.db`) throw new Error('busy');
+      return removeFile(name);
+    };
+    const failure = await vault.wipeAllExcept(null).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(WipeError);
+    expect(failure).toMatchObject({ failures: 2 });
+    expect([...files.files.keys()]).toEqual([`note-${BEN}.db`]); // Ana's file went although her key did not
+    expect([...keys.values.keys()].filter((k) => k.includes('dbkey'))).toEqual([`thenote.dbkey.${ANA}`]);
+    Object.assign(keys, { remove: removeKey });
+    Object.assign(files, { remove: removeFile });
+    await new Vault(keys, files, () => '9'.repeat(64)).wipeAllExcept(null);
+    expect([files.files.size, keys.values.size]).toEqual([0, 0]);
+  });
+  it('never opens data whose wipe began, even when neither key nor file could be deleted', async () => {
+    const { keys, files, vault } = make();
+    await (await vault.open(ANA)).run(`INSERT INTO removed (id) VALUES ('x')`);
+    const removeKey = keys.remove.bind(keys);
+    keys.remove = async () => {
+      throw new Error('keychain');
+    };
+    files.failRemove = true;
+    await expect(vault.wipe(ANA)).rejects.toBeInstanceOf(WipeError);
+    const next = new Vault(keys, files, () => '9'.repeat(64));
+    expect(await next.has(ANA)).toBe(false);
+    await expect(next.open(ANA)).rejects.toBeInstanceOf(WipeError);
+    Object.assign(keys, { remove: removeKey });
+    files.failRemove = false;
+    await next.wipeAllExcept(ANA); // signed in again as the same person: the old data still goes
+    expect(files.files.size).toBe(0);
+    expect(await (await next.open(ANA)).all('SELECT * FROM removed')).toEqual([]);
+    expect(await next.has(ANA)).toBe(true);
   });
   it('starts fresh when the key was lost or does not fit', async () => {
     const { keys, vault } = make();

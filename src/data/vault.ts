@@ -18,7 +18,17 @@ export class UnreadableDatabaseError extends Error {
   }
 }
 
+/** Something could not be deleted. Everything else was, and the rest is tried again at the next launch. */
+export class WipeError extends Error {
+  constructor(readonly failures: number) {
+    super(`${failures} step(s) of a wipe failed`);
+    this.name = 'WipeError';
+  }
+}
+
 const REGISTRY = 'thenote.accounts';
+/** Accounts whose wipe has begun. They are never opened again before it is complete. */
+const WIPING = 'thenote.wiping';
 const keyName = (userId: string) => `thenote.dbkey.${userId}`;
 const fileName = (userId: string) => `note-${userId}.db`;
 
@@ -35,8 +45,8 @@ export class Vault {
     private readonly randomKey: () => string,
   ) {}
 
-  private async registry(): Promise<string[]> {
-    const raw = await this.keys.get(REGISTRY);
+  private async list(name: typeof REGISTRY | typeof WIPING): Promise<string[]> {
+    const raw = await this.keys.get(name);
     if (!raw) return [];
     try {
       const value: unknown = JSON.parse(raw);
@@ -46,15 +56,23 @@ export class Vault {
     }
   }
 
+  private async setListed(name: typeof REGISTRY | typeof WIPING, userId: string, listed: boolean): Promise<void> {
+    const ids = await this.list(name);
+    if (ids.includes(userId) === listed) return;
+    const next = listed ? [...ids, userId] : ids.filter((id) => id !== userId);
+    await (next.length > 0 ? this.keys.set(name, JSON.stringify(next)) : this.keys.remove(name));
+  }
+
   async has(userId: string): Promise<boolean> {
-    return (await this.registry()).includes(userId) && (await this.keys.get(keyName(userId))) !== null;
+    if ((await this.list(WIPING)).includes(userId)) return false;
+    return (await this.list(REGISTRY)).includes(userId) && (await this.keys.get(keyName(userId))) !== null;
   }
 
   open(userId: string): Promise<Db> {
     if (!/^[0-9a-f-]{36}$/.test(userId)) return Promise.reject(new Error('bad user id'));
     return this.queue.run(async () => {
-      const known = await this.registry();
-      if (!known.includes(userId)) await this.keys.set(REGISTRY, JSON.stringify([...known, userId]));
+      if ((await this.list(WIPING)).includes(userId)) await this.wipeOne(userId);
+      await this.setListed(REGISTRY, userId, true);
       try {
         return await this.openOnce(userId);
       } catch (error) {
@@ -84,22 +102,36 @@ export class Vault {
     return db;
   }
 
-  /** The key goes first: from that moment the file cannot be read, even if deleting it fails. */
+  /**
+   * The key goes first: from that moment the file cannot be read, even if deleting it fails. Every
+   * step is tried whatever happens to the others. The account stays listed until all have worked.
+   */
   private async wipeOne(userId: string) {
-    await this.keys.remove(keyName(userId));
-    await this.files.remove(fileName(userId));
-    const left = (await this.registry()).filter((id) => id !== userId);
-    if (left.length > 0) await this.keys.set(REGISTRY, JSON.stringify(left));
-    else await this.keys.remove(REGISTRY);
+    let failures = 0;
+    const attempt = (step: () => Promise<void>) => step().catch(() => void failures++);
+    await attempt(() => this.setListed(WIPING, userId, true));
+    await attempt(() => this.keys.remove(keyName(userId)));
+    await attempt(() => this.files.remove(fileName(userId)));
+    if (failures === 0) await attempt(() => this.setListed(REGISTRY, userId, false));
+    if (failures === 0) await attempt(() => this.setListed(WIPING, userId, false));
+    if (failures > 0) throw new WipeError(failures);
   }
 
+  /** Throws `WipeError` after trying everything. */
   wipe(userId: string): Promise<void> {
     return this.queue.run(() => this.wipeOne(userId));
   }
 
+  /** Also completes an earlier wipe of `userId` itself. Throws `WipeError` after trying every account. */
   wipeAllExcept(userId: string | null): Promise<void> {
     return this.queue.run(async () => {
-      for (const id of await this.registry()) if (id !== userId) await this.wipeOne(id);
+      const wiping = await this.list(WIPING);
+      const ids = new Set([...wiping, ...(await this.list(REGISTRY)).filter((id) => id !== userId)]);
+      let failures = 0;
+      for (const id of ids) {
+        await this.wipeOne(id).catch((error: unknown) => (failures += error instanceof WipeError ? error.failures : 1));
+      }
+      if (failures > 0) throw new WipeError(failures);
     });
   }
 }

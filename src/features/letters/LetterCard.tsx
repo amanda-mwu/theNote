@@ -35,7 +35,7 @@ export const LetterCard = memo(function LetterCard({ hit, name, query = '', enve
 
   if (sealed || envelope) {
     const status = sealed
-      ? (letter.later ? ({ status: 'Kept for later', statusIcon: 'clock' } as const) : ({ status: 'Still sealed' } as const))
+      ? (letter.later ? ({ status: 'Kept for later', statusIcon: 'clock' } as const) : ({ status: 'Sealed' } as const))
       : ownStatus(hit);
     return (
       <EnvelopeCard

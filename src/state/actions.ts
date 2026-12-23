@@ -1,4 +1,4 @@
-import type { Api } from '@/data/api';
+import type { Api, NewProfile } from '@/data/api';
 import type { SendAnswerInput, SendLetterInput } from '@/data/scope';
 import type { ReminderSetting } from '@/data/settings';
 import { ageBand } from '@/domain/age';
@@ -65,7 +65,8 @@ export const actions = {
 
   // ---- Account ----
 
-  async createProfile(input: { displayName: string; avatar: AvatarId; birthMonth: string }): Promise<void> {
+  /** A 12-year-old also passes the `enrollment_id` of the guardian they agreed to (`useSession().enrollments`). */
+  async createProfile(input: NewProfile): Promise<void> {
     const runtime = app();
     const band = await runtime.ageGate.answer(input.birthMonth);
     if (band === null) throw new AppError('invalid_input');
@@ -74,6 +75,11 @@ export const actions = {
     if (band !== ageBand(input.birthMonth)) throw new AppError('guardian_required');
     await runtime.call((api) => api.createProfile({ ...input, termsVersion: TERMS_VERSION }));
     await runtime.refresh();
+  },
+  /** While `consentRequired`: the person agrees to one of `useSession().enrollments`. */
+  async acceptGuardian(enrollmentId: string): Promise<void> {
+    await read((api) => api.acceptGuardian(enrollmentId));
+    await app().refresh();
   },
   async discardSignup(): Promise<void> {
     await read((api) => api.discardSignup());
@@ -123,9 +129,13 @@ export const actions = {
   requestByNoteId: (noteId: string) => change((api) => api.requestByNoteId(noteId.trim().toUpperCase())),
   createInvitation: () => change((api) => api.createInvitation()),
   revokeInvitation: (id: string) => change((api) => api.revokeInvitation(id)),
-  redeemInvitation: (code: string) =>
-    change((api) => api.redeemInvitation(code.toUpperCase().replace(/[^0-9A-Z]/g, ''))),
-  /** `needs_guardian`: the connection starts once the child's guardian agrees. */
+  /**
+   * `ok: false` with `otherIsAdult`: nothing was sent. Ask the young person whether they know this
+   * adult, then call again with `adultConfirmed`. `ok` without a `requestId`: connected already.
+   */
+  redeemInvitation: (code: string, options?: { adultConfirmed?: boolean }) =>
+    change((api) => api.redeemInvitation(code.toUpperCase().replace(/[^0-9A-Z]/g, ''), options)),
+  /** `needs_guardian`: this child's own guardian still has to agree. False says nothing about the other person. */
   acceptRequest: (id: string) => change((api) => api.acceptRequest(id)),
   dismissNotice: (id: string) => change((api) => api.dismissNotice(id)),
   declineRequest: (id: string) => change((api) => api.declineRequest(id)),
@@ -151,6 +161,8 @@ export const actions = {
     change((api) => api.childRemoveConnection(childId, connectionId)),
   childCreateInvitation: (childId: string) => change((api) => api.childCreateInvitation(childId)),
   childRevokeConsent: (childId: string) => change((api) => api.childRevokeConsent(childId)),
+  /** After consent was withdrawn: lets another guardian take over. This one can then no longer export or delete. */
+  childRelease: (childId: string) => change((api) => api.childRelease(childId)),
   childExport: (childId: string) => read((api) => api.childExport(childId)),
   childDelete: (childId: string) => change((api) => api.childDelete(childId)),
 

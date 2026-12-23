@@ -18,7 +18,8 @@ export const reminders: ReminderPort = {
       await Notifications.setNotificationChannelAsync(CHANNEL, {
         name: 'Daily reminder',
         // eslint-disable-next-line import/namespace -- exported, but the rule cannot follow it
-        importance:Notifications.AndroidImportance.LOW,
+        importance: Notifications.AndroidImportance.LOW,
+        showBadge: false,
       });
     }
     return read(

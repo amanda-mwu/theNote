@@ -20,6 +20,7 @@ const env = {
   EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: key,
   EXPO_PUBLIC_SUPPORT_EMAIL: process.env.EXPO_PUBLIC_SUPPORT_EMAIL ?? '',
   EXPO_PUBLIC_SITE_URL: process.env.EXPO_PUBLIC_SITE_URL ?? '',
+  FRESH: process.env.FRESH ?? '0',
   TASK: process.env.TASK ?? 'assembleRelease',
   ABIS: process.env.ABIS ?? 'arm64-v8a,x86_64',
 };

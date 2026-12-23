@@ -20,7 +20,14 @@ module.exports = defineConfig([
   {
     // Letter text, codes and tokens must never reach a log.
     files: ['src/**/*.{ts,tsx}'],
-    rules: { 'no-console': 'error' },
+    rules: {
+      'no-console': 'error',
+      // Accounts have no passwords. The review account signs in through src/data/auth.ts only.
+      'no-restricted-syntax': [
+        'error',
+        { selector: 'MemberExpression[property.name=/^(signInWithPassword|signUp|updateUser|resetPasswordForEmail)$/]', message: 'No passwords.' },
+      ],
+    },
   },
   {
     files: ['src/ui/**/*.{ts,tsx}', 'src/app/**/*.{ts,tsx}'],

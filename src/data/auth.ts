@@ -114,6 +114,7 @@ export function createAuth(client: SupabaseClient, storage: KeyValue, reviewEmai
       const email = cleanEmail(address);
       const token = typed.trim();
       let result;
+      // eslint-disable-next-line no-restricted-syntax -- the only password in the app
       if (isReviewer(email)) result = await auth.signInWithPassword({ email, password: token });
       else {
         const digits = token.replace(/\s/g, '');

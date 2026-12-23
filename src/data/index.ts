@@ -5,8 +5,8 @@
  *   loading          splash; with `error` show a message and `actions.refreshSession`
  *   signedOut        answerAge → requestSignUpCode, or requestSignInCode; then submitCode
  *   needsProfile     createProfile (signed in, no profile yet)
- *   childEnrolled    the same, with `suggestedName` from the guardian
- *   consentRequired  a parent has to agree; nothing is stored on this device
+ *   childEnrolled    the same; the person first agrees to one of `enrollments`, then createProfile with its id
+ *   consentRequired  a parent has to agree, or acceptGuardian for one of `enrollments`; nothing is stored here
  *   suspended        submitAppeal only
  *   ready            everything else; with `needsTerms` show the new terms first (acceptTerms)
  *
@@ -30,6 +30,7 @@ export {
   type LetterList, type QuestionTab,
 } from '@/state/hooks';
 export type { SessionState, SessionView } from '@/state/runtime';
+export type { Enrollment, NewProfile, Redeemed } from './api';
 export { RESEND_SECONDS } from './auth';
 export { config } from './config';
 export { draftSlot, type Draft, type DraftContent } from './drafts';

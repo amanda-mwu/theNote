@@ -17,7 +17,30 @@ export interface SendLetterArgs extends LetterStyle {
 export interface SendAnswerArgs { letterId: string; body: string; stationery: StationeryId }
 export type ConsentMode = 'test' | 'live' | 'unavailable';
 export type ConsentStatus = 'pending' | 'granted' | 'declined' | 'revoked';
-export interface MyStatus { state: AccountState; display_name?: string | null }
+/** A guardian who entered this person's address. Nothing is linked until the person agrees. */
+export interface Enrollment {
+  enrollment_id: string;
+  guardian_name: string;
+  /** Verified address, partly hidden. Show it with the name, which can be made up. */
+  guardian_email_hint: string;
+  display_name: string;
+}
+export interface Redeemed {
+  /** False: nothing was sent. The invitation is from an adult; ask, then call again with `adultConfirmed`. */
+  ok: boolean;
+  /** Null when nothing was sent, or when the two are connected already. */
+  requestId: string | null;
+  /** Only known to people under 18. */
+  otherIsAdult: boolean | null;
+}
+export interface MyStatus { state: AccountState; enrollments?: Enrollment[] }
+export interface NewProfile {
+  displayName: string;
+  avatar: AvatarId;
+  birthMonth: string;
+  /** The guardian a 12-year-old agreed to. */
+  enrollmentId?: string;
+}
 
 /** One typed function per entry in docs/CONTRACT.md. */
 export function createApi(rpc: Rpc) {
@@ -25,10 +48,12 @@ export function createApi(rpc: Rpc) {
   const act = async (name: string, args?: Record<string, unknown>) => void (await rpc(name, args));
   return {
     myStatus: () => call<MyStatus>('my_status'),
-    createProfile: (p: { displayName: string; avatar: AvatarId; birthMonth: string; termsVersion: string }) =>
+    createProfile: (p: NewProfile & { termsVersion: string }) =>
       call<Account>('create_profile', {
         p_display_name: p.displayName, p_avatar: p.avatar, p_birth_month: p.birthMonth, p_terms_version: p.termsVersion,
+        p_enrollment_id: p.enrollmentId ?? null,
       }),
+    acceptGuardian: (enrollmentId: string) => act('accept_guardian', { p_enrollment_id: enrollmentId }),
     discardSignup: () => act('discard_signup'),
     updateProfile: (displayName: string, avatar: AvatarId) =>
       act('update_profile', { p_display_name: displayName, p_avatar: avatar }),
@@ -58,7 +83,12 @@ export function createApi(rpc: Rpc) {
     requestByNoteId: (noteId: string) => act('request_by_note_id', { p_note_id: noteId }),
     createInvitation: () => call<InvitationWithCode>('create_invitation'),
     revokeInvitation: (id: string) => act('revoke_invitation', { p_id: id }),
-    redeemInvitation: (code: string) => act('redeem_invitation', { p_code: code }),
+    redeemInvitation: async (code: string, options: { adultConfirmed?: boolean } = {}): Promise<Redeemed> => {
+      const reply = await call<{ ok: boolean; request_id: string | null; other_is_adult: boolean | null }>('redeem_invitation', {
+        p_code: code, ...(options.adultConfirmed ? { p_adult_confirmed: true } : {}),
+      });
+      return { ok: reply.ok, requestId: reply.request_id, otherIsAdult: reply.other_is_adult };
+    },
     acceptRequest: (id: string) => call<{ needs_guardian: boolean }>('accept_request', { p_id: id }),
     dismissNotice: (id: string) => act('dismiss_notice', { p_id: id }),
     declineRequest: (id: string) => act('decline_request', { p_id: id }),
@@ -97,6 +127,7 @@ export function createApi(rpc: Rpc) {
       call<InvitationWithCode>('child_create_invitation', { p_child_id: childId }),
     childRevokeConsent: (childId: string) => act('child_revoke_consent', { p_child_id: childId }),
     childExport: (childId: string) => call<unknown>('child_export', { p_child_id: childId }),
+    childRelease: (childId: string) => act('child_release', { p_child_id: childId }),
     childDelete: (childId: string) => act('child_delete', { p_child_id: childId }),
   };
 }

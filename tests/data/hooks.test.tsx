@@ -93,6 +93,47 @@ it('saves a draft by itself, brings it back, and sending removes it', async () =
   expect(t.server.accepted).toHaveLength(1);
 });
 
+it('links a guardian only when the person agrees', async () => {
+  const t = makeRuntime();
+  setAppForTests(t.runtime);
+  const offered = { enrollment_id: 'e1', guardian_name: 'Mina', guardian_email_hint: 'mi•••@example.com', display_name: 'Kit' };
+  Object.assign(t.server.add(ANA, 'child'), { state: 'consent_required', enrollments: [offered] });
+  t.auth.user = { id: ANA, email: 'a@b.co' };
+  await t.runtime.start();
+  expect(t.state().session).toMatchObject({ state: 'consentRequired', enrollments: [offered] });
+  expect(t.server.count('accept_guardian')).toBe(0);
+  await actions.acceptGuardian('e1');
+  expect(t.state().session).toMatchObject({ state: 'ready', enrollments: [] });
+});
+
+it('asks a young person first when an invitation is from an adult', async () => {
+  const t = await setup();
+  const replies = [
+    { ok: false, request_id: null, other_is_adult: true },
+    { ok: true, request_id: 'r1', other_is_adult: true },
+    { ok: true, request_id: null, other_is_adult: null },
+  ];
+  const rpcFor = t.auth.rpcFor.bind(t.auth);
+  const sent: unknown[] = [];
+  t.auth.rpcFor = (user) => async (name, args) => {
+    if (name !== 'redeem_invitation') return rpcFor(user)(name, args);
+    sent.push(args);
+    return replies.shift();
+  };
+  expect(await actions.redeemInvitation('abc-23 45')).toEqual({ ok: false, requestId: null, otherIsAdult: true });
+  expect(await actions.redeemInvitation('ABC2345', { adultConfirmed: true })).toEqual({ ok: true, requestId: 'r1', otherIsAdult: true });
+  expect(await actions.redeemInvitation('ABC2345', { adultConfirmed: false })).toEqual({ ok: true, requestId: null, otherIsAdult: null });
+  expect(sent).toEqual([{ p_code: 'ABC2345' }, { p_code: 'ABC2345', p_adult_confirmed: true }, { p_code: 'ABC2345' }]);
+});
+
+it('releases a child and reads the family again', async () => {
+  const t = await setup();
+  const before = t.server.count('sync_account');
+  await actions.childRelease('kid');
+  expect(t.server.calls.filter((c) => c.name === 'child_release')).toMatchObject([{ user: ANA, args: { p_child_id: 'kid' } }]);
+  expect(t.server.count('sync_account')).toBeGreaterThan(before);
+});
+
 it('enforces the age answer for codes and profiles', async () => {
   const t = makeRuntime();
   setAppForTests(t.runtime);

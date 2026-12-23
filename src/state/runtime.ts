@@ -2,7 +2,7 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 
 import { AgeGate } from '@/data/ageGate';
 import { readAgeSignal, type AgeSignalPort } from '@/data/ageSignal';
-import { createApi, type Api, type MyStatus } from '@/data/api';
+import { createApi, type Api, type Enrollment, type MyStatus } from '@/data/api';
 import type { AuthPort, AuthUser } from '@/data/auth';
 import { ClosedError } from '@/data/db';
 import { Mutex } from '@/data/mutex';
@@ -23,8 +23,8 @@ export interface SessionView {
   state: SessionState;
   userId: string | null;
   email: string | null;
-  /** Name the guardian entered, while `childEnrolled`. */
-  suggestedName: string | null;
+  /** Guardians to choose from, while `childEnrolled` or `consentRequired`; otherwise empty. */
+  enrollments: Enrollment[];
   /** Set while `loading` cannot finish, for example without a connection on a new device. */
   error: ErrorCode | null;
 }
@@ -56,7 +56,7 @@ export interface RuntimeDeps extends Omit<ScopeDeps, 'online'> {
   markLaunched: () => Promise<void>;
 }
 
-const SIGNED_OUT: SessionView = { state: 'signedOut', userId: null, email: null, suggestedName: null, error: null };
+const SIGNED_OUT: SessionView = { state: 'signedOut', userId: null, email: null, enrollments: [], error: null };
 const IDLE: SyncStatus = { syncing: false, lastSyncedAt: null, error: null };
 const NO_CHANGES: Record<Topic, number> = { letters: 0, account: 0, drafts: 0, outbox: 0, settings: 0 };
 const HIDDEN = { scope: null, account: null, needsTerms: false, sync: IDLE };
@@ -133,7 +133,7 @@ export class Runtime {
   }
 
   private show(patch: Partial<SessionView>) {
-    this.store.setState((s) => ({ session: { ...s.session, error: null, ...patch } }));
+    this.store.setState((s) => ({ session: { ...s.session, enrollments: [], error: null, ...patch } }));
   }
 
   // ---- Entering and leaving an account ----
@@ -221,7 +221,7 @@ export class Runtime {
       ...shown(account),
       scope,
       sync: { ...IDLE, lastSyncedAt },
-      session: { ...s.session, state: 'ready', error: null },
+      session: { ...s.session, state: 'ready', enrollments: [], error: null },
     }));
     void scope.sync();
   }
@@ -236,6 +236,7 @@ export class Runtime {
 
   /** Every step runs even if another fails. A wipe that fails is repeated at the next launch. */
   private async clear() {
+    const user = this.user;
     this.epoch++;
     this.user = null;
     this.signalChecked = null;
@@ -245,6 +246,8 @@ export class Runtime {
     }));
     const steps = [
       () => this.closeScope(),
+      // By name first: this works even when the list of accounts cannot be read.
+      async () => void (user && (await this.deps.vault.wipe(user.id))),
       () => this.deps.vault.wipeAllExcept(null),
       () => this.deps.reminders.cancel(),
       () => this.deps.auth.signOut(),
@@ -293,13 +296,13 @@ export class Runtime {
         if (epoch !== this.epoch) return;
         this.show({
           state: status.state === 'needs_profile' ? 'needsProfile' : 'childEnrolled',
-          suggestedName: status.display_name ?? null,
+          enrollments: status.enrollments ?? [],
         });
         return vault.wipe(user.id); // left over when the profile was deleted elsewhere
       case 'consent_required':
         await this.closeScope();
         if (epoch !== this.epoch) return;
-        this.show({ state: 'consentRequired' });
+        this.show({ state: 'consentRequired', enrollments: status.enrollments ?? [] });
         await reminders.cancel().catch(() => undefined);
         return vault.wipe(user.id);
       case 'suspended':

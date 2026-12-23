@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 
-import { createApi, type Rpc } from '@/data/api';
+import { createApi, type Enrollment, type Rpc } from '@/data/api';
 import type { AuthPort, AuthUser } from '@/data/auth';
 import { Db, type SqlDriver } from '@/data/db';
 import { migrate } from '@/data/migrations';
@@ -108,7 +108,7 @@ export function makeAccount(userId: string, band: AgeBand = 'adult', connections
   };
 }
 
-interface Mailbox { account: Account; state: string; letters: Map<string, Letter>; log: { id: string; removed: boolean }[] }
+interface Mailbox { account: Account; state: string; enrollments?: Enrollment[]; letters: Map<string, Letter>; log: { id: string; removed: boolean }[] }
 /** What happens to a call: refused, never arrives, or arrives while the reply gets lost. */
 type Fault = ErrorCode | 'lost reply';
 
@@ -167,8 +167,12 @@ export class FakeServer {
 
   private handle(user: string, name: string, args: Record<string, unknown>): unknown {
     const box = this.mailboxes.get(user);
-    if (name === 'my_status') return { state: box?.state ?? 'needs_profile' };
+    if (name === 'my_status') return { state: box?.state ?? 'needs_profile', enrollments: box?.enrollments ?? [] };
     if (!box) throw new AppError('no_profile');
+    if (name === 'accept_guardian' && box.enrollments?.some((e) => e.enrollment_id === args.p_enrollment_id)) {
+      box.state = 'active';
+      return { ok: true };
+    }
     if (box.state !== 'active') throw new AppError(box.state as ErrorCode);
     switch (name) {
       case 'sync_account':
