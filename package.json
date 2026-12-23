@@ -12,7 +12,7 @@
     "lint": "eslint . --max-warnings 0",
     "test": "jest",
     "test:db": "node --test \"tests/db/*.test.*\"",
-    "check:config": "expo config --type public --json > node_modules/.cache/expo-config.json && expo-doctor",
+    "check:config": "expo config --type public && npx --yes expo-doctor@1.21.9",
     "moderation": "node scripts/moderation.mjs",
     "assets": "node scripts/build-assets.mjs",
     "check": "npm run typecheck && npm run lint && npm test",

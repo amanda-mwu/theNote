@@ -1,0 +1,29 @@
+# A note written without a connection survives closing the app and goes out by itself later, once.
+appId: ${APP_ID}
+tags: [offline]
+---
+- launchApp: { clearState: true, clearKeychain: true }
+- extendedWaitUntil: { visible: "I have an account", timeout: 20000 }
+- runFlow: { file: helpers/sign-in.yaml, env: { EMAIL: "sam@example.com" } }
+- evalScript: ${output.words = 'Offline test ' + Date.now()}
+- setAirplaneMode: enabled
+- tapOn: "Write.*"
+- tapOn: "Who is it for\\?.*"
+- tapOn: "Ada.*"
+- tapOn: "Your note"
+- inputText: ${output.words}
+- hideKeyboard
+- tapOn: "Choose an envelope"
+- tapOn: "Seal and send"
+- tapOn: "Send to Ada"
+- extendedWaitUntil: { visible: "Sealed, not sent yet.", timeout: 30000 }
+- takeScreenshot: { path: "shots/04-waiting" }
+- killApp
+- launchApp
+- extendedWaitUntil: { visible: "Good (morning|afternoon|evening).*", timeout: 15000 }
+- tapOn: "Sent"
+- extendedWaitUntil: { visible: "Not sent yet", timeout: 8000 }
+- takeScreenshot: { path: "shots/04-after-restart" }
+- setAirplaneMode: disabled
+- extendedWaitUntil: { notVisible: "Not sent yet", timeout: 60000 }
+- takeScreenshot: { path: "shots/04-sent" }
