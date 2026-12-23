@@ -41,6 +41,8 @@ begin
   update private.connections set ended_at = now() where p_child in (user_a, user_b) and ended_at is null;
   update private.requests set declined_at = now()
   where p_child in (from_id, to_id) and declined_at is null and connected_at is null;
+  update private.requests set from_refused_at = now()
+  where from_id = p_child and from_refused_at is null and connected_at is null;
   update private.invitations set revoked_at = now() where inviter_id = p_child and used_at is null and revoked_at is null;
   update private.profiles set consent_lost_at = coalesce(consent_lost_at, now()) where id = p_child;
 end $$;
@@ -170,7 +172,10 @@ begin
     if v_by_consent.id is not null and v_by_consent.id <> v_by_email.id then raise exception 'invalid_input'; end if;
     -- The same child again, for example after consent was withdrawn: the new consent takes over.
     -- Its 30 days go on: otherwise one guardian could hold up an address for ever.
-    update private.enrollments set consent_id = c.id, display_name = v_name
+    update private.enrollments set consent_id = c.id, display_name = v_name,
+      -- The same code as before; a new one only when wrong tries used it up.
+      pairing_tries = case when pairing_code is null then 0 else pairing_tries end,
+      pairing_code = case when child_id is null then coalesce(pairing_code, private.new_pairing_code()) end
     where id = v_by_email.id returning id into v_id;
     if v_by_email.consent_id <> c.id then
       update private.consents set ended_at = now() where id = v_by_email.consent_id and ended_at is null;
@@ -179,13 +184,28 @@ begin
   elsif v_by_consent.id is not null then
     -- One consent covers one child. A mistyped address can be corrected until the child has joined.
     if v_by_consent.child_id is not null then raise exception 'invalid_input'; end if;
-    update private.enrollments set email_hash = v_hash, display_name = v_name
+    update private.enrollments set email_hash = v_hash, display_name = v_name,
+      pairing_code = private.new_pairing_code(), pairing_tries = 0
     where id = v_by_consent.id returning id into v_id;
   else
-    insert into private.enrollments (guardian_id, consent_id, email_hash, display_name)
-    values (v_uid, c.id, v_hash, v_name) returning id into v_id;
+    insert into private.enrollments (guardian_id, consent_id, email_hash, display_name, pairing_code)
+    values (v_uid, c.id, v_hash, v_name, private.new_pairing_code()) returning id into v_id;
   end if;
-  return jsonb_build_object('enrollment_id', v_id);
+  -- Null when the child has joined before.
+  return (select jsonb_build_object('enrollment_id', id, 'pairing_code', pairing_code) from private.enrollments where id = v_id);
+end $$;
+
+-- Another code for a child who has not joined yet, with five new tries.
+create function public.child_new_pairing_code(p_enrollment_id uuid) returns jsonb
+language plpgsql volatile security definer set search_path = '' as $$
+declare v_uid uuid := private.require_adult(); v_code text;
+begin
+  perform private.lock_people(v_uid);
+  update private.enrollments set pairing_code = private.new_pairing_code(), pairing_tries = 0
+  where id = p_enrollment_id and guardian_id = v_uid and child_id is null and ended_at is null
+  returning pairing_code into v_code;
+  if not found then raise exception 'not_found'; end if;
+  return jsonb_build_object('pairing_code', v_code);
 end $$;
 
 create function public.child_set_sharing(p_child_id uuid, p_enabled boolean) returns jsonb
@@ -200,29 +220,42 @@ end $$;
 
 create function public.child_decide_request(p_request_id uuid, p_approve boolean) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
-declare v_uid uuid := private.require_adult(); r private.requests; v_from boolean; v_to boolean;
+declare v_uid uuid := private.require_adult(); r private.requests; v_from boolean; v_to boolean; v_id uuid;
 begin
   if p_approve is null then raise exception 'invalid_input'; end if;
   if not exists (select 1 from private.requests q join private.enrollments e on e.child_id in (q.from_id, q.to_id)
                  where q.id = p_request_id and e.guardian_id = v_uid and e.ended_at is null) then
     raise exception 'not_found';
   end if;
-  r := private.open_request(p_request_id);
+  select * into r from private.requests where id = p_request_id;
+  perform private.lock_people(r.from_id, r.target_id);
+  select * into r from private.requests where id = p_request_id and cancelled_at is null and connected_at is null
+    and expires_at > now() for update;
   if r.id is null then raise exception 'not_found'; end if;
   -- Read after locking, so that a withdrawn consent or a 13th birthday counts.
   select bool_or(e.child_id = r.from_id), bool_or(e.child_id = r.to_id) into v_from, v_to
   from private.enrollments e join private.profiles k on k.id = e.child_id
   where e.guardian_id = v_uid and e.ended_at is null and e.child_id in (r.from_id, r.to_id)
     and private.band_now(k) = 'child' and private.consent_counts(e.consent_id);
-  if v_from is null then raise exception 'not_found'; end if;
+  -- For what the child sent, the other person's "no" changes nothing here: this guardian must not learn of it.
+  v_from := coalesce(v_from, false) and r.from_refused_at is null;
+  v_to := coalesce(v_to, false) and r.declined_at is null;
+  if not v_from and not v_to then raise exception 'not_found'; end if;
 
-  if p_approve then
-    update private.requests set from_guardian_at = case when v_from then coalesce(from_guardian_at, now()) else from_guardian_at end,
-      to_guardian_at = case when v_to then coalesce(to_guardian_at, now()) else to_guardian_at end where id = r.id;
-    perform private.finish_request(r.id);
-  else
-    update private.requests set declined_at = now() where id = r.id;
-  end if;
+  -- The child may have asked the same person more than once; only one of those arrived. One decision covers them all.
+  for v_id in select id from private.requests where id = r.id
+    or (v_from and from_id = r.from_id and target_id = r.target_id and cancelled_at is null and connected_at is null)
+    order by id for update
+  loop
+    if p_approve then
+      update private.requests set from_guardian_at = case when v_from then coalesce(from_guardian_at, now()) else from_guardian_at end,
+        to_guardian_at = case when v_to and id = r.id then coalesce(to_guardian_at, now()) else to_guardian_at end where id = v_id;
+      perform private.finish_request(v_id);
+    else
+      update private.requests set declined_at = coalesce(declined_at, now()),
+        from_refused_at = case when v_from then coalesce(from_refused_at, now()) else from_refused_at end where id = v_id;
+    end if;
+  end loop;
   return jsonb_build_object('ok', true);
 end $$;
 
@@ -260,10 +293,11 @@ begin
 end $$;
 
 -- After consent was withdrawn: gives the account free, so that the child can accept another guardian. Whoever comes
--- next can export what the child wrote, so only this guardian decides it. Purge still deletes the account in time.
+-- next can export what the child wrote, so only this guardian decides it, also one who was suspended or turned out to be
+-- a minor; their consent has ended by that. Purge still deletes the account in time.
 create function public.child_release(p_child_id uuid) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
-declare v_uid uuid := private.require_adult(); e private.enrollments := private.my_child(v_uid, p_child_id);
+declare v_uid uuid := private.require_caller('suspended', 'consent_required'); e private.enrollments := private.my_child(v_uid, p_child_id);
 begin
   if e.child_id is null then raise exception 'not_found'; end if;
   perform private.lock_people(v_uid, e.child_id);
@@ -309,13 +343,14 @@ begin
       from private.answers a join private.letters l on l.id = a.letter_id where a.author_id = e.child_id));
 end $$;
 
+-- Also for a guardian who turned out to be a minor.
 create function public.child_delete(p_child_id uuid) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
-declare v_uid uuid := private.require_adult(); e private.enrollments := private.my_child(v_uid, p_child_id);
+declare v_uid uuid := private.require_caller('consent_required'); e private.enrollments := private.my_child(v_uid, p_child_id);
 begin
   perform private.require_recent_code();
   if e.child_id is not null then
-    perform private.delete_account(e.child_id);
+    perform private.delete_account(e.child_id, false);
   else
     -- The child may be joining right now; that waits for this lock and then finds nothing.
     perform private.lock_people(v_uid);
@@ -377,7 +412,7 @@ grant usage on schema app to supabase_auth_admin;
 grant execute on function app.before_user_created(jsonb) to supabase_auth_admin;
 
 grant execute on function public.consent_start(text), public.consent_test_approve(uuid), public.consent_status(uuid),
-  public.child_enroll(uuid, text, text), public.child_set_sharing(uuid, boolean), public.child_decide_request(uuid, boolean),
+  public.child_enroll(uuid, text, text), public.child_new_pairing_code(uuid), public.child_set_sharing(uuid, boolean), public.child_decide_request(uuid, boolean),
   public.child_remove_connection(uuid, uuid), public.child_create_invitation(uuid), public.child_revoke_consent(uuid),
   public.child_release(uuid), public.child_export(uuid), public.child_delete(uuid), public.apply_age_signal(integer) to authenticated;
 grant execute on function public.consent_record(uuid, text, text, boolean) to service_role;

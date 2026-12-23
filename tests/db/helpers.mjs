@@ -31,7 +31,9 @@ after(async () => {
   await pool.query('delete from auth.users where id = any($1) or email = any($2)', [ids, [...emails]]);
   await pool.query('delete from private.consents where id = any($1)', [[...consents]]);
   const addresses = [...emails, ...testAddresses];
-  await pool.query('delete from private.refused_addresses where email_hash in (select private.email_hash(e) from unnest($1::text[]) e)', [addresses]);
+  for (const table of ['refused_addresses', 'age_locked_addresses']) {
+    await pool.query(`delete from private.${table} where email_hash in (select private.email_hash(e) from unnest($1::text[]) e)`, [addresses]);
+  }
   await pool.end();
 });
 
@@ -154,8 +156,15 @@ export const denied = (promise) => assert.rejects(promise, (e) => {
   return true;
 });
 
-export const createProfile = (user, name, birthMonth, enrollment = null) => rpc(user, 'create_profile',
-  { p_display_name: name, p_avatar: 'fox', p_birth_month: birthMonth, p_terms_version: TERMS, p_enrollment_id: enrollment });
+/** What the guardian of this enrolment would tell the child. */
+export const pairingCode = async (enrollment) =>
+  (enrollment ? await value('select pairing_code from private.enrollments where id = $1', [enrollment]) : null) ?? null;
+
+export const createProfile = async (user, name, birthMonth, enrollment = null, code) => rpc(user, 'create_profile',
+  { p_display_name: name, p_avatar: 'fox', p_birth_month: birthMonth, p_terms_version: TERMS, p_enrollment_id: enrollment,
+    p_pairing_code: code === undefined ? await pairingCode(enrollment) : code });
+export const acceptGuardian = async (user, enrollment, code) => rpc(user, 'accept_guardian',
+  { p_enrollment_id: enrollment, p_pairing_code: code === undefined ? await pairingCode(enrollment) : code });
 
 export async function person(name = 'Adult', age = 30) {
   const user = await signUp(name.toLowerCase().replaceAll(' ', ''));

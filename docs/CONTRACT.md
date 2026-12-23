@@ -185,3 +185,9 @@ Report snapshots and audit rows survive without a link to the profile for the do
 - A guardian who is not an adult any more can still call `child_release` and `child_delete`; a suspended one can call `child_release`.
 - **CAPTCHA.** With `EXPO_PUBLIC_CAPTCHA_SITE_KEY` set (Cloudflare Turnstile), the app gets a token before every code request and password sign-in and passes it as
   `captchaToken`. A refused token is shown as an error, never as "code sent".
+- **Requests look alike to the sender.** Whatever the reason a request can't reach someone, `requests_out` changes at the same moments and in the same way as for a request
+  that was delivered and ignored, also when the sender blocks that person, reconnects with them or deletes the request.
+- **Unsent letters.** Letters to one person go out in the order they were written. A letter refused because the connection ended can be sent again once the two are
+  connected again. After an attempt with an unknown outcome, taking it back says that it may already have arrived.
+- **Answers.** Words someone wrote are always reachable, also when the question is gone or was answered on another device. Home shows a new answer also when the
+  question was put away; it stays silent for people the reader has made quiet.

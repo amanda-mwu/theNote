@@ -22,11 +22,18 @@ end $$;
 
 -- Deletion -------------------------------------------------------------------------------------
 
--- Removes one account and everything it wrote. The delete triggers tell the other mailboxes.
-create function private.delete_account(p_user uuid) returns void
+-- Removes one account and everything it wrote. The delete triggers tell the other mailboxes. A child's address stays
+-- locked for teens and adults, unless the guardian is the one who deletes.
+create function private.delete_account(p_user uuid, p_keep_age_lock boolean default true) returns void
 language plpgsql volatile set search_path = '' as $$
 begin
   perform private.lock_with_related(array[p_user]);
+  if p_keep_age_lock then
+    insert into private.age_locked_addresses (email_hash)
+    select private.email_hash(u.email) from auth.users u join private.profiles p on p.id = u.id
+    where u.id = p_user and u.email is not null and private.band_now(p) = 'child'
+    on conflict (email_hash) do update set created_at = now();
+  end if;
   perform private.withdraw_consent(null, p_user);
   delete from private.answers where author_id = p_user;
   delete from private.letters where sender_id = p_user;
@@ -192,6 +199,9 @@ begin
       note_id = case when p.band_before_signal = 'adult' then private.new_note_id() end,
       band_before_signal = null, changes_on_before_signal = null, consent_lost_at = null, ignores_age_signal = true
     where id = v_user;
+    -- Also when an earlier account with this address left while it was locked.
+    delete from private.age_locked_addresses
+    where email_hash = (select private.email_hash(email) from auth.users where id = v_user);
   end if;
   update private.appeals set status = case when p_uphold then 'upheld' else 'lifted' end, decided_at = now() where id = a.id;
   perform private.log_action(p_moderator, (case when p_uphold then 'uphold_' else 'lift_' end) || a.kind, null, a.id);
@@ -273,6 +283,8 @@ begin
   get diagnostics n = row_count; v := v || jsonb_build_object('appeals', n);
   delete from private.refused_addresses where created_at < now() - interval '2 years';
   get diagnostics n = row_count; v := v || jsonb_build_object('refused_addresses', n);
+  delete from private.age_locked_addresses where created_at < now() - interval '12 months';
+  get diagnostics n = row_count; v := v || jsonb_build_object('age_locked_addresses', n);
   delete from auth.audit_log_entries where created_at < now() - interval '30 days';
   get diagnostics n = row_count; v := v || jsonb_build_object('auth_log', n);
   return v;

@@ -173,6 +173,19 @@ language sql stable set search_path = '' as $$
   select extensions.hmac(convert_to(p_purpose || ':' || p_text, 'UTF8'), pepper, 'sha256') from private.settings
 $$;
 
+-- Six digits, each code equally likely.
+create function private.new_pairing_code() returns text
+language plpgsql volatile set search_path = '' as $$
+declare b bytea; n integer;
+begin
+  loop
+    b := extensions.gen_random_bytes(3);
+    n := get_byte(b, 0) * 65536 + get_byte(b, 1) * 256 + get_byte(b, 2);
+    exit when n < 16000000;
+  end loop;
+  return lpad((n % 1000000)::text, 6, '0');
+end $$;
+
 create function private.email_hash(p_email text) returns bytea
 language sql stable set search_path = '' as $$ select private.keyed_hash('email', lower(btrim(p_email))) $$;
 
@@ -182,7 +195,8 @@ declare v text;
 begin
   loop
     v := 'NOTE-' || private.random_code(6);
-    exit when not exists (select 1 from private.profiles where note_id = v);
+    exit when not exists (select 1 from private.profiles where note_id = v)
+      and not exists (select 1 from private.retired_note_ids where note_id = v);
   end loop;
   return v;
 end $$;
@@ -280,9 +294,9 @@ begin
   where user_a = least(p_one, p_two) and user_b = greatest(p_one, p_two) and ended_at is not null;
   insert into private.connections (user_a, user_b) values (least(p_one, p_two), greatest(p_one, p_two))
   on conflict (user_a, user_b) do nothing;
-  -- Every other request between them is settled too, also one that was declined earlier.
+  -- Every other request between them is settled too, also one that was declined earlier or never arrived.
   update private.requests set connected_at = now()
-  where connected_at is null and ((from_id = p_one and to_id = p_two) or (from_id = p_two and to_id = p_one));
+  where connected_at is null and ((from_id = p_one and target_id = p_two) or (from_id = p_two and target_id = p_one));
 end $$;
 
 -- Connects two people once the recipient accepted and the guardian of each child involved approved.
@@ -451,6 +465,17 @@ begin
 end $$;
 create trigger keep_refused before delete on auth.users for each row execute function private.before_user_deleted();
 
+-- A child_safety report keeps the address of whoever it is about; it follows a change of address, so that suspending
+-- after they left refuses the one they used last.
+create function private.after_address_changed() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  update private.reports set subject_email = new.email where subject_id = new.id;
+  return null;
+end $$;
+create trigger follow_address after update on auth.users for each row
+  when (new.email is not null and new.email is distinct from old.email) execute function private.after_address_changed();
+
 -- The auth service logs addresses and never removes them.
 create function private.after_users_deleted() returns trigger
 language plpgsql security definer set search_path = '' as $$
@@ -477,6 +502,15 @@ begin
 end $$;
 create trigger status_changed after update of status on private.profiles
   for each row when (old.status is distinct from new.status) execute function private.after_status_changed();
+
+create function private.after_note_id_changed() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  insert into private.retired_note_ids (note_id, user_id) values (old.note_id, old.id) on conflict do nothing;
+  return null;
+end $$;
+create trigger note_id_changed after update of note_id on private.profiles for each row
+  when (old.note_id is not null and old.note_id is distinct from new.note_id) execute function private.after_note_id_changed();
 
 -- An enrolment that disappears, for whatever reason, ends its consent; the consent record stays.
 create function private.after_enrollments_deleted() returns trigger

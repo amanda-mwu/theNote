@@ -78,7 +78,7 @@ end $$;
 do $$
 declare
   v_mina_theo uuid; v_mina_ada uuid; v_ada_sam uuid; v_remy_ada uuid; v_kit_mina uuid;
-  v_consent uuid; v_enrollment uuid; v_letter uuid;
+  v_consent uuid; v_enrolled jsonb; v_letter uuid;
 begin
   -- Everything below goes through the same functions as the app, so the seed follows the same rules.
   perform pg_temp.act('mina');
@@ -95,9 +95,10 @@ begin
   perform pg_temp.act('mina');
   v_consent := (public.consent_start('seed') ->> 'consent_id')::uuid;
   perform public.consent_test_approve(v_consent);
-  v_enrollment := (public.child_enroll(v_consent, 'kit@example.com', 'Kit') ->> 'enrollment_id')::uuid;
+  v_enrolled := public.child_enroll(v_consent, 'kit@example.com', 'Kit');
   perform pg_temp.act('kit');
-  perform public.create_profile('Kit', 'bunny', to_char(now() - interval '12 years 6 months', 'YYYY-MM'), '2026-12-1', v_enrollment);
+  perform public.create_profile('Kit', 'bunny', to_char(now() - interval '12 years 6 months', 'YYYY-MM'), '2026-12-1',
+    (v_enrolled ->> 'enrollment_id')::uuid, v_enrolled ->> 'pairing_code');
 
   v_mina_theo := pg_temp.meet('mina', 'theo');
   v_mina_ada := pg_temp.meet('mina', 'ada');

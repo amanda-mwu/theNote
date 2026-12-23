@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  account, adult, answer, ask, born, child, connect, createProfile, fails, grantedConsent, letterArgs, question, rpc, send, setState, signUp, sql,
+  acceptGuardian, account, adult, answer, ask, born, child, connect, createProfile, fails, grantedConsent, letterArgs, question, rpc, send, setState, signUp, sql,
   sync, teen, transaction, uuid, value, withCode,
 } from './helpers.mjs';
 
@@ -21,14 +21,14 @@ test('enrolment: consent first, a 12-year-old joins with the enrolled address on
   await fails('too_long', rpc(guardian, 'consent_start', { p_notice_version: 'x'.repeat(51) }));
 
   const consent = await grantedConsent(guardian);
-  const { enrollment_id } = await enroll(guardian, consent, ` ${kid.email.toUpperCase()} `, 'Kit');
-  assert.deepEqual(await enroll(guardian, consent, kid.email, 'Kit'), { enrollment_id }, 'the same again is harmless');
+  const { enrollment_id, pairing_code } = await enroll(guardian, consent, ` ${kid.email.toUpperCase()} `, 'Kit');
+  assert.deepEqual(await enroll(guardian, consent, kid.email, 'Kit'), { enrollment_id, pairing_code }, 'the same again is harmless');
   const stored = JSON.stringify([await sql('select * from private.enrollments where id = $1', [enrollment_id]), await sql('select * from private.consents where id = $1', [consent])]);
   assert.ok(!stored.toLowerCase().includes(kid.email));
   assert.deepEqual((await account(guardian)).children.map(({ enrollment_id: e, child_id, display_name, status }) => [e, child_id, display_name, status]),
     [[enrollment_id, null, 'Kit', 'invited']]);
 
-  assert.deepEqual(await rpc(kid, 'my_status'), { state: 'child_enrolled', display_name: 'Kit',
+  assert.deepEqual(await rpc(kid, 'my_status'), { state: 'child_enrolled', display_name: 'Kit', children: [],
     enrollments: [{ enrollment_id, guardian_name: 'Guardian', guardian_email_hint: `${guardian.email.slice(0, 2)}•••@example.com`, display_name: 'Kit' }] });
   const other = await signUp('other');
   await fails('guardian_required', createProfile(other, 'Other', born(12)));
@@ -283,9 +283,9 @@ test('a guardian who deletes the account or is suspended has withdrawn consent',
   assert.equal(await value('select status from private.consents where id = $1', [k1.consent]), 'revoked', 'the record outlives the guardian');
   // Another guardian can take over with a consent of their own.
   const { enrollment_id } = await enroll(f1, await grantedConsent(f1), k1.email);
-  assert.deepEqual(await rpc(k1, 'my_status'), { state: 'consent_required', display_name: null,
+  assert.deepEqual(await rpc(k1, 'my_status'), { state: 'consent_required', display_name: null, children: [],
     enrollments: [{ enrollment_id, guardian_name: 'Fa', guardian_email_hint: `${f1.email.slice(0, 2)}•••@example.com`, display_name: 'Kid' }] });
-  assert.deepEqual(await rpc(k1, 'accept_guardian', { p_enrollment_id: enrollment_id }), { ok: true });
+  assert.deepEqual(await acceptGuardian(k1, enrollment_id), { ok: true });
   assert.equal((await rpc(k1, 'my_status')).state, 'active');
 });
 

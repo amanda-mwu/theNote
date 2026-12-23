@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  account, adult, answer, ask, child, connect, denied, fails, grantedConsent, purge, question, rpc, send, setState, signUp, sql, sync,
+  acceptGuardian, account, adult, answer, ask, child, connect, denied, fails, grantedConsent, purge, question, rpc, send, setState, signUp, sql, sync,
   teen, transaction, uuid, value, withCode,
 } from './helpers.mjs';
 
@@ -217,7 +217,7 @@ test('a child who ever had a guardian cannot appeal, also after the guardian lef
   await signal(a, 10);
   const { id } = await appeal(a);
   const { enrollment_id } = await rpc(parent, 'child_enroll', { p_consent_id: await grantedConsent(parent), p_email: a.email, p_display_name: 'Aa' });
-  await rpc(a, 'accept_guardian', { p_enrollment_id: enrollment_id });
+  await acceptGuardian(a, enrollment_id);
   assert.equal((await rpc(a, 'my_status')).state, 'active');
   await fails('not_allowed', decide(id, false));
   await decide(id, true);

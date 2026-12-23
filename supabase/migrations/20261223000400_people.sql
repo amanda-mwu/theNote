@@ -3,7 +3,7 @@
 -- Adds one neutral row to "requests out", whoever is or is not at the other end.
 create function public.request_by_note_id(p_note_id text) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
-declare v_uid uuid := private.require_adult(); v_hint text; t private.profiles; v_to uuid;
+declare v_uid uuid := private.require_adult(); v_hint text; v_target uuid; v_to uuid;
 begin
   v_hint := upper(regexp_replace(left(coalesce(p_note_id, ''), 100), '\s', '', 'g'));
   if v_hint !~ '^NOTE-[23456789ABCDEFGHJKMNPQRSTVWXYZ]{6}$'
@@ -12,15 +12,17 @@ begin
   end if;
   perform private.rate_hit(v_uid, 'note_id_request');
 
-  select * into t from private.profiles where note_id = v_hint;
-  perform private.lock_people(v_uid, t.id);
+  select coalesce((select id from private.profiles where note_id = v_hint),
+    (select user_id from private.retired_note_ids where note_id = v_hint and user_id <> v_uid)) into v_target;
+  perform private.lock_people(v_uid, v_target);
+  select id into v_target from private.profiles where id = v_target; -- null when deleted meanwhile
   if exists (select 1 from private.requests where from_id = v_uid and hint = v_hint
              and cancelled_at is null and connected_at is null and expires_at > now()) then
     return jsonb_build_object('ok', true);
   end if;
 
   select p.id into v_to from private.profiles p
-  where p.id = t.id and p.note_id = v_hint and p.note_id_lookup and p.status = 'active'
+  where p.id = v_target and p.note_id = v_hint and p.note_id_lookup and p.status = 'active'
     and not private.blocked_between(v_uid, p.id)
     and not exists (select 1 from private.connections c
       where c.user_a = least(v_uid, p.id) and c.user_b = greatest(v_uid, p.id) and c.ended_at is null)
@@ -29,7 +31,7 @@ begin
     and not exists (select 1 from private.requests r
       where r.from_id = v_uid and r.to_id = p.id and r.connected_at is null and r.expires_at > now()
         and (r.declined_at is not null or r.cancelled_at is null));
-  insert into private.requests (from_id, to_id, via, hint) values (v_uid, v_to, 'note_id', v_hint);
+  insert into private.requests (from_id, to_id, target_id, via, hint) values (v_uid, v_to, v_target, 'note_id', v_hint);
   return jsonb_build_object('ok', true);
 end $$;
 
@@ -105,7 +107,7 @@ begin
       and r.cancelled_at is null and r.connected_at is null and r.expires_at > now()) then
     v_to := i.inviter_id;
   end if;
-  insert into private.requests (from_id, to_id, via, hint) values (v_uid, v_to, 'invitation', 'Invitation')
+  insert into private.requests (from_id, to_id, target_id, via, hint) values (v_uid, v_to, i.inviter_id, 'invitation', 'Invitation')
   returning id into v_id;
   return jsonb_build_object('ok', true, 'request_id', v_id, 'other_is_adult', v_adult);
 end $$;
@@ -133,7 +135,7 @@ begin
     -- A second tap, or a second device: already done.
     if exists (select 1 from private.requests q join private.connections c
                on c.user_a = least(q.from_id, q.to_id) and c.user_b = greatest(q.from_id, q.to_id)
-               where q.id = p_id and q.to_id = v_uid and q.accepted_at is not null and c.ended_at is null) then
+               where q.id = p_id and q.to_id = v_uid and q.accepted_at is not null and private.sees_active(v_uid, c)) then
       return jsonb_build_object('ok', true, 'needs_guardian', false);
     end if;
     raise exception 'not_found';
@@ -261,11 +263,11 @@ begin
     on c.user_a = least(v_uid, v_other) and c.user_b = greatest(v_uid, v_other) and p_user_id = v_other
   where p.id = v_other
   on conflict do nothing;
-  -- Their request keeps looking pending to them; the caller's own request simply goes away.
+  -- Their request keeps looking pending to them; the caller's own request simply goes away, also one that never arrived.
   update private.requests set declined_at = now()
   where from_id = v_other and to_id = v_uid and declined_at is null and connected_at is null;
   update private.requests set cancelled_at = now()
-  where from_id = v_uid and to_id = v_other and cancelled_at is null and connected_at is null;
+  where from_id = v_uid and target_id = v_other and cancelled_at is null and connected_at is null;
   return jsonb_build_object('ok', true);
 end $$;
 
@@ -283,7 +285,7 @@ language plpgsql volatile security definer set search_path = '' as $$
 declare
   v_uid uuid := private.require_caller('consent_required');
   v_other uuid := private.known_person(v_uid, p_user_id);
-  v_details text := ''; v_snapshot jsonb; v_id uuid;
+  v_details text := ''; v_snapshot jsonb; v_id uuid; v_subject uuid; v_email text;
 begin
   perform private.check_choice(p_reason, 'private.report_reason');
   if btrim(coalesce(p_details, ''), E' \t\r\n') <> '' then
@@ -301,10 +303,16 @@ begin
     if v_snapshot is null then raise exception 'not_found'; end if;
   end if;
   perform private.rate_hit(v_uid, 'report');
-  -- Someone reported for this must not get away by deleting the account first.
+  perform private.lock_people(v_uid, v_other);
+  -- Either account may have been deleted while this waited.
+  if (select count(*) from private.profiles where id in (v_uid, v_other)) < 2 then raise exception 'not_found'; end if;
+  if p_reason = 'child_safety' then
+    -- Someone reported for this must not get away by deleting the account first. Locked, so that a change of address
+    -- is either read here or finds the report.
+    select id, email into v_subject, v_email from auth.users where id = v_other for share;
+  end if;
   insert into private.reports (reporter_id, reported_id, letter_id, reason, details, snapshot, subject_id, subject_email)
-  select v_uid, v_other, p_letter_id, p_reason::private.report_reason, v_details, v_snapshot, u.id, u.email
-  from (select 1) one left join auth.users u on u.id = v_other and p_reason = 'child_safety'
+  values (v_uid, v_other, p_letter_id, p_reason::private.report_reason, v_details, v_snapshot, v_subject, v_email)
   returning id into v_id;
   if p_reason = 'child_safety' then insert into private.report_alerts (id, reason) values (v_id, 'child_safety'); end if;
   return jsonb_build_object('id', v_id);

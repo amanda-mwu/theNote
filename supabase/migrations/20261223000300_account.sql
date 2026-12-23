@@ -53,6 +53,8 @@ begin
         'enrollment_id', e.id, 'child_id', e.child_id, 'display_name', coalesce(k.display_name, e.display_name),
         'status', case when not private.consent_counts(e.consent_id) then 'consent_revoked'
                        when e.child_id is null then 'invited' else 'active' end,
+        -- For the guardian to tell the child; null when the child has joined or wrong tries used it up.
+        'pairing_code', case when private.consent_counts(e.consent_id) then e.pairing_code end,
         'sharing_enabled', e.sharing_enabled,
         'connections', (
           select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'display_name', o.display_name, 'avatar', o.avatar)
@@ -65,9 +67,11 @@ begin
                  'created_at', private.iso(r.created_at), 'other_is_adult', private.band_now(o) = 'adult')
                  order by r.created_at, r.id), '[]')
           from private.requests r
-          join private.profiles o on o.id = case when r.from_id = k.id then r.to_id else r.from_id end
-          where ((r.from_id = k.id and r.from_guardian_at is null) or (r.to_id = k.id and r.to_guardian_at is null))
-            and r.declined_at is null and r.cancelled_at is null and r.connected_at is null and r.expires_at > now())
+          join private.profiles o on o.id = case when r.from_id = k.id then r.target_id else r.from_id end
+          -- What the child sent stays here until the guardian decides, whether or not it arrived or was declined.
+          where ((r.from_id = k.id and r.from_guardian_at is null and r.from_refused_at is null)
+              or (r.to_id = k.id and r.to_guardian_at is null and r.declined_at is null))
+            and r.cancelled_at is null and r.connected_at is null and r.expires_at > now())
       ) order by e.created_at, e.id), '[]')
       from private.enrollments e left join private.profiles k on k.id = e.child_id
       where e.guardian_id = p_user and e.ended_at is null
@@ -120,7 +124,9 @@ language sql immutable strict set search_path = '' as $$
 $$;
 
 -- `enrollments` are guardians who would like to look after this account. The person agrees to one, or to none.
--- Anyone can choose any name, so part of the guardian's verified address goes with it.
+-- Anyone can choose any name, so part of the guardian's verified address goes with it, and never the pairing code.
+-- `children` is what a guardian sees, as in sync_account. A suspended or locked guardian cannot use that one, and needs
+-- the ids for child_release.
 create function public.my_status() returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare v_uid uuid := private.require_user(); v_state text := private.account_state(v_uid); v jsonb := '[]'::jsonb;
@@ -131,24 +137,37 @@ begin
     into v from private.open_enrollments(v_uid) e join private.profiles g on g.id = e.guardian_id
     join auth.users u on u.id = g.id;
   end if;
-  return jsonb_build_object('state', v_state, 'enrollments', v,
+  return jsonb_build_object('state', v_state, 'enrollments', v, 'children', private.people_view(v_uid) -> 'children',
     'display_name', case when v_state = 'child_enrolled' then v #>> '{0,display_name}' end);
 end $$;
 
--- Locks the guardian and returns the enrolment if this person may still join it, so that a consent that is being
--- withdrawn right now does not slip through.
+-- Locks the guardian and the enrolment, and returns it if this person may still join it, so that a consent that is
+-- being withdrawn right now, or a purge, does not slip through.
 create function private.lock_enrollment(p_user uuid, p_enrollment uuid) returns private.enrollments
 language plpgsql volatile set search_path = '' as $$
 declare e private.enrollments;
 begin
   select * into e from private.open_enrollments(p_user) where id = p_enrollment;
   perform private.lock_people(p_user, e.guardian_id);
+  perform 1 from private.enrollments where id = e.id for update;
   select * into e from private.open_enrollments(p_user) where id = p_enrollment;
   return e;
 end $$;
 
+-- Whether this is the code the guardian told the child. Every miss counts, whatever was entered, and the fifth uses the
+-- code up. The enrolment must be locked; the caller returns the failure and does not raise it, or the count is lost.
+create function private.pairing_ok(e private.enrollments, p_code text) returns boolean
+language plpgsql volatile set search_path = '' as $$
+begin
+  if e.pairing_code = regexp_replace(left(coalesce(p_code, ''), 100), '\s', '', 'g') then return true; end if;
+  update private.enrollments set pairing_tries = pairing_tries + 1,
+    pairing_code = case when pairing_tries < 4 then pairing_code end
+  where id = e.id and pairing_code is not null;
+  return false;
+end $$;
+
 create function public.create_profile(p_display_name text, p_avatar text, p_birth_month text, p_terms_version text,
-  p_enrollment_id uuid default null)
+  p_enrollment_id uuid default null, p_pairing_code text default null)
 returns jsonb language plpgsql volatile security definer set search_path = '' as $$
 declare
   v_uid uuid := private.require_user();
@@ -168,8 +187,10 @@ begin
   if v_age.band = 'child' then
     e := private.lock_enrollment(v_uid, p_enrollment_id);
     if e.id is null then raise exception 'guardian_required'; end if;
-  elsif exists (select 1 from private.open_enrollments(v_uid)) then
-    -- A guardian says a child uses this address. Support sorts out mistakes.
+    if not private.pairing_ok(e, p_pairing_code) then return private.soft_error('wrong_code'); end if;
+  elsif exists (select 1 from private.open_enrollments(v_uid))
+     or exists (select 1 from private.age_locked_addresses where email_hash = v_address) then
+    -- A guardian says a child uses this address, or it belonged to a child's account until lately. Support sorts out mistakes.
     raise exception 'guardian_required';
   end if;
 
@@ -185,25 +206,25 @@ begin
   insert into private.mailbox_counters (owner_id) values (v_uid);
   insert into private.unlocked_stamps (user_id, stamp) select v_uid, stamp from private.stamps where giving_days = 0;
   if v_age.band = 'child' then
-    update private.enrollments set child_id = v_uid where id = e.id;
-    -- Purge does not lock guardians, so it may have removed the enrolment meanwhile.
-    if not found then raise exception 'guardian_required'; end if;
+    update private.enrollments set child_id = v_uid, pairing_code = null where id = e.id;
+    -- From here on the account itself says so; leaving again starts a new 12 months.
+    delete from private.age_locked_addresses where email_hash = v_address;
   end if;
   return public.sync_account();
 end $$;
 
 -- A locked child account agrees to a guardian: after a store age signal, or when the last one left or withdrew.
-create function public.accept_guardian(p_enrollment_id uuid) returns jsonb
+create function public.accept_guardian(p_enrollment_id uuid, p_pairing_code text default null) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare v_uid uuid := private.require_caller('consent_required'); e private.enrollments;
 begin
   e := private.lock_enrollment(v_uid, p_enrollment_id);
   if private.account_state(v_uid) <> 'consent_required' then raise exception 'not_allowed'; end if;
   if e.id is null then raise exception 'not_found'; end if;
+  if not private.pairing_ok(e, p_pairing_code) then return private.soft_error('wrong_code'); end if;
   -- Theirs from before, if they enrolled a new address of the same child.
   delete from private.enrollments where child_id = v_uid and ended_at is null;
-  update private.enrollments set child_id = v_uid where id = e.id;
-  if not found then raise exception 'not_found'; end if;
+  update private.enrollments set child_id = v_uid, pairing_code = null where id = e.id;
   update private.profiles set consent_lost_at = null, had_guardian = true where id = v_uid;
   return jsonb_build_object('ok', true);
 end $$;
@@ -318,7 +339,7 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
-grant execute on function public.sync_account(), public.my_status(), public.create_profile(text, text, text, text, uuid),
-  public.accept_guardian(uuid), public.discard_signup(), public.accept_terms(text), public.update_profile(text, text), public.rotate_note_id(), public.set_note_id_lookup(boolean),
+grant execute on function public.sync_account(), public.my_status(), public.create_profile(text, text, text, text, uuid, text),
+  public.accept_guardian(uuid, text), public.discard_signup(), public.accept_terms(text), public.update_profile(text, text), public.rotate_note_id(), public.set_note_id_lookup(boolean),
   public.set_preferences(jsonb), public.dismiss_notice(uuid), public.list_sessions(), public.revoke_session(uuid), public.revoke_other_sessions()
   to authenticated;

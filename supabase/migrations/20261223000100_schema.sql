@@ -100,6 +100,14 @@ create table private.profiles (
   check (age_band = 'adult' or not note_id_lookup)
 );
 
+-- Note IDs somebody had before. Requests to one reach nobody, but have to be settled with that person like any other;
+-- and nobody else ever gets it. Gone with the account.
+create table private.retired_note_ids (
+  note_id text primary key,
+  user_id uuid not null references private.profiles (id) on delete cascade
+);
+create index retired_note_ids_user on private.retired_note_ids (user_id);
+
 create table private.preferences (
   user_id uuid primary key references private.profiles (id) on delete cascade,
   theme private.theme not null default 'system',
@@ -189,11 +197,14 @@ create table private.invitations (
 create index invitations_inviter on private.invitations (inviter_id);
 
 -- `to_id` is null when nobody will ever see the request (unknown, blocked, not eligible, account deleted).
--- The sender is never told; see private.people_view.
+-- The sender is never told; see private.people_view. `target_id` is whom it was meant for all the same, and never leaves
+-- the database: whatever later happens between the two settles the request by it, so that the sender's list changes
+-- as if it had arrived. Decide what the target sees by `to_id`, and what the sender's side sees by `target_id`.
 create table private.requests (
   id uuid primary key default gen_random_uuid(),
   from_id uuid not null references private.profiles (id) on delete cascade,
   to_id uuid references private.profiles (id) on delete set null,
+  target_id uuid references private.profiles (id) on delete set null,
   via text not null check (via in ('note_id', 'invitation')),
   hint text not null,
   created_at timestamptz not null default now(),
@@ -202,10 +213,14 @@ create table private.requests (
   from_guardian_at timestamptz,
   to_guardian_at timestamptz,
   declined_at timestamptz,
+  -- The sender's own guardian said no. Apart from `declined_at`, or that guardian would see the other person's no.
+  from_refused_at timestamptz,
   cancelled_at timestamptz,
   connected_at timestamptz,
-  check (from_id <> to_id)
+  check (from_id <> to_id),
+  check (from_id <> target_id)
 );
+create index requests_target on private.requests (target_id);
 create index requests_from on private.requests (from_id);
 create index requests_to on private.requests (to_id);
 
@@ -297,6 +312,11 @@ create table private.enrollments (
   created_at timestamptz not null default now(),
   -- Set when the child turns 13 and the guardian's role ends.
   ended_at timestamptz,
+  -- What the guardian tells the child in person, only while the enrolment waits. Readable, because the guardian can
+  -- look it up again. The fifth wrong try removes it.
+  pairing_code text check (pairing_code ~ '^[0-9]{6}$'),
+  pairing_tries integer not null default 0 check (pairing_tries between 0 and 5),
+  check (pairing_code is null or (child_id is null and pairing_tries < 5)),
   check (guardian_id <> child_id),
   unique (guardian_id, email_hash)
 );
@@ -341,6 +361,13 @@ create table private.refused_addresses (
   created_at timestamptz not null default now()
 );
 create index refused_addresses_user on private.refused_addresses (user_id);
+
+-- Addresses of child accounts that were deleted by their holder or by purge, as keyed hashes: leaving is no way to come
+-- back older. Kept for 12 months.
+create table private.age_locked_addresses (
+  email_hash bytea primary key,
+  created_at timestamptz not null default now()
+);
 
 -- One row for each new child_safety report, without content. The report-alert webhook listens here and not on
 -- `reports`, because a webhook sends the whole row.

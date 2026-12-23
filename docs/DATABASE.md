@@ -20,9 +20,9 @@ Postgres 17 on Supabase. What the functions do is in `CONTRACT.md`; this is how 
 | `…0600_family` | Consent, enrolment, guardian controls, store age signal, sign-up hook |
 | `…0700_moderation_retention_deletion` | Export, deletion, moderation, `purge_expired` |
 
-Main tables: `profiles`, `connections` (one row per pair, replaced when they reconnect), `requests`, `letters` and `answers` (content), `mailbox` (one row
+Main tables: `profiles`, `connections` (one row per pair, replaced when they reconnect), `requests`, `retired_note_ids`, `letters` and `answers` (content), `mailbox` (one row
 per person per letter: private state or tombstone), `mailbox_counters`, `consents`, `enrollments`, `reports`,
-`appeals`, `refused_addresses`, `notices`, `audit`.
+`appeals`, `refused_addresses`, `age_locked_addresses`, `notices`, `audit`.
 `settings` is one row: environment, terms version, hashing key, consent provider.
 
 ## Access
@@ -31,18 +31,29 @@ per person per letter: private state or tombstone), `mailbox_counters`, `consent
 - Every function has an empty `search_path`. Execute is revoked from `public` by default, also for future functions; each migration
   grants its own.
 - `require_caller` runs first in every function: live `auth.sessions` row, profile, not suspended, consent for a child.
-- What must stay hidden is decided in `private.people_view`: a request without a real target has `to_id` null, and a declined or
+- What must stay hidden is decided in `private.people_view`: a request that reaches nobody has `to_id` null, and a declined or
   blocked one keeps showing as pending.
+- `requests.target_id` is whom a request was meant for, also when it never arrived. Rule for new code: **what the target sees depends on
+  `to_id`, what the sender's side sees or loses depends on `target_id`**, and `target_id` is never returned. The sender's side includes a
+  child's guardian: their own "no" is `from_refused_at`, because `declined_at` would show them the other person's.
+- `retired_note_ids` remembers whose an old Note ID was, for the same reason: a request to it reaches nobody but is settled with that person.
+  Such an ID is never given to anyone else. It goes with the account. Only an ID that never belonged to anyone, or whose owner left, has no target.
 - An ended connection keeps the name and picture both people had at that moment (`freeze_names`, on `connections`); a block keeps
   them for the list of blocked people. Reconnecting makes a new row: new id, current names, no nickname or label from before.
 - A connection to a suspended person looks ended in every reply (`sees_active`) and comes back when the suspension is lifted.
 - An ended connection the caller has no letters of is `not_found` everywhere (`sees_connection`), before and after purge. Any other
   answer would show whether the other person kept the letters.
 - An enrolment is only an offer. The account holder links it, with `create_profile` or `accept_guardian`; nothing else does. While
-  the account belongs to an earlier guardian, only that guardian's offers count, until `child_release`. A guardian who is suspended,
-  or turns out to be a minor, cannot release; then support deletes the row in `private.enrollments`, or the 30 days end.
+  the account belongs to an earlier guardian, only that guardian's offers count, until `child_release`. A guardian who is suspended
+  or turned out to be a minor can still release; they find the child in `my_status`, which has the same `children` as `sync_account`.
+- Linking also needs the pairing code. It is stored readable, because the guardian can look it up again, and only in
+  `enrollments.pairing_code`: the constraint there allows none once a child has joined or after five wrong tries. `pairing_ok`
+  counts every miss with the enrolment locked, so tries sent together count one by one.
+- A child account that is deleted by its holder or by purge leaves a hash in `age_locked_addresses`; `create_profile` then refuses teens
+  and adults with that address. It goes when a child joins with a guardian (the account itself says so from then on), when an age appeal is accepted, or after
+  12 months. `child_delete` leaves none. An account that a signal lowered to teen is not a child account and leaves none either.
 - Whether an address is refused is checked in `create_profile`, after the emailed code, so nobody can test other people's addresses.
-- `redeem_invitation` returns its failure with HTTP status 400 instead of raising it, so that the attempt stays counted.
+- `redeem_invitation`, `create_profile` and `accept_guardian` return a wrong code with HTTP status 400 instead of raising it, so that the attempt stays counted.
   `supabase-js` shows an ordinary error. **Direct SQL callers get the error object as a value.**
 
 ## The auth service
@@ -54,10 +65,11 @@ for all of them, for the dashboard and for SQL:
 | `no_password` | Blanks the password on every insert and update, except for the review account; blanks phone numbers for everyone |
 | `no_phone` (on `auth.identities`) | Refuses the copy of a phone number there, which undoes the whole request |
 | `keep_refused` | Keeps the hashed address of a suspended person who is deleted, so that it cannot get a profile again |
+| `follow_address` | Updates the address kept with a `child_safety` report when that person changes theirs |
 | `forget_users` | Removes the person's rows from `auth.audit_log_entries` |
 
 `postgres` may create triggers on `auth.users` (and `auth.identities`) but not drop or disable them, so a later migration changes the function instead.
-After restoring into another project, check that all four exist: they belong to the `auth` schema, which dumps usually leave out.
+After restoring into another project, check that all five exist: they belong to the `auth` schema, which dumps usually leave out.
 
 **Review account** (app store reviewers cannot read a mailbox). Sign up with a code and create the profile in the app, then run in the
 SQL editor, with a long random password:
@@ -104,6 +116,8 @@ Measured locally with 10,000 letters: 50 pages of 200 in about 0.6–1.2 s (medi
 | Closed reports, decided appeals | 180 days; appeals also with the account |
 | Id and address of someone reported for `child_safety` | With the report |
 | Hashed address of a suspended person | 2 years after the suspension or the deletion, or when the suspension is lifted |
+| Hashed address of a child account that was left or purged | 12 months, or as described under Access |
+| Pairing code | When the child joins, after five wrong tries, or with the enrolment |
 | Auth's own log | 30 days, or with the account |
 | Audit | 2 years |
 | Notice (warning) | When the person dismisses it |

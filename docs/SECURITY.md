@@ -3,8 +3,9 @@
 Reviewed 2026-12-23 against the local stack only (Auth 2.195.0, PostgREST 16.1, Postgres 17). The hosted project, a phone and the
 screens were not tested. "Tested" below means an attack was run; "read" means the code was only read.
 `tests/db/security.test.mjs` holds the tests for the findings that a test can show. A failing test there is an open finding.
-The reviewer attacked the fixes again the same day; numbers 12 to 18 are what that round found. The database engineer fixed those and
-tested them with the reviewer's scenarios. **The reviewer has not looked at the fixes for 8, 9 and 12 to 18.**
+The reviewer attacked the fixes again the same day; numbers 12 to 18 are what that round found. A second pass on 8, 9 and 12 to 18, also on
+2026-12-23, found 12, 14, 15, 17 and 18 closed, opened 13 again, found 19, and left smaller gaps in 8, 12 and 16. The database engineer fixed
+those and tested them with the reviewer's scenarios. **The reviewer has not looked at this third round of fixes.**
 
 ## What we protect, from whom
 
@@ -58,21 +59,24 @@ unlocked phone, a store reviewer, a moderator, the operator. The app itself is n
 | 5 | Medium | Someone blocked or removed can write through their display name, and sees later names and pictures | Closed: both are frozen when a connection ends or a block is made |
 | 6 | Medium | Auth's audit log keeps the address after account deletion, without a period | Closed: removed with the account and after 30 days |
 | 7 | Medium | Auth's own endpoints tell whether an address has an account, and whether a child's address is enrolled | **Open.** CAPTCHA and hosted rate limits make it slow; full cure needs our own endpoint in front |
-| 8 | Medium | A suspended person can delete the account and join again. A legal hold keeps an id that no longer leads to anyone | Closed for the same address: hash kept 2 years, address kept in a held report. A `child_safety` report also keeps id and address, so suspending works after the person left, and reaches a new account under that address. For other reasons, someone who leaves before a moderator acts is still not known. Another address, or an alias of the same mailbox, works |
+| 8 | Medium | A suspended person can delete the account and join again. A legal hold keeps an id that no longer leads to anyone | Closed for the same address: hash kept 2 years, address kept in a held report. A `child_safety` report also keeps id and address, so suspending works after the person left, and reaches a new account under that address; it follows a change of address, and a report filed while the account is being deleted is refused cleanly. For other reasons, someone who leaves before a moderator acts is still not known. Another address, or an alias of the same mailbox, works |
 | 9 | Low | After 30 days an ended connection shows whether the other person kept the letters | Closed: `not_found` as soon as the caller has no letters left; see also 17 |
 | 10 | Low | An open appeal of a deleted account is never removed | Closed: deleted with the account |
 | 11 | Low | Text with a NUL or broken emoji half ends up in the database log (short excerpt) | Closed in the app, which removes both. The database cannot: it refuses such a request before our code runs, and still logs an excerpt when someone calls the API directly |
-| 12 | High once age 12 opens | A child whose guardian withdrew consent can accept any other adult. The parent then loses sight, export and deletion; the new adult can export everything the child wrote before | Closed: only the first guardian's offers count until they use `child_release`, delete the account, or the 30 days end |
-| 13 | High once age 12 opens | Guardians are told apart only by a display name they choose. A stranger can take the parent's name, and the two offers look the same | Closed in the database: `guardian_email_hint` shows part of the verified address (`mi•••@example.com`). A stranger can still register a similar address at the same provider |
+| 12 | High once age 12 opens | A child whose guardian withdrew consent can accept any other adult. The parent then loses sight, export and deletion; the new adult can export everything the child wrote before | Closed: only the first guardian's offers count until they use `child_release`, delete the account, or the 30 days end. A guardian who was suspended or turned out to be a minor can still use `child_release` |
+| 13 | High once age 12 opens | Guardians are told apart only by a display name they choose. A stranger can take the parent's name, and the two offers look the same | Reopened: with a similar address, the hint (`mi•••@example.com`) looked the same too. Closed again: the child also needs six digits that the guardian tells them in person. Five wrong tries use the code up. It does not help when the child is told the stranger's code |
 | 14 | Medium | A teen hears that a code belongs to an adult only after the request is live. If the adult accepts first, cancelling fails and the two stay connected | Closed: nothing is created until the minor confirms; the code stays usable |
 | 15 | Medium | Sign-up answers 403 for the address of a suspended person who left, and 200 for others. Anyone can test an address for it | Closed: checked in `create_profile`, after the code |
-| 16 | Low | A contact who is still shown as connected but refuses letters with `not_connected` can only be suspended | Closed: every reply is the same as for an ended connection, for guardians too |
+| 16 | Low | A contact who is still shown as connected but refuses letters with `not_connected` can only be suspended | Closed: every reply is the same as for an ended connection, for guardians too, and when an accepted request is accepted again |
 | 17 | Low | After purge, connecting again brings back the old connection id and nickname only if the other person had kept letters | Closed: always a new id and no preferences |
 | 18 | Low | A signed-in person can store any phone number on the account through Auth, unchecked. It opens nothing while phone sign-in is off | Closed: blanked on the user, and the copy in `auth.identities` is refused, which undoes the request |
+| 19 | High | A child whose guardian withdrew consent, or an account locked by an age signal, deletes itself and signs up again as a teen with the same address | Closed for the same address: hash kept 12 months, only joining with a guardian works. Another address still works. So does leaving after a signal that lowered an adult to teen |
+| 20 | High | A sender can tell a block from a removal: a request by Note ID that never arrived stayed in their list after they blocked that person or connected again, a delivered one went. The same gap showed a changed Note ID, a hidden or suspended person, and showed a child's guardian that a request was declined or blocked | Closed: every request keeps its real target in the database and is settled by it; old Note IDs keep their owner. `tests/db/promise.test.mjs` compares nine reasons with seven later actions |
 
 ## Decided
 - An address a guardian enrolled cannot join as a teen or adult. So any guardian can hold up an address for 30 days. Enrolling it again does not extend
   that; removing the enrolment and starting over with a new consent does. It also stops a child who turned 13 before joining. Support resolves it.
+- An address of a child who left stays locked for 12 months, also when the child turns 13 in that time. Support can remove the row in `private.age_locked_addresses`.
 - A minor who uses an adult's code is told so and has to confirm before the adult hears of it.
 - Nothing can be sent to a suspended person; the writer sees an ended connection, without the reason.
 
@@ -83,9 +87,10 @@ unlocked phone, a store reviewer, a moderator, the operator. The app itself is n
 
 ## Before release
 - [x] Findings 1, 2, 4, 5 and 6 closed (local stack)
-- [x] Findings 8 and 12 to 18 closed (local stack)
-- [ ] The reviewer has checked those fixes
-- [ ] Hosted project: the four triggers listed in `DATABASE.md` exist, and a password sign-up for a test address cannot sign in
+- [x] Findings 8 and 12 to 20 closed (local stack)
+- [x] The reviewer has checked the second round (8, 9, 12 to 18)
+- [ ] The reviewer has checked the third round (13, 19, 20, and the changes to 8, 12 and 16)
+- [ ] Hosted project: the five triggers listed in `DATABASE.md` exist, and a password sign-up for a test address cannot sign in
 - [ ] Hosted project: code-only text in every mail template, no wildcard redirect
 - [ ] Hosted project: hook on, hosted rate limits kept (never push `config.toml`: its limits are for tests), CAPTCHA, `environment = 'production'`
 - [ ] `consent-webhook` deployed with `--no-verify-jwt`, like `report-alert`; otherwise the provider's calls are refused
