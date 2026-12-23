@@ -11,7 +11,7 @@
 ## Backups of the hosted project
 - Supabase's daily backups need a paid plan. The free plan has none: run an encrypted dump at least daily once real people use the app.
   `supabase db dump --linked --data-only -f backup.sql`, encrypt it, store it away from the project, and never commit it.
-- Keep backups 30 days. Deleted accounts still exist in older backups, and the privacy policy says so.
+- Keep backups no longer than 7 days, including your own dumps: the privacy policy promises that deleted data clears from backups in about 7 days.
 - **After any restore, delete again** every account deleted since the backup was taken. Keep a list of deleted user ids with dates outside
   the database for the backup period (ids only).
 - After a restore, sync positions can go backwards. Raise every mailbox counter above its old value or have all sessions sign in again
