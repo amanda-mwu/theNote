@@ -104,6 +104,7 @@ export function makeAccount(userId: string, band: AgeBand = 'adult', connections
     },
     connections, requests_in: [], requests_out: [], invitations: [], blocked: [],
     stamps: { giving_days: 0, unlocked: [] }, guardian: null, children: [], reports: [],
+  notices: [],
   };
 }
 
