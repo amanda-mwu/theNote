@@ -18,12 +18,11 @@ import { newDraftId, addPrompt, resolveStyle, unlockedStamps, useCompose, type L
 import { EnvelopeChoices } from '@/features/write/EnvelopeChoices';
 import { Sending } from '@/features/write/Sending';
 import { PromptSheet, RecipientSheet } from '@/features/write/sheets';
+import { KindSwitch, WritingPaper } from '@/features/write/WritingPaper';
 import {
-  Avatar, Banner, Button, Card, CharacterCount, Chip, ConfirmDialog, Header, LetterInput, LetterPaper, ListRow, Screen,
-  SegmentedControl, Sheet, Skeleton, StationeryPicker, useToast,
+  Avatar, Banner, Button, Card, Chip, ConfirmDialog, Header, ListRow, Screen, Sheet, Skeleton, StationeryPicker, useToast,
 } from '@/ui/components';
 import { routes } from '@/ui/routes';
-import { useTheme } from '@/ui/theme';
 import { useBack } from '@/ui/useBack';
 import { useHardwareBack } from '@/ui/useHardwareBack';
 
@@ -63,7 +62,6 @@ function Compose({ account, initial, draftId, fresh = false }: ComposeProps) {
   const router = useRouter();
   const back = useBack();
   const toast = useToast();
-  const theme = useTheme();
   const [firstId] = useState(() => draftId ?? newDraftId(initial.kind));
   const { id, draft, person, change, setKind, keep } = useCompose(firstId, initial);
   const { kind, body } = draft;
@@ -178,7 +176,6 @@ function Compose({ account, initial, draftId, fresh = false }: ComposeProps) {
     );
   }
 
-  const paper = theme.stationery(style.stationery);
   return (
     <Screen
       header={<Header title="Write" onClose={leave} />}
@@ -197,10 +194,7 @@ function Compose({ account, initial, draftId, fresh = false }: ComposeProps) {
           leading={person ? <Avatar id={person.avatar} color={person.color} size={40} /> : undefined} onPress={() => setSheet('person')}
         />
       </Card>
-      <SegmentedControl
-        label="Note or question" value={kind} onChange={setKind}
-        options={[{ value: 'note', label: 'Note', icon: 'note' }, { value: 'question', label: 'Question', icon: 'questions' }]}
-      />
+      <KindSwitch value={kind} onChange={setKind} />
       {fresh && earlier && body.trim() === '' ? (
         <Banner
           icon="edit" message={person ? `You started a ${kind} for ${name} before.` : `You started a ${kind} before.`}
@@ -208,13 +202,11 @@ function Compose({ account, initial, draftId, fresh = false }: ComposeProps) {
         />
       ) : null}
       {kind === 'question' ? <View style={styles.idea}><Chip label="Need an idea?" icon="sparkle" onPress={() => setSheet('ideas')} /></View> : null}
-      <LetterPaper stationery={style.stationery} minHeight={240}>
-        <LetterInput
-          stationery={style.stationery} label={kind === 'note' ? 'Your note' : 'Your question'} variant={kind === 'note' ? 'letter' : 'question'}
-          placeholder={kind === 'note' ? 'Something small is enough…' : 'What would you love to know?'} value={body} onChangeText={write}
-        />
-        <CharacterCount value={body} limit={limit} color={paper.inkMuted} />
-      </LetterPaper>
+      <WritingPaper
+        stationery={style.stationery} minHeight={240} limit={limit} label={kind === 'note' ? 'Your note' : 'Your question'}
+        variant={kind === 'note' ? 'letter' : 'question'} value={body} onChangeText={write}
+        placeholder={kind === 'note' ? 'Something small is enough…' : 'What would you love to know?'}
+      />
       <Section title="Paper">
         <StationeryPicker value={style.stationery} onChange={(stationery) => change({ style: { ...draft.style, stationery } })} />
       </Section>

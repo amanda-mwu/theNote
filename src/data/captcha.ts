@@ -20,7 +20,7 @@ export interface CaptchaCheck {
 
 /**
  * Gets one token for one request. `CaptchaGate` runs the check while `store.check` is set and reports
- * back through `message`, `fail` and `cancel`. Whatever goes wrong ends in `check_failed`, also when no
+ * back through `message` and `fail`. Whatever goes wrong ends in `check_failed`, also when no
  * gate is mounted, so a request is never sent, or reported as sent, without its token.
  */
 export class Captcha {

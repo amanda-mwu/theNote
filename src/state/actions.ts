@@ -3,10 +3,10 @@ import type { DraftContent } from '@/data/drafts';
 import type { SendAnswerInput, SendLetterInput } from '@/data/scope';
 import type { ReminderSetting } from '@/data/settings';
 import { ageBand } from '@/domain/age';
-import type { AvatarId, ReportReason } from '@/domain/catalog';
+import type { AvatarId } from '@/domain/catalog';
 import { AppError } from '@/domain/errors';
 import { TERMS_VERSION } from '@/domain/limits';
-import type { ConnectionPrefs, LetterStatePatch, Preferences } from '@/domain/types';
+import type { ConnectionPrefs, LetterStatePatch, Preferences, ReportInput } from '@/domain/types';
 
 import { app } from './app';
 
@@ -153,8 +153,7 @@ export const actions = {
   removeConnection: (id: string) => change((api) => api.removeConnection(id)),
   blockUser: (userId: string) => change((api) => api.blockUser(userId)),
   unblockUser: (userId: string) => change((api) => api.unblockUser(userId)),
-  report: (input: { userId: string; letterId: string | null; reason: ReportReason; details: string }) =>
-    change((api) => api.report(input)),
+  report: (input: ReportInput) => change((api) => api.report(input)),
 
   // ---- Family ----
 

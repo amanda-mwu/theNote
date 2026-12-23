@@ -18,7 +18,6 @@ export const inks = {
   lavender: '#EAE3F8',
   lilac: '#C5B6E6',
   violet: '#8472B8',
-  night: '#2D2C4E',
   dusk: '#4B4A7A',
   butter: '#F8E9B5',
   honey: '#EBBE62',

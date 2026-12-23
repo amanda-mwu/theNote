@@ -3,7 +3,7 @@ import { LIMITS, type LetterKind } from '@/domain/limits';
 import { checkText, cleanText, letterLimit } from '@/domain/text';
 import type { Letter, LetterStyle } from '@/domain/types';
 
-export const PRACTICE_PERSON = 'practice';
+const PRACTICE_PERSON = 'practice';
 
 /**
  * "Try it out" letters. This file must not import the outbox, the drafts or the server functions:

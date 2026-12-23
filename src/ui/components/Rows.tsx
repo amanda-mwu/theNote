@@ -14,19 +14,16 @@ export interface AvatarProps {
   size?: number;
   /** The colour this person was given: backdrop and ring. */
   color?: PersonColor | null | undefined;
-  /** Only when no visible name stands next to it; otherwise the avatar stays silent. */
-  label?: string | undefined;
 }
 
-export function Avatar({ id, size = 48, color, label }: AvatarProps) {
+/** Silent for screen readers: the person's name always stands next to it. */
+export function Avatar({ id, size = 48, color }: AvatarProps) {
   const t = useTheme();
   const p = color ? t.person(color) : null;
   const ring = p ? Math.max(2, size * 0.05) : 0;
   return (
     <View
-      accessible={!!label}
-      accessibilityRole={label ? 'image' : undefined}
-      accessibilityLabel={label}
+      accessible={false}
       style={{ width: size, height: size, borderRadius: size / 2, borderWidth: ring, borderColor: p?.strong, padding: ring ? 1.5 : 0 }}
     >
       <AvatarArt id={id} size={size - ring * 2 - (ring ? 3 : 0)} ground={p?.soft} />
@@ -118,17 +115,14 @@ export interface ListRowProps {
   trailing?: ReactNode;
   /** Without it the row is plain text. */
   onPress?: (() => void) | undefined;
-  onLongPress?: (() => void) | undefined;
   tone?: 'default' | 'danger';
   disabled?: boolean;
   accessibilityLabel?: string | undefined;
   accessibilityHint?: string | undefined;
-  testID?: string | undefined;
 }
 
 export function ListRow({
-  title, subtitle, icon, leading, value, trailing, onPress, onLongPress, tone = 'default', disabled = false,
-  accessibilityLabel, accessibilityHint, testID,
+  title, subtitle, icon, leading, value, trailing, onPress, tone = 'default', disabled = false, accessibilityLabel, accessibilityHint,
 }: ListRowProps) {
   const { colors, largeText } = useTheme();
   const ink = disabled ? colors.inkFaint : tone === 'danger' ? colors.danger : colors.ink;
@@ -145,10 +139,10 @@ export function ListRow({
       {trailing ?? (onPress && tone !== 'danger' ? <Icon name="chevronRight" size={19} color={colors.inkFaint} /> : null)}
     </>
   );
-  if (!onPress) return <View style={styles.row} testID={testID}>{inside}</View>;
+  if (!onPress) return <View style={styles.row}>{inside}</View>;
   return (
     <Tap
-      onPress={onPress} onLongPress={onLongPress} disabled={disabled} testID={testID}
+      onPress={onPress} disabled={disabled}
       accessibilityLabel={accessibilityLabel ?? [title, value, subtitle].filter(Boolean).join(', ')}
       accessibilityHint={accessibilityHint}
       style={styles.row} pressedStyle={{ backgroundColor: colors.surfacePressed }}
@@ -165,17 +159,16 @@ export interface SwitchRowProps {
   value: boolean;
   onValueChange: (value: boolean) => void;
   disabled?: boolean;
-  testID?: string | undefined;
 }
 
 /** The whole row is the switch. The thumb carries a tick when on. */
-export function SwitchRow({ title, subtitle, icon, value, onValueChange, disabled = false, testID }: SwitchRowProps) {
+export function SwitchRow({ title, subtitle, icon, value, onValueChange, disabled = false }: SwitchRowProps) {
   const { colors, reducedMotion, motion, largeText } = useTheme();
   const x = useDerivedValue(() => withTiming(value ? 22 : 0, { duration: reducedMotion ? 0 : motion.quick }), [value, reducedMotion]);
   const thumb = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
   return (
     <Tap
-      onPress={() => onValueChange(!value)} disabled={disabled} testID={testID}
+      onPress={() => onValueChange(!value)} disabled={disabled}
       accessibilityRole="switch" accessibilityLabel={title} accessibilityHint={subtitle} accessibilityState={{ checked: value, disabled }}
       style={styles.row} pressedStyle={{ backgroundColor: colors.surfacePressed }}
     >

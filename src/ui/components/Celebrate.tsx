@@ -75,15 +75,11 @@ export function StampUnlock({ stamp, label, size = 148, celebrate = true, onHapt
 export interface FavoriteButtonProps {
   value: boolean;
   onChange: (value: boolean) => void;
-  /** Default "Favorite". The state is announced separately. */
-  label?: string;
-  /** Icon colour, for use on stationery. */
-  color?: string | undefined;
   onHaptic?: OnHaptic;
 }
 
 /** Outline becomes solid. Can be pressed again at any moment. */
-export function FavoriteButton({ value, onChange, label = 'Favorite', color, onHaptic }: FavoriteButtonProps) {
+export function FavoriteButton({ value, onChange, onHaptic }: FavoriteButtonProps) {
   const { colors, person, reducedMotion } = useTheme();
   const scale = useSharedValue(1);
   const petals = useSharedValue(0);
@@ -97,9 +93,9 @@ export function FavoriteButton({ value, onChange, label = 'Favorite', color, onH
     onChange(!value);
   };
   const style = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
-  const ink = color ?? (value ? colors.primary : colors.ink);
+  const ink = value ? colors.primary : colors.ink;
   return (
-    <Tap onPress={press} accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: value }} style={styles.heart}>
+    <Tap onPress={press} accessibilityRole="switch" accessibilityLabel="Favorite" accessibilityState={{ checked: value }} style={styles.heart}>
       {reducedMotion ? null : [0, 1, 2, 3, 4].map((i) => (
         <Petal key={i} p={petals} angle={(i / 5) * Math.PI * 2 - Math.PI / 2} reach={23} size={6} color={i % 2 ? person('butter').strong : ink} />
       ))}

@@ -25,11 +25,6 @@ export interface EnvelopeCardProps {
   statusIcon?: IconName | undefined;
   favorite?: boolean | undefined;
   onPress: () => void;
-  onLongPress?: (() => void) | undefined;
-  /** Replaces the spoken label built from caption, name, date and status. */
-  accessibilityLabel?: string | undefined;
-  accessibilityHint?: string | undefined;
-  testID?: string | undefined;
 }
 
 const FLAP = 'M0 0 47 42Q56 50 47 58L0 100Z';
@@ -44,8 +39,7 @@ const Airmail = ({ c, bottom }: { c: EnvelopeColors; bottom?: boolean }) => (
 
 /** One letter in a list, drawn as its own envelope with the flap at the left edge. */
 export const EnvelopeCard = memo(function EnvelopeCard({
-  name, caption, date, stationery, envelope, stamp, seal, opened, status, statusIcon, favorite = false,
-  onPress, onLongPress, accessibilityLabel, accessibilityHint, testID,
+  name, caption, date, stationery, envelope, stamp, seal, opened, status, statusIcon, favorite = false, onPress,
 }: EnvelopeCardProps) {
   const t = useTheme();
   const c = t.envelope(stationery, envelope);
@@ -61,10 +55,7 @@ export const EnvelopeCard = memo(function EnvelopeCard({
   return (
     <Tap
       onPress={onPress}
-      onLongPress={onLongPress}
-      accessibilityLabel={accessibilityLabel ?? [`${caption} ${name}`, date, status, favorite ? 'Favorite' : null].filter(Boolean).join(', ')}
-      accessibilityHint={accessibilityHint}
-      testID={testID}
+      accessibilityLabel={[`${caption} ${name}`, date, status, favorite ? 'Favorite' : null].filter(Boolean).join(', ')}
       style={{ borderRadius: t.radii.sm, boxShadow: t.shadows.raised }}
       pressedStyle={styles.pressed}
     >

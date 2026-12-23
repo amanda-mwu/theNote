@@ -19,30 +19,25 @@ export interface ScreenProps {
   centered?: boolean;
   /** Set on tab screens: the tab bar already covers the bottom inset. */
   insideTabs?: boolean;
-  maxWidth?: number;
-  background?: string | undefined;
   refreshControl?: ReactElement<RefreshControlProps> | undefined;
-  contentStyle?: StyleProp<ViewStyle>;
-  testID?: string | undefined;
 }
 
 export function Screen({
-  children, header, footer, scroll = true, padded = true, centered = false, insideTabs = false,
-  maxWidth = MAX_CONTENT_WIDTH, background, refreshControl, contentStyle, testID,
+  children, header, footer, scroll = true, padded = true, centered = false, insideTabs = false, refreshControl,
 }: ScreenProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const bottom = insideTabs ? 0 : insets.bottom;
   const inner: StyleProp<ViewStyle> = [
-    styles.inner, { maxWidth }, padded ? styles.padded : null, centered ? styles.centered : null,
-    footer ? null : { paddingBottom: bottom + (padded ? 28 : 0) }, contentStyle,
+    styles.inner, padded ? styles.padded : null, centered ? styles.centered : null,
+    footer ? null : { paddingBottom: bottom + (padded ? 28 : 0) },
   ];
   return (
     <KeyboardAvoidingView
-      behavior="padding" testID={testID}
-      style={[styles.fill, { backgroundColor: background ?? colors.background, paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }]}
+      behavior="padding"
+      style={[styles.fill, { backgroundColor: colors.background, paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }]}
     >
-      {header ? <View style={[styles.inner, { maxWidth }]}>{header}</View> : null}
+      {header ? <View style={styles.inner}>{header}</View> : null}
       {scroll ? (
         <ScrollView
           style={styles.fill} contentContainerStyle={styles.grow}
@@ -52,8 +47,8 @@ export function Screen({
         </ScrollView>
       ) : <View style={[styles.fill, inner]}>{children}</View>}
       {footer ? (
-        <View style={[styles.footer, { borderTopColor: colors.border, backgroundColor: background ?? colors.background, paddingBottom: Math.max(bottom, 14) }]}>
-          <View style={[styles.inner, styles.footerInner, { maxWidth }]}>{footer}</View>
+        <View style={[styles.footer, { borderTopColor: colors.border, backgroundColor: colors.background, paddingBottom: Math.max(bottom, 14) }]}>
+          <View style={[styles.inner, styles.footerInner]}>{footer}</View>
         </View>
       ) : null}
     </KeyboardAvoidingView>
@@ -99,7 +94,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   grow: { flexGrow: 1 },
   growInner: { flexGrow: 1 },
-  inner: { width: '100%', alignSelf: 'center' },
+  inner: { width: '100%', maxWidth: MAX_CONTENT_WIDTH, alignSelf: 'center' },
   padded: { paddingHorizontal: 16, paddingTop: 8, gap: 16 },
   centered: { justifyContent: 'center' },
   footer: { borderTopWidth: 1, paddingTop: 12 },

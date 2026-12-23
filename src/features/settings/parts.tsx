@@ -1,5 +1,5 @@
-import { Children, isValidElement, type ReactElement, type ReactNode } from 'react';
-import { Linking, StyleSheet, View, type RefreshControlProps } from 'react-native';
+import { Children, isValidElement, type ReactNode } from 'react';
+import { Linking, StyleSheet, View } from 'react-native';
 
 import { config } from '@/data';
 import { Icon, type IconName } from '@/art';
@@ -15,21 +15,11 @@ export interface PageProps {
   subtitle?: string | undefined;
   children: ReactNode;
   footer?: ReactNode;
-  actions?: ReactNode;
-  refreshControl?: ReactElement<RefreshControlProps>;
 }
 
 /** An ordinary screen with a back button. */
-export function Page({ title, subtitle, children, footer, actions, refreshControl }: PageProps) {
-  return (
-    <Screen
-      header={<Header title={title} subtitle={subtitle} onBack={useBack()} actions={actions} />}
-      footer={footer}
-      refreshControl={refreshControl}
-    >
-      {children}
-    </Screen>
-  );
+export function Page({ title, subtitle, children, footer }: PageProps) {
+  return <Screen header={<Header title={title} subtitle={subtitle} onBack={useBack()} />} footer={footer}>{children}</Screen>;
 }
 
 /** While the account is being opened, or closed by signing out. */

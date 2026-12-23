@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { actions, draftSlot, useAccount, useDrafts,useLetter, usePerson, type LocalLetter } from '@/data';
+import { actions, draftSlot, useAccount, useDrafts, useLetter, usePerson, type LocalLetter } from '@/data';
 import { isSealed, letterDate } from '@/features/letters/format';
 import { LetterMenu } from '@/features/letters/LetterMenu';
 import { LetterText } from '@/features/letters/LetterText';
@@ -64,18 +64,13 @@ function Letter({ letter }: { letter: LocalLetter }) {
       }
     >
       {sealedAtFirst ? (
-        <>
-          <EnvelopeOpening
-            stationery={letter.stationery} envelope={letter.envelope} seal={letter.seal} width={Math.min(300, width - 48)}
-            label={`${what} from ${name}. Sealed.`} hint="Opens it" prompt="Tap to open, whenever you like." onHaptic={haptic}
-            onOpen={() => {
-              set({ opened: true });
-            }}
-            onOpened={() => setVisible(true)}
-          >
-            {content}
-          </EnvelopeOpening>
-        </>
+        <EnvelopeOpening
+          stationery={letter.stationery} envelope={letter.envelope} seal={letter.seal} width={Math.min(300, width - 48)}
+          label={`${what} from ${name}. Sealed.`} hint="Opens it" prompt="Tap to open, whenever you like." onHaptic={haptic}
+          onOpen={() => set({ opened: true })} onOpened={() => setVisible(true)}
+        >
+          {content}
+        </EnvelopeOpening>
       ) : content}
     </Screen>
   );
@@ -130,7 +125,7 @@ function Received({ letter, name }: { letter: LocalLetter; name: string }) {
         <View style={styles.actions}>
           <Text variant="subheading" align="center">Take all the time you need.</Text>
           {person?.active ? (
-            <Button label={started ?'Continue my answer' : 'Answer'} icon="write" onPress={() => router.push(routes.answer(letter.id))} />
+            <Button label={started ? 'Continue my answer' : 'Answer'} icon="write" onPress={() => router.push(routes.answer(letter.id))} />
           ) : (
             <Text tone="muted" align="center">You’re not connected right now, so an answer can’t be sent.</Text>
           )}

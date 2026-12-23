@@ -1,5 +1,5 @@
 import { memo, type ReactNode } from 'react';
-import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
 import type { EnvelopeId, SealId, StampId, StationeryId } from '../domain/catalog';
 import { useTheme, type EnvelopeColors } from '../ui/theme';
@@ -67,10 +67,8 @@ const Flecks = ({ c }: { c: EnvelopeColors }) => (
   />
 );
 
-const Sheet = ({ width, height, box, children, style }: {
-  width: number; height: number; box: string; children: ReactNode; style?: StyleProp<ViewStyle>;
-}) => (
-  <View style={[{ width, height, borderRadius: width * 0.03, overflow: 'hidden' }, style]}>
+const Sheet = ({ width, height, box, children }: { width: number; height: number; box: string; children: ReactNode }) => (
+  <View style={{ width, height, borderRadius: width * 0.03, overflow: 'hidden' }}>
     <Svg width={width} height={height} viewBox={box}>{children}</Svg>
   </View>
 );
@@ -210,24 +208,16 @@ const Postmark = ({ color }: { color: string }) => (
 export interface EnvelopeArtProps extends EnvelopePartProps {
   seal?: SealId | undefined;
   stamp?: StampId | undefined;
-  /** `back` shows flap and seal, `front` shows address and stamp, `open` shows the lining. */
-  side?: 'back' | 'front' | 'open';
+  /** `back` shows flap and seal, `front` shows address and stamp. */
+  side?: 'back' | 'front';
   name?: string | undefined;
 }
 
-/** All layers put together, not animated. With `side="open"` the drawing is taller by `FLAP_RATIO`. */
+/** All layers put together, not animated. */
 export const EnvelopeArt = memo(function EnvelopeArt({ side = 'back', seal, stamp, name, ...part }: EnvelopeArtProps) {
   const h = part.width / ENVELOPE_RATIO;
   const sealSize = part.width * SEAL_SCALE;
   if (side === 'front') return <EnvelopeFace {...part} stamp={stamp} name={name} />;
-  if (side === 'open') {
-    return (
-      <View style={{ width: part.width, height: h * (1 + FLAP_RATIO) }}>
-        <EnvelopeFlapOpen {...part} />
-        <View><EnvelopeBack {...part} /><View style={StyleSheet.absoluteFill}><EnvelopeFront {...part} /></View></View>
-      </View>
-    );
-  }
   return (
     <View style={{ width: part.width, height: h }}>
       <EnvelopeFront {...part} />

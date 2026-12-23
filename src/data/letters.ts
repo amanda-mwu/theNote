@@ -175,12 +175,3 @@ export async function findLetters(
     next: rows.length > limit && last ? { ms: last.sent_ms, id: last.id } : null,
   };
 }
-
-/** Received letters waiting to be opened and questions you could answer. For the person only. */
-export async function countLetters(sql: Sql): Promise<{ unopened: number; toAnswer: number }> {
-  const row = await sql.first<{ unopened: number | null; to_answer: number | null }>(
-    `SELECT sum(opened_at IS NULL) AS unopened, sum(kind = 'question' AND answer_body IS NULL) AS to_answer
-     FROM letters_now WHERE mine = 0 AND archived = 0`,
-  );
-  return { unopened: row?.unopened ?? 0, toAnswer: row?.to_answer ?? 0 };
-}

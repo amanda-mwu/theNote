@@ -9,11 +9,9 @@ import type { Letter } from '@/domain/types';
 import { setAppForTests } from '@/state/app';
 
 import { ANA, makeLetter, tick } from '../../data/helpers';
-import { show } from '../people/render';
+import { press, show } from '../people/render';
 import { said, tapTwice } from '../start/render';
 
-const press = (name: string | RegExp) => fireEvent.press(screen.getByRole('button', { name }));
-const everything = said;
 const OPENED = '2026-12-05T00:00:00Z';
 
 async function open(screenElement: React.ReactElement, letter: Letter) {
@@ -34,11 +32,11 @@ describe('a sent letter', () => {
     const letter = makeLetter({ kind, mine: true, body: 'For you' });
     await open(<LetterScreen />, letter);
     expect(screen.getByText('For you')).toBeOnTheScreen();
-    expect(everything()).not.toMatch(/opened|seen|\bread\b|unread|deliver|waiting|sealed|yet|no answer|unanswered/i);
+    expect(said()).not.toMatch(/opened|seen|\bread\b|unread|deliver|waiting|sealed|yet|no answer|unanswered/i);
     screen.unmount();
     await open(<Sent />, letter);
     expect(await screen.findByText('For you')).toBeOnTheScreen();
-    expect(everything()).not.toMatch(/opened|seen|unread|deliver|waiting|sealed|yet|no answer|unanswered/i);
+    expect(said()).not.toMatch(/opened|seen|unread|deliver|waiting|sealed|yet|no answer|unanswered/i);
   });
 });
 
@@ -46,7 +44,7 @@ describe('a received letter', () => {
   it('stays closed until it is tapped', async () => {
     const letter = makeLetter({ body: 'A secret' });
     const t = await open(<LetterScreen />, letter);
-    expect(everything()).not.toContain('A secret');
+    expect(said()).not.toContain('A secret');
     expect(t.server.count('set_letter_state')).toBe(0);
     await press('Note from Ben. Sealed.');
     expect(await screen.findByText('A secret')).toBeOnTheScreen();

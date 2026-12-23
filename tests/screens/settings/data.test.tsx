@@ -9,13 +9,12 @@ import { DeleteFlow } from '@/features/settings/DataFlows';
 import { lostWords } from '@/features/settings/SignOut';
 import { setAppForTests } from '@/state/app';
 
-import { show } from '../people/render';
+import { press, show } from '../people/render';
 
 afterEach(async () => {
   await act(async () => useConsent.setState({ current: null }));
   setAppForTests(null);
 });
-const press = (name: string | RegExp) => fireEvent.press(screen.getByRole('button', { name }));
 
 describe('deleting', () => {
   it.each([

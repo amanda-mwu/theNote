@@ -9,7 +9,7 @@ import { useTheme } from '../theme';
 import { Tap } from './Tap';
 import { Text } from './Text';
 
-interface Option<T extends string> { id: T; name: string; art: ReactNode; locked?: string | undefined }
+interface Option<T extends string> { id: T; name: string; art: ReactNode }
 
 interface OptionsProps<T extends string> {
   label: string;
@@ -33,10 +33,9 @@ function Options<T extends string>({ label, options, value, onChange, cell, grid
       <Tap
         key={o.id}
         onPress={() => onChange(o.id)}
-        disabled={!!o.locked}
         accessibilityRole="radio"
-        accessibilityLabel={o.locked ? `${o.name}. ${o.locked}` : o.name}
-        accessibilityState={{ checked: on, disabled: !!o.locked }}
+        accessibilityLabel={o.name}
+        accessibilityState={{ checked: on }}
         style={[styles.option, { width, borderRadius: radii.md }]}
       >
         <View style={[styles.picture, { width: cell.width + 16, height: cell.height + 16, borderRadius: radii.md, borderColor: on ? colors.primary : 'transparent', backgroundColor: on ? colors.primarySoft : 'transparent' }]}>
@@ -44,7 +43,6 @@ function Options<T extends string>({ label, options, value, onChange, cell, grid
           {on ? <View style={[styles.tick, { backgroundColor: colors.primary, borderColor: colors.background }]}><Icon name="check" size={13} strokeWidth={3.2} color={colors.onPrimary} /></View> : null}
         </View>
         {hideNames ? null : <Text variant={on ? 'overline' : 'caption'} color={on ? colors.primary : colors.inkMuted} align="center">{o.name}</Text>}
-        {o.locked ? <Text variant="caption" tone="muted" align="center">{o.locked}</Text> : null}
       </Tap>
     );
   });
@@ -59,7 +57,7 @@ function Options<T extends string>({ label, options, value, onChange, cell, grid
 export interface PickerProps<T extends string> { value: T; onChange: (id: T) => void }
 
 /** Rows scroll sideways and bleed 16 px past their container, to the edge of a padded Screen. */
-export const StationeryPicker = ({ value, onChange }: PickerProps<StationeryId>) => (
+export const StationeryPicker = ({ value, onChange }: { value: StationeryId | null; onChange: (id: StationeryId) => void }) => (
   <Options
     label="Stationery" value={value} onChange={onChange} cell={{ width: 76, height: 100 }}
     options={STATIONERY.map((s) => ({ ...s, art: <StationerySwatch id={s.id} width={76} height={100} /> }))}
@@ -80,23 +78,11 @@ export const SealPicker = ({ value, onChange }: PickerProps<SealId>) => (
   />
 );
 
-export interface StampPickerProps extends PickerProps<StampId> {
-  unlocked: readonly StampId[];
-  /** Text under a locked stamp. Default "Locked". */
-  lockedText?: ((stamp: (typeof STAMPS)[number]) => string) | undefined;
-  /** Leave locked stamps out. */
-  onlyUnlocked?: boolean;
-  /** Wrap instead of scrolling, for the stamp book. */
-  grid?: boolean;
-}
-
-export const StampPicker = ({ value, onChange, unlocked, lockedText, onlyUnlocked = false, grid = false }: StampPickerProps) => (
+/** Only the stamps that can be used; the others are in the stamp book. */
+export const StampPicker = ({ value, onChange, unlocked }: PickerProps<StampId> & { unlocked: readonly StampId[] }) => (
   <Options
-    label="Stamp" value={value} onChange={onChange} cell={{ width: 60, height: 73 }} grid={grid}
-    options={STAMPS.filter((s) => !onlyUnlocked || unlocked.includes(s.id)).map((s) => {
-      const locked = !unlocked.includes(s.id);
-      return { id: s.id, name: s.name, locked: locked ? lockedText?.(s) ?? 'Locked' : undefined, art: <StampArt id={s.id} size={60} locked={locked} /> };
-    })}
+    label="Stamp" value={value} onChange={onChange} cell={{ width: 60, height: 73 }}
+    options={STAMPS.filter((s) => unlocked.includes(s.id)).map((s) => ({ id: s.id, name: s.name, art: <StampArt id={s.id} size={60} /> }))}
   />
 );
 

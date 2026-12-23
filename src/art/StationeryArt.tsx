@@ -214,9 +214,6 @@ export const StationeryEdge = memo(function StationeryEdge({ id, edge, width }: 
   );
 });
 
-export const stationeryEdgeHeight = (id: StationeryId, edge: 'head' | 'foot', width: number): number =>
-  (width * (edge === 'head' ? drawings[id].headHeight : drawings[id].footHeight)) / 360;
-
 export interface StationerySwatchProps { id: StationeryId; width: number; height?: number }
 
 /** A small sheet of the paper, for pickers and envelopes. */

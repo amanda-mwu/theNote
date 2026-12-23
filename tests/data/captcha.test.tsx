@@ -140,5 +140,5 @@ describe('the gate', () => {
     expect(await result).toBe('check_failed');
     expect(screen.getByText('Sign in')).toBeTruthy();
     expect(screen.queryByTestId('captcha', { includeHiddenElements: true })).toBeNull();
-  });
+  }, 20_000); // The first render compiles the whole component library on a cold cache.
 });

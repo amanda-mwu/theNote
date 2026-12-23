@@ -8,10 +8,9 @@ import Write from '@/app/write';
 import { setAppForTests } from '@/state/app';
 
 import { ANA, BEN, STYLE, tick } from '../../data/helpers';
-import { show } from '../people/render';
+import { press, show } from '../people/render';
 
 const WORDS = 'You make Mondays better.';
-const press = (name: string) => fireEvent.press(screen.getByRole('button', { name }));
 const settle = (ms = 50) => act(async () => tick(ms));
 
 beforeEach(() => jest.clearAllMocks());

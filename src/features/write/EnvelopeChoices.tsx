@@ -30,9 +30,7 @@ export function EnvelopeChoices({ style, name, stamps, onChange }: EnvelopeChoic
         <EnvelopePicker value={style.envelope} stationery={style.stationery} onChange={(envelope) => onChange({ envelope })} />
       </Section>
       <Section title="Stamp">
-        <StampPicker
-          value={style.stamp} unlocked={stamps} onChange={(stamp) => onChange({ stamp })} onlyUnlocked
-        />
+        <StampPicker value={style.stamp} unlocked={stamps} onChange={(stamp) => onChange({ stamp })} />
       </Section>
       <Section title="Seal">
         <SealPicker value={style.seal} onChange={(seal) => onChange({ seal })} />

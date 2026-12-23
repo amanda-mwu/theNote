@@ -12,11 +12,9 @@ import { LetterText } from '@/features/letters/LetterText';
 import { nameOf } from '@/features/letters/people';
 import { Problem, Section } from '@/features/settings/parts';
 import { useTask } from '@/features/settings/useTask';
-import {
-  Button, CharacterCount, ConfirmDialog, Header, LetterInput, LetterPaper, Screen, Skeleton, StationeryPicker, useToast,
-} from '@/ui/components';
+import { WritingPaper } from '@/features/write/WritingPaper';
+import { Button, ConfirmDialog, Header, Screen, Skeleton, StationeryPicker, useToast } from '@/ui/components';
 import { routes } from '@/ui/routes';
-import { useTheme } from '@/ui/theme';
 import { useBack } from '@/ui/useBack';
 import { useHardwareBack } from '@/ui/useHardwareBack';
 import { useHaptic } from '@/ui/useRun';
@@ -65,7 +63,6 @@ function WriteAnswer({ letter, now, firstSlot, initial }: WriteAnswerProps) {
   const back = useBack();
   const toast = useToast();
   const haptic = useHaptic();
-  const theme = useTheme();
   const [slot, setSlot] = useState(firstSlot);
   const { save } = useDraft(slot);
   const name = nameOf(usePerson(letter.other_id));
@@ -144,18 +141,16 @@ function WriteAnswer({ letter, now, firstSlot, initial }: WriteAnswerProps) {
       }
     >
       <LetterText kind="question" body={letter.body} stationery={letter.stationery} caption={`${name} asks`} />
-      <LetterPaper stationery={stationery} minHeight={200}>
-        <LetterInput
-          stationery={stationery} label="Your answer" placeholder="Take all the time you need…" value={body} editable={!busy}
-          onChangeText={(text) => {
-            setProblem(undefined);
-            clear();
-            setBody(text);
-            store(text, picked);
-          }}
-        />
-        <CharacterCount value={body} limit={LIMITS.answer} color={theme.stationery(stationery).inkMuted} />
-      </LetterPaper>
+      <WritingPaper
+        stationery={stationery} minHeight={200} limit={LIMITS.answer} label="Your answer" placeholder="Take all the time you need…"
+        value={body} editable={!busy}
+        onChangeText={(text) => {
+          setProblem(undefined);
+          clear();
+          setBody(text);
+          store(text, picked);
+        }}
+      />
       <Section title="Paper">
         <StationeryPicker
           value={stationery}

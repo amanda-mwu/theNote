@@ -12,13 +12,12 @@ import type { Letter } from '@/domain/types';
 import { setAppForTests } from '@/state/app';
 
 import { ANA, makeAccount, makeLetter, tick } from '../../data/helpers';
-import { show } from '../people/render';
+import { press, show } from '../people/render';
 import { render, said } from '../start/render';
 
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));
 
 const WORDS = 'The lake, early, with a thermos of tea.';
-const press = (name: string) => fireEvent.press(screen.getByRole('button', { name }));
 const settle = (ms = 50) => act(async () => tick(ms));
 const question = (patch: Partial<Letter> = {}) => makeLetter({ kind: 'question', body: 'Where to?', opened_at: '2026-12-05T00:00:00Z', ...patch });
 

@@ -20,8 +20,6 @@ export interface EnvelopeOpeningProps {
   /** Spoken name while closed, for example "Note from Grandma. Sealed." */
   label: string;
   hint?: string;
-  /** Skip the envelope: for letters opened before. */
-  initiallyOpen?: boolean;
   /** Words under the closed envelope; tapping them opens it too. */
   prompt?: string | undefined;
   /** Called on the first tap, before the animation: mark the letter as opened here. */
@@ -40,11 +38,11 @@ const TOTAL = 1700;
  * A second tap finishes at once. With reduced motion the letter simply fades in.
  */
 export function EnvelopeOpening({
-  stationery, envelope, seal, children, label, hint = 'Opens the letter', initiallyOpen = false, prompt, onOpen, onOpened, onHaptic, width = 300,
+  stationery, envelope, seal, children, label, hint = 'Opens the letter', prompt, onOpen, onOpened, onHaptic, width = 300,
 }: EnvelopeOpeningProps) {
   const { reducedMotion, motion } = useTheme();
-  const [stage, setStage] = useState<'closed' | 'opening' | 'open'>(initiallyOpen ? 'open' : 'closed');
-  const p = useSharedValue(initiallyOpen ? 1 : 0);
+  const [stage, setStage] = useState<'closed' | 'opening' | 'open'>('closed');
+  const p = useSharedValue(0);
   const h = width / ENVELOPE_RATIO;
   const flapH = h * FLAP_RATIO;
   const sealSize = width * SEAL_SCALE;

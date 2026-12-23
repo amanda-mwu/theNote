@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { RefreshControl, StyleSheet, View } from 'react-native';
 
+import type { IconName } from '@/art';
 import { actions, useAccount, useSyncStatus } from '@/data';
 import type { Invitation, RequestOut } from '@/domain/types';
 import { isBlocked, sortPeople } from '@/features/people/labels';
@@ -116,53 +117,51 @@ export default function PeopleScreen() {
   );
 }
 
-function SentRequest({ request }: { request: RequestOut }) {
-  const [asking, setAsking] = useState(false);
-  const { run, busy, error } = useTask();
-  const toast = useToast();
-  return (
-    <View>
-      <ListRow
-        title={request.hint} subtitle={daysLeft(request.expires_at)} icon="clock"
-        accessibilityHint="Opens the option to take the request back"
-        onPress={() => setAsking(true)}
-      />
-      <ConfirmDialog
-        visible={asking} title="Take this request back?" message={`Your request (${request.hint}) will be withdrawn.`}
-        confirmLabel="Take it back" cancelLabel="Keep waiting" loading={busy}
-        onCancel={() => setAsking(false)}
-        onConfirm={() =>
-          run(async () => {
-            await actions.cancelRequest(request.id);
-            toast.show({ message: 'Request taken back.' });
-          })
-        }
-      >
-        <Problem message={error} />
-      </ConfirmDialog>
-    </View>
-  );
+const SentRequest = ({ request }: { request: RequestOut }) => (
+  <OpenRow
+    title={request.hint} expiresAt={request.expires_at} icon="clock" hint="Opens the option to take the request back"
+    question="Take this request back?" message={`Your request (${request.hint}) will be withdrawn.`}
+    confirmLabel="Take it back" cancelLabel="Keep waiting" done="Request taken back." onEnd={() => actions.cancelRequest(request.id)}
+  />
+);
+
+const OpenInvitation = ({ invitation }: { invitation: Invitation }) => (
+  <OpenRow
+    title="Invitation" expiresAt={invitation.expires_at} icon="qr" hint="Opens the option to cancel the invitation"
+    question="Cancel this invitation?" message="Its code and link will stop working. You can always make a new one."
+    confirmLabel="Cancel invitation" cancelLabel="Keep it" done="Invitation cancelled." onEnd={() => actions.revokeInvitation(invitation.id)}
+  />
+);
+
+interface OpenRowProps {
+  title: string;
+  expiresAt: string;
+  icon: IconName;
+  hint: string;
+  question: string;
+  message: string;
+  confirmLabel: string;
+  cancelLabel: string;
+  onEnd: () => Promise<unknown>;
+  /** Said once it has ended. */
+  done: string;
 }
 
-function OpenInvitation({ invitation }: { invitation: Invitation }) {
+/** Something that waits for another person and can be ended early. */
+function OpenRow({ title, expiresAt, icon, hint, question, message, confirmLabel, cancelLabel, onEnd, done }: OpenRowProps) {
   const [asking, setAsking] = useState(false);
   const { run, busy, error } = useTask();
   const toast = useToast();
   return (
     <View>
-      <ListRow
-        title="Invitation" subtitle={daysLeft(invitation.expires_at)} icon="qr"
-        accessibilityHint="Opens the option to cancel the invitation"
-        onPress={() => setAsking(true)}
-      />
+      <ListRow title={title} subtitle={daysLeft(expiresAt)} icon={icon} accessibilityHint={hint} onPress={() => setAsking(true)} />
       <ConfirmDialog
-        visible={asking} title="Cancel this invitation?" message="Its code and link will stop working. You can always make a new one."
-        confirmLabel="Cancel invitation" cancelLabel="Keep it" loading={busy}
+        visible={asking} title={question} message={message} confirmLabel={confirmLabel} cancelLabel={cancelLabel} loading={busy}
         onCancel={() => setAsking(false)}
         onConfirm={() =>
           run(async () => {
-            await actions.revokeInvitation(invitation.id);
-            toast.show({ message: 'Invitation cancelled.' });
+            await onEnd();
+            toast.show({ message: done });
           })
         }
       >

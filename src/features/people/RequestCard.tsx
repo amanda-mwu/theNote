@@ -4,15 +4,15 @@ import { StyleSheet, View } from 'react-native';
 
 import { actions } from '@/data';
 import type { RequestIn } from '@/domain/types';
+import { formatDate } from '@/features/settings/format';
+import { Problem } from '@/features/settings/parts';
+import { useTask } from '@/features/settings/useTask';
 import {
   Avatar, Banner, Button, Card, ConfirmDialog, IconButton, ListRow, Sheet, Text, useToast,
 } from '@/ui/components';
 import { routes } from '@/ui/routes';
 import { useTheme } from '@/ui/theme';
 
-import { formatDate } from '../settings/format';
-import { Problem } from '../settings/parts';
-import { useTask } from '../settings/useTask';
 import { BlockDialog } from './BoundaryDialogs';
 
 export interface RequestCardProps {

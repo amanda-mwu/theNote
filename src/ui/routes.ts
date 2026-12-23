@@ -54,5 +54,10 @@ export const routes = {
   askParent: to('/ask-parent'),
   email: to('/email'),
   code: to('/code'),
+  welcome: to('/welcome'),
+  profile: to('/profile'),
+  permission: to('/permission'),
+  paused: to('/paused'),
+  terms: to('/terms'),
   firstSteps: to('/first-steps'),
 } as const;

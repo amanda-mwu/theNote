@@ -61,7 +61,7 @@ export const typography: Record<TextVariant, TypeStyle> = {
  * Reading text grows to 200%. What starts large stops a little earlier, so the order of sizes stays
  * and long words still fit on a 320 px screen.
  */
-export const DEFAULT_MAX_FONT_SCALE = 2;
+const DEFAULT_MAX_FONT_SCALE = 2;
 export const maxFontScale: Partial<Record<TextVariant, number>> = {
   display: 1.5, title: 1.7, heading: 1.8, question: 1.8, hand: 1.6, handSmall: 1.8,
 };

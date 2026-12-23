@@ -1,3 +1,4 @@
+import { personName } from '@/data';
 import { LABELS } from '@/domain/catalog';
 import type { Account, Connection } from '@/domain/types';
 
@@ -8,7 +9,7 @@ export function labelText(person: Pick<Connection, 'label' | 'label_custom'>): s
 }
 
 const byName = (a: Connection, b: Connection) =>
-  (a.nickname || a.display_name).localeCompare(b.nickname || b.display_name, undefined, { sensitivity: 'base' });
+  personName(a).localeCompare(personName(b), undefined, { sensitivity: 'base' });
 
 /** Favorites first, then by name. Connections that have ended are listed apart. */
 export function sortPeople(connections: readonly Connection[]) {

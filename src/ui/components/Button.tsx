@@ -19,13 +19,12 @@ export interface ButtonProps {
   size?: 'block' | 'inline';
   accessibilityLabel?: string | undefined;
   accessibilityHint?: string | undefined;
-  testID?: string | undefined;
   style?: StyleProp<ViewStyle>;
 }
 
 export function Button({
   label, onPress, variant = 'primary', icon, loading = false, disabled = false, size = 'block',
-  accessibilityLabel, accessibilityHint, testID, style,
+  accessibilityLabel, accessibilityHint, style,
 }: ButtonProps) {
   const { colors, radii } = useTheme();
   const off = disabled && !loading;
@@ -44,7 +43,6 @@ export function Button({
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: disabled || loading, busy: loading }}
-      testID={testID}
       style={[
         styles.base,
         size === 'inline' ? styles.inline : null,
@@ -69,13 +67,10 @@ export interface IconButtonProps {
   /** Soft fill inside the icon and a filled background: the "on" state. */
   selected?: boolean | undefined;
   disabled?: boolean | undefined;
-  /** `plain` (default) or `soft` for a button that floats on artwork. */
-  variant?: 'plain' | 'soft';
   size?: number;
-  testID?: string | undefined;
 }
 
-export function IconButton({ icon, label, onPress, color, selected, disabled = false, variant = 'plain', size = 24, testID }: IconButtonProps) {
+export function IconButton({ icon, label, onPress, color, selected, disabled = false, size = 24 }: IconButtonProps) {
   const { colors } = useTheme();
   const ink = disabled ? colors.inkFaint : color ?? (selected ? colors.primary : colors.ink);
   return (
@@ -84,12 +79,7 @@ export function IconButton({ icon, label, onPress, color, selected, disabled = f
       disabled={disabled}
       accessibilityLabel={label}
       accessibilityState={selected === undefined ? { disabled } : { disabled, selected }}
-      testID={testID}
-      style={[
-        styles.icon,
-        variant === 'soft' ? { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 } : null,
-        selected ? { backgroundColor: colors.primarySoft } : null,
-      ]}
+      style={[styles.icon, selected ? { backgroundColor: colors.primarySoft } : null]}
       pressedStyle={{ backgroundColor: color ? 'rgba(128, 104, 118, 0.22)' : colors.surfacePressed }}
     >
       <Icon name={icon} color={ink} size={size} tint={selected ? colors.surface : undefined} />

@@ -13,7 +13,7 @@ import { MAX_CONTENT_WIDTH } from '@/ui/theme';
 import { useHaptic } from '@/ui/useRun';
 
 const TITLE = 'Personalize';
-const nameOf = (list: readonly { id: string; name: string }[], id: string) => list.find((x) => x.id === id)?.name ?? '';
+const optionName = (list: readonly { id: string; name: string }[], id: string) => list.find((x) => x.id === id)?.name ?? '';
 
 export default function PersonalizeScreen() {
   const router = useRouter();
@@ -37,7 +37,7 @@ export default function PersonalizeScreen() {
       </Text>
       <View
         accessible accessibilityRole="image"
-        accessibilityLabel={`Preview: ${nameOf(STATIONERY, stationery)} paper, ${nameOf(ENVELOPES, envelope)} envelope, ${nameOf(STAMPS, stamp)} stamp, ${nameOf(SEALS, seal)} seal`}
+        accessibilityLabel={`Preview: ${optionName(STATIONERY, stationery)} paper, ${optionName(ENVELOPES, envelope)} envelope, ${optionName(STAMPS, stamp)} stamp, ${optionName(SEALS, seal)} seal`}
         style={styles.preview}
       >
         <LetterPaper
@@ -57,10 +57,7 @@ export default function PersonalizeScreen() {
         <EnvelopePicker value={envelope} stationery={stationery} onChange={(id) => set({ envelope: id })} />
       </Section>
       <Section title="Stamp" action={{ label: 'Stamp book', onPress: () => router.push(routes.stamps) }}>
-        <StampPicker
-          onlyUnlocked value={stamp} unlocked={account.stamps.unlocked.map((s) => s.stamp)}
-          onChange={(id) => set({ stamp: id })}
-        />
+        <StampPicker value={stamp} unlocked={account.stamps.unlocked.map((s) => s.stamp)} onChange={(id) => set({ stamp: id })} />
       </Section>
       <Section title="Seal">
         <SealPicker value={seal} onChange={(id) => set({ seal: id })} />

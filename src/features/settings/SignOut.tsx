@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { actions, useDrafts, useOutbox } from '@/data';
+import { isUnsent } from '@/features/letters/UnsentItem';
 import { ConfirmDialog, ListRow } from '@/ui/components';
 
 import { Problem } from './parts';
@@ -23,7 +24,7 @@ export function SignOutRow() {
   const { run, busy, error } = useTask();
   const lost =
     outbox && drafts
-      ? lostWords(outbox.filter((item) => item.kind === 'letter' || item.kind === 'answer').length, drafts.length)
+      ? lostWords(outbox.filter(isUnsent).length, drafts.length)
       : 'Signing out deletes any drafts and unsent letters on this device for good.';
   return (
     <View>

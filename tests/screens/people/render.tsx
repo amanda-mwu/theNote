@@ -1,4 +1,4 @@
-import { act, render } from '@testing-library/react-native';
+import { act, fireEvent, render, screen as shown } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -18,6 +18,8 @@ interface Options {
   replies?: Record<string, unknown>;
   signedOut?: boolean;
 }
+
+export const press = (name: string | RegExp) => fireEvent.press(shown.getByRole('button', { name }));
 
 /** One person, signed in unless told otherwise, looking at one screen. */
 export async function show(screen: ReactElement, { band = 'adult', account = {}, replies = {}, signedOut = false }: Options = {}) {

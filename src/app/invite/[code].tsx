@@ -14,9 +14,9 @@ const TITLE = 'Invitation';
 
 /** Where somebody without an open account carries on. Home is closed to them, so going there would do nothing. */
 const CONTINUE = {
-  signedOut: '/welcome', needsProfile: '/profile', childEnrolled: '/profile', consentRequired: '/permission', suspended: '/paused',
-  ready: '/terms',
-} as const;
+  signedOut: routes.welcome, needsProfile: routes.profile, childEnrolled: routes.profile, consentRequired: routes.permission,
+  suspended: routes.paused, ready: routes.terms,
+};
 
 /** Opened by a link, a QR picture or a typed code. Nothing is sent before the person agrees. */
 export default function InviteScreen() {

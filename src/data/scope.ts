@@ -1,5 +1,4 @@
-import type { LetterKind } from '@/domain/limits';
-import { LIMITS } from '@/domain/limits';
+import { LIMITS, type LetterKind } from '@/domain/limits';
 import { AppError, type ErrorCode } from '@/domain/errors';
 import { checkText, cleanText, letterLimit } from '@/domain/text';
 import type { StationeryId } from '@/domain/catalog';
@@ -9,7 +8,7 @@ import type { Api } from './api';
 import { ClosedError, type Db, type Sql } from './db';
 import { Autosave, getDraft, listDrafts, putDraft, removeDraft, type Draft, type DraftContent } from './drafts';
 import {
-  countLetters, findLetters, getLetter, putLetter, removeLetter, type LetterFilters, type PageCursor,
+  findLetters, getLetter, putLetter, removeLetter, type LetterFilters, type PageCursor,
 } from './letters';
 import { Mutex } from './mutex';
 import { Outbox, settleOutbox, type CancelResult, type SendResult } from './outbox';
@@ -122,7 +121,6 @@ export class AccountScope {
 
   account = () => currentAccount(this.db);
   letter = (id: string) => getLetter(this.db, id);
-  counts = () => countLetters(this.db);
   drafts = () => listDrafts(this.db);
 
   async find(filters: LetterFilters, options: { query?: string; after?: PageCursor | null; limit?: number } = {}) {

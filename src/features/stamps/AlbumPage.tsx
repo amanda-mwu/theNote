@@ -7,7 +7,7 @@ import { useTheme } from '@/ui/theme';
 
 type Stamp = (typeof STAMPS)[number];
 
-export const unlockText = (givingDays: number) =>
+const unlockText = (givingDays: number) =>
   givingDays === 1 ? 'Unlocks after your first day of giving' : `Unlocks after ${givingDays} days of giving`;
 
 export interface AlbumPageProps {

@@ -23,16 +23,12 @@ export interface EnvelopeSealingProps {
   onHaptic?: OnHaptic;
   /** Default 280. The scene is 1.62 times as tall as the envelope. */
   width?: number;
-  /** Spoken while it plays. */
-  label?: string;
 }
 
 const TOTAL = 3000;
 
 /** Starts on mount. The sheet folds in three, slides in, the flap closes, wax, turn, stamp. A tap skips to the end. */
-export function EnvelopeSealing({
-  stationery, envelope, stamp, seal, name, onDone, onHaptic, width = 280, label = 'Sealing your letter',
-}: EnvelopeSealingProps) {
+export function EnvelopeSealing({ stationery, envelope, stamp, seal, name, onDone, onHaptic, width = 280 }: EnvelopeSealingProps) {
   const t = useTheme();
   const { reducedMotion } = t;
   const s = t.stationery(stationery);
@@ -106,7 +102,7 @@ export function EnvelopeSealing({
   const paper = { width: sheetW, height: third, backgroundColor: s.paper };
   const reverse = [styles.layer, paper, { borderWidth: 1, borderColor: s.paperEdge }];
   return (
-    <Tap onPress={skip} accessibilityRole="image" accessibilityLabel={label} accessibilityHint="Double tap to skip" accessibilityLiveRegion="polite" style={[styles.wrap, { width, height: flapH + h }]}>
+    <Tap onPress={skip} accessibilityRole="image" accessibilityLabel="Sealing your letter" accessibilityHint="Double tap to skip" accessibilityLiveRegion="polite" style={[styles.wrap, { width, height: flapH + h }]}>
       <Animated.View style={[StyleSheet.absoluteFill, scene]}>
         <Animated.View style={[StyleSheet.absoluteFill, envelopeIn]}>
           <Animated.View style={[styles.layer, styles.fromBottom, openFlap]}><EnvelopeFlapOpen {...part} /></Animated.View>

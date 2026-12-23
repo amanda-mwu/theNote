@@ -14,7 +14,7 @@
  * Reading (live, from the encrypted local database, always the open account):
  *   useAccount, usePreferences, usePerson(userId), useAge, useSyncStatus
  *   useMailbox(filters), useQuestions(tab), useArchive(query, filters): `{ items, hasMore, loadMore }`
- *   useLetter(id), useLetterCounts, useNewStamp, useDrafts, useDraft(id), useOutbox, useReminder
+ *   useLetter(id), useNewStamp, useDrafts, useDraft(id), useOutbox, useReminder
  *
  * Doing: `actions.*`. They reject with `AppError`; show `ERROR_TEXT[error.code]`.
  *   Works offline: setLetterState, setPreferences, setConnectionPrefs, sendLetter, sendAnswer.
@@ -27,19 +27,17 @@
 export { actions } from '@/state/actions';
 export { CaptchaGate } from '@/state/CaptchaGate';
 export {
-  personName, useAccount, useAge, useAppStart, useArchive, useDraft, useDrafts, useLetter, useLetterCounts,
-  useMailbox, useNewStamp, useOutbox, usePerson, usePreferences, useQuestions, useReminder, useSession, useSyncStatus,
+  personName, useAccount, useAge, useAppStart, useArchive, useDraft, useDrafts, useLetter, useMailbox,
+  useNewStamp, useOutbox, usePerson, usePreferences, useQuestions, useReminder, useSession, useSyncStatus,
   type LetterList, type QuestionTab,
 } from '@/state/hooks';
-export type { SessionState, SessionView } from '@/state/runtime';
-export type { Enrollment, NewProfile, Redeemed } from './api';
+export type { SessionState } from '@/state/runtime';
+export type { Enrollment } from './api';
 export { RESEND_SECONDS } from './auth';
 export { config } from './config';
 export { draftSlot, type Draft, type DraftContent } from './drafts';
 export type { LetterFilters, LocalLetter, SearchHit } from './letters';
-export type { CancelResult, OutboxItem, OutboxStatus, SendResult } from './outbox';
-export { PRACTICE_PERSON, practiceAnswer, practiceLetter } from './practice';
-export type { SendAnswerInput, SendLetterInput, SyncStatus } from './scope';
+export type { OutboxItem, SendResult } from './outbox';
+export { practiceAnswer, practiceLetter } from './practice';
 export { matchRanges, searchTerms, type Range } from './search';
 export { errorCode } from './serverErrors';
-export type { ReminderSetting } from './settings';

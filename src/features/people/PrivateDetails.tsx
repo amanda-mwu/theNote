@@ -6,12 +6,12 @@ import { LABELS, type LabelId } from '@/domain/catalog';
 import { LIMITS } from '@/domain/limits';
 import { cleanText, textLength } from '@/domain/text';
 import type { Connection, ConnectionPrefs } from '@/domain/types';
+import { Problem, Rows, Section } from '@/features/settings/parts';
+import { useTask } from '@/features/settings/useTask';
 import {
   Button, Chip, ListRow, PersonColorPicker, Sheet, StationeryPicker, SwitchRow, Text, TextField,
 } from '@/ui/components';
 
-import { Problem, Rows, Section } from '../settings/parts';
-import { useTask } from '../settings/useTask';
 import { labelText } from './labels';
 
 /** What only this account sees about someone. Works offline. */
@@ -57,7 +57,7 @@ export function PrivateDetails({ person }: { person: Connection }) {
           <View style={styles.chips}>
             <Chip role="radio" label="My usual paper" selected={person.stationery === null} onPress={() => change({ stationery: null })} />
           </View>
-          <OptionalStationery value={person.stationery} onChange={(stationery) => change({ stationery })} />
+          <StationeryPicker value={person.stationery} onChange={(stationery) => change({ stationery })} />
         </Section>
       ) : null}
 
@@ -70,12 +70,6 @@ export function PrivateDetails({ person }: { person: Connection }) {
     </>
   );
 }
-
-/** The picker shows nothing as chosen while the usual paper is used. */
-const OptionalStationery = ({ value, onChange }: {
-  value: Connection['stationery'];
-  onChange: (id: NonNullable<Connection['stationery']>) => void;
-}) => <StationeryPicker value={value as NonNullable<Connection['stationery']>} onChange={onChange} />;
 
 function NicknameForm({ person, onDone }: { person: Connection; onDone: () => void }) {
   const [text, setText] = useState(person.nickname ?? '');

@@ -40,8 +40,6 @@ export interface LetterPaperProps {
   stationery: StationeryId;
   /** The person's words. Leave out when `children` holds a `LetterInput`. */
   body?: string | undefined;
-  /** `question` sets the words larger. */
-  variant?: 'letter' | 'question';
   /** Small line above the words, such as "Dear Grandma" or a date. */
   greeting?: string | undefined;
   /** Handwritten sign-off, right aligned. */
@@ -49,36 +47,29 @@ export interface LetterPaperProps {
   children?: ReactNode;
   /** Smallest height of the writing area. */
   minHeight?: number;
-  /** Off for a preview inside a list. */
-  decorated?: boolean;
-  style?: StyleProp<ViewStyle>;
 }
 
 /** A sheet of stationery. The drawings take their own space, so words never run over them. */
-export function LetterPaper({
-  stationery, body, variant = 'letter', greeting, signature, children, minHeight = 160, decorated = true, style,
-}: LetterPaperProps) {
+export function LetterPaper({ stationery, body, greeting, signature, children, minHeight = 160 }: LetterPaperProps) {
   const t = useTheme();
   const s = t.stationery(stationery);
   return (
-    <View style={[styles.paper, { backgroundColor: s.paper, borderColor: s.paperEdge, borderRadius: t.radii.paper, boxShadow: t.shadows.raised }, style]}>
-      {decorated ? <StationeryEdge id={stationery} edge="head" /> : null}
+    <View style={[styles.paper, { backgroundColor: s.paper, borderColor: s.paperEdge, borderRadius: t.radii.paper, boxShadow: t.shadows.raised }]}>
+      <StationeryEdge id={stationery} edge="head" />
       <View style={[styles.words, { minHeight }]}>
         {greeting ? <Text variant="label" color={s.inkMuted}>{greeting}</Text> : null}
-        {body !== undefined ? <Text variant={variant} color={s.ink} selectable>{body}</Text> : null}
+        {body !== undefined ? <Text variant="letter" color={s.ink} selectable>{body}</Text> : null}
         {children}
         {signature ? <Text variant="hand" color={s.accent} align="right" style={styles.signature}>{signature}</Text> : null}
       </View>
-      {decorated ? <StationeryEdge id={stationery} edge="foot" /> : null}
+      <StationeryEdge id={stationery} edge="foot" />
     </View>
   );
 }
 
-export interface DividerProps { inset?: number; style?: StyleProp<ViewStyle> }
-
-export function Divider({ inset = 0, style }: DividerProps) {
+export function Divider({ inset = 0 }: { inset?: number }) {
   const { colors } = useTheme();
-  return <View style={[{ height: 1, marginLeft: inset, backgroundColor: colors.border }, style]} />;
+  return <View style={{ height: 1, marginLeft: inset, backgroundColor: colors.border }} />;
 }
 
 const styles = StyleSheet.create({

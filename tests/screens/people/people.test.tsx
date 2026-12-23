@@ -7,14 +7,13 @@ import AddPersonScreen from '@/app/add-person';
 import type { RequestIn } from '@/domain/types';
 import { setAppForTests } from '@/state/app';
 
-import { show } from './render';
+import { press, show } from './render';
 
 afterEach(() => setAppForTests(null));
 
 const request = (patch: Partial<RequestIn> = {}): RequestIn => ({
   id: 'req-1', display_name: 'Hugo', avatar: 'otter', created_at: '2026-12-20T10:00:00Z', other_is_adult: true, ...patch,
 });
-const press = (name: string | RegExp) => fireEvent.press(screen.getByRole('button', { name }));
 const REPLY = 'If that Note ID belongs to someone who can receive requests, they’ll see yours.';
 
 describe('asking with a Note ID', () => {

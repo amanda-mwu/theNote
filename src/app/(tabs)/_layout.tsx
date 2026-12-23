@@ -88,8 +88,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', width: '100%', maxWidth: MAX_CONTENT_WIDTH },
   tab: { flex: 1, minWidth: 0, minHeight: 60, paddingTop: 7, paddingBottom: 3, alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: 14 },
   current: { position: 'absolute', top: 0, width: 28, height: 3, borderBottomLeftRadius: 3, borderBottomRightRadius: 3 },
-  // Hangs from the top of the bar, so it rises above it by the same amount at every text size.
   label: { letterSpacing: 0 },
+  // Hangs from the top of the bar, so it rises above it by the same amount at every text size.
   middle: { alignSelf: 'stretch', paddingTop: 0, justifyContent: 'flex-start' },
   // The rim in the colour of the bar keeps it apart from the letters that pass behind it.
   write: { width: 68, height: 68, borderRadius: 34, borderWidth: 4, marginTop: -16, alignItems: 'center', justifyContent: 'center' },

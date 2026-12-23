@@ -5,17 +5,17 @@ import { Share, StyleSheet, View } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 
 import type { InvitationWithCode } from '@/domain/types';
+import { formatDate } from '@/features/settings/format';
 import { Button, Card, Text, useToast } from '@/ui/components';
 import { lightColors, useTheme } from '@/ui/theme';
 
-import { formatDate } from '../settings/format';
 import { groupCode, inviteLink } from './codes';
 
 /** Empty border that cameras need, in modules. */
 const QUIET = 4;
 
 /** Always dark on light, also in dark mode: many cameras cannot read it the other way round. */
-export const QrCode = memo(function QrCode({ value, size, label }: { value: string; size: number; label: string }) {
+const QrCode = memo(function QrCode({ value, size, label }: { value: string; size: number; label: string }) {
   const { side, path } = useMemo(() => {
     const { modules } = create(value, { errorCorrectionLevel: 'M' });
     let d = '';

@@ -82,5 +82,5 @@ export type ReportReason = (typeof REPORT_REASONS)[number]['id'];
 
 /** Letters of Note IDs and invitation codes: no 0/O, 1/I/L or U. */
 export const CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
-export const NOTE_ID_PATTERN = /^NOTE-[23456789ABCDEFGHJKMNPQRSTVWXYZ]{6}$/;
+export const NOTE_ID_PATTERN = new RegExp(`^NOTE-[${CODE_ALPHABET}]{6}$`);
 export const INVITE_CODE_LENGTH = 10;

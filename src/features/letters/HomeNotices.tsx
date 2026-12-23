@@ -11,6 +11,7 @@ import { useTheme } from '@/ui/theme';
 import { useRun } from '@/ui/useRun';
 
 import { SyncNotice } from './status';
+import { isUnsent } from './UnsentItem';
 
 /** Everything on Home that is not a letter. Usually nothing at all. */
 export function HomeNotices() {
@@ -19,7 +20,7 @@ export function HomeNotices() {
   const { online } = useSyncStatus();
   const outbox = useOutbox() ?? [];
   const newStamp = useNewStamp();
-  const letters = outbox.filter((item) => item.kind === 'letter' || item.kind === 'answer');
+  const letters = outbox.filter(isUnsent);
   const attention = letters.filter((item) => item.status === 'attention').length;
   const waiting = letters.filter((item) => item.status === 'waiting').length;
   const requests = account?.requests_in ?? [];

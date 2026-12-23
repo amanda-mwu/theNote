@@ -11,12 +11,9 @@ import { LetterText } from '@/features/letters/LetterText';
 import { Problem, Section } from '@/features/settings/parts';
 import { resolveStyle, unlockedStamps } from '@/features/write/compose';
 import { EnvelopeChoices } from '@/features/write/EnvelopeChoices';
-import {
-  Banner, Button, CharacterCount, EnvelopeOpening, EnvelopeSealing, Header, LetterInput, LetterPaper, Screen, SegmentedControl,
-  StationeryPicker, Text,
-} from '@/ui/components';
+import { KindSwitch, WritingPaper } from '@/features/write/WritingPaper';
+import { Banner, Button, EnvelopeOpening, EnvelopeSealing, Header, Screen, StationeryPicker, Text } from '@/ui/components';
 import { routes } from '@/ui/routes';
-import { useTheme } from '@/ui/theme';
 import { useBack } from '@/ui/useBack';
 import { useHardwareBack } from '@/ui/useHardwareBack';
 import { useHaptic } from '@/ui/useRun';
@@ -27,7 +24,6 @@ type Step = 'write' | 'envelope' | 'sealing' | 'receive';
 export default function Practice() {
   const router = useRouter();
   const back = useBack();
-  const theme = useTheme();
   const haptic = useHaptic();
   const { width } = useWindowDimensions();
   const account = useAccount();
@@ -99,10 +95,10 @@ export default function Practice() {
         {opened && letter.kind === 'question' && !letter.answer ? (
           <>
             <Text variant="subheading" align="center">Take all the time you need.</Text>
-            <LetterPaper stationery={style.stationery} minHeight={140}>
-              <LetterInput stationery={style.stationery} label="Practice answer" placeholder="Try an answer, or don’t." value={answer} onChangeText={setAnswer} />
-              <CharacterCount value={answer} limit={LIMITS.answer} color={theme.stationery(style.stationery).inkMuted} />
-            </LetterPaper>
+            <WritingPaper
+              stationery={style.stationery} minHeight={140} limit={LIMITS.answer} label="Practice answer" placeholder="Try an answer, or don’t."
+              value={answer} onChangeText={setAnswer}
+            />
             <Problem message={problem} />
             <Button variant="secondary" label="Add the answer" onPress={() => attempt(() => setLetter(practiceAnswer(letter, answer)))} />
           </>
@@ -140,21 +136,15 @@ export default function Practice() {
       }
     >
       {reminder}
-      <SegmentedControl
-        label="Note or question" value={kind} onChange={setKind}
-        options={[{ value: 'note', label: 'Note', icon: 'note' }, { value: 'question', label: 'Question', icon: 'questions' }]}
+      <KindSwitch value={kind} onChange={setKind} />
+      <WritingPaper
+        stationery={style.stationery} minHeight={220} limit={letterLimit(kind)} label={kind === 'note' ? 'Practice note' : 'Practice question'}
+        variant={kind === 'note' ? 'letter' : 'question'} placeholder="Write a few words to yourself…" value={body}
+        onChangeText={(text) => {
+          setProblem(undefined);
+          setBody(text);
+        }}
       />
-      <LetterPaper stationery={style.stationery} minHeight={220}>
-        <LetterInput
-          stationery={style.stationery} label={kind === 'note' ? 'Practice note' : 'Practice question'} variant={kind === 'note' ? 'letter' : 'question'}
-          placeholder="Write a few words to yourself…" value={body}
-          onChangeText={(text) => {
-            setProblem(undefined);
-            setBody(text);
-          }}
-        />
-        <CharacterCount value={body} limit={letterLimit(kind)} color={theme.stationery(style.stationery).inkMuted} />
-      </LetterPaper>
       <Section title="Paper">
         <StationeryPicker value={style.stationery} onChange={(stationery) => setPicked({ ...picked, stationery })} />
       </Section>

@@ -1,13 +1,10 @@
 import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
 import { AccessibilityInfo, Platform, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 import type { StationeryId } from '../../domain/catalog';
-import { LIMITS } from '../../domain/limits';
+import { visibleCount } from '../../domain/text';
 import { Icon, type IconName } from '../../art';
 import { maxFontScale, scaleText, useTheme } from '../theme';
 import { Text } from './Text';
-
-/** Same rule as the server: trimmed, NFC, counted in code points. */
-export const countCharacters = (text: string): number => Array.from(text.normalize('NFC').trim()).length;
 
 /** Speaks a message when it appears. Android uses the live region, iOS needs the call. */
 function useAnnounce(message: string | undefined) {
@@ -32,8 +29,8 @@ const FieldNote = ({ helper, error }: { helper?: string | undefined; error?: str
 /** Appears near the limit; `over` changes words and icon as well as colour. */
 export function CharacterCount({ value, limit, color }: { value: string; limit: number; color?: string | undefined }) {
   const { colors } = useTheme();
-  const left = limit - countCharacters(value);
-  if (left > LIMITS.countVisibleAt) return null;
+  const left = visibleCount(value, limit);
+  if (left === null) return null;
   const over = left < 0;
   return (
     <View style={styles.count} accessibilityLiveRegion={left <= 20 ? 'polite' : 'none'}>
@@ -119,16 +116,14 @@ export interface LetterInputProps extends Omit<TextInputProps, 'style' | 'multil
   label: string;
   /** `question` uses the larger question type. */
   variant?: 'letter' | 'question';
-  ref?: ComponentProps<typeof TextInput>['ref'];
 }
 
 /** Writing straight onto the paper: put it inside `LetterPaper`. No box, no label, only words. */
-export function LetterInput({ stationery, label, variant = 'letter', ref, ...input }: LetterInputProps) {
+export function LetterInput({ stationery, label, variant = 'letter', ...input }: LetterInputProps) {
   const t = useTheme();
   const s = t.stationery(stationery);
   return (
     <TextInput
-      ref={ref}
       accessibilityLabel={label}
       placeholderTextColor={s.inkMuted}
       selectionColor={s.accent}

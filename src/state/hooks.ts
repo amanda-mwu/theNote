@@ -4,8 +4,7 @@ import { useShallow } from 'zustand/react/shallow';
 
 import type { DraftContent } from '@/data/drafts';
 import type { LetterFilters, LocalLetter, PageCursor, SearchHit } from '@/data/letters';
-import { ClosedError } from '@/data/db';
-import type { AccountScope, Topic } from '@/data/scope';
+import { ignoreClosed, type AccountScope, type Topic } from '@/data/scope';
 import type { Account, Connection } from '@/domain/types';
 
 import { app, startApp } from './app';
@@ -33,12 +32,7 @@ function useLocal<T>(topics: Topic[], key: string, read: (scope: AccountScope) =
   useEffect(() => {
     if (!scope) return;
     let current = true;
-    reader.current(scope).then(
-      (data) => current && setResult({ scope, key, data }),
-      (error: unknown) => {
-        if (!(error instanceof ClosedError)) throw error;
-      },
-    );
+    reader.current(scope).then((data) => current && setResult({ scope, key, data }), ignoreClosed);
     return () => {
       current = false;
     };
@@ -101,7 +95,7 @@ function useLetterPages(filters: LetterFilters, query = ''): LetterList {
     const limit = Math.max(PAGE, latest.current?.items.length ?? 0);
     scope.find(wanted, { query: text, limit }).then(
       (page) => current && setList({ scope, key, ...page }),
-      rethrowUnlessClosed,
+      ignoreClosed,
     );
     return () => {
       current = false;
@@ -118,7 +112,7 @@ function useLetterPages(filters: LetterFilters, query = ''): LetterList {
       .then(
         // Dropped if the list was read again meanwhile; scrolling asks once more.
         (page) => setList((now) => (now === from ? { ...from, items: [...from.items, ...page.items], next: page.next } : now)),
-        rethrowUnlessClosed,
+        ignoreClosed,
       )
       .finally(() => {
         loading.current = false;
@@ -126,10 +120,6 @@ function useLetterPages(filters: LetterFilters, query = ''): LetterList {
   }, []);
 
   return { items: shown?.items, hasMore: Boolean(shown?.next), loadMore };
-}
-
-function rethrowUnlessClosed(error: unknown) {
-  if (!(error instanceof ClosedError)) throw error;
 }
 
 /** Received letters that are not archived, unless the filters say otherwise. */
@@ -156,8 +146,6 @@ export const useArchive = (query: string, filters: LetterFilters = {}): LetterLi
 export const useLetter = (id: string): LocalLetter | null | undefined =>
   useLocal(['letters'], id, (scope) => scope.letter(id));
 
-export const useLetterCounts = () => useLocal(['letters'], '', (scope) => scope.counts());
-
 /** A stamp unlocked by a sent letter that was not shown yet. */
 export const useNewStamp = () => useLocal(['outbox', 'settings'], '', (scope) => scope.newStamp()) ?? null;
 
@@ -179,10 +167,10 @@ export function useDraft(id: string) {
   useEffect(() => {
     if (!scope) return;
     let current = true;
-    scope.draft(id).then((draft) => current && setLoaded({ scope, id, draft }), rethrowUnlessClosed);
+    scope.draft(id).then((draft) => current && setLoaded({ scope, id, draft }), ignoreClosed);
     return () => {
       current = false;
-      scope.autosave.flush(id).catch(rethrowUnlessClosed);
+      scope.autosave.flush(id).catch(ignoreClosed);
     };
   }, [scope, id]);
   return useMemo(

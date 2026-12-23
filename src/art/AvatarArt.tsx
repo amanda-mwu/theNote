@@ -19,10 +19,10 @@ const Eyes = ({ x = 37, y = 50, r = 2.8 }: { x?: number; y?: number; r?: number 
   </Twin>
 );
 
-const Mouth = ({ y, w = 5, color = k.ink }: { y: number; w?: number; color?: string }) => (
+const Mouth = ({ y, w = 5 }: { y: number; w?: number }) => (
   <Path
     d={`M${48 - w} ${y}Q${48 - w / 2} ${y + 3.4} 48 ${y}Q${48 + w / 2} ${y + 3.4} ${48 + w} ${y}`}
-    stroke={color} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" fill="none"
+    stroke={k.ink} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" fill="none"
   />
 );
 

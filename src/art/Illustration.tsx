@@ -6,7 +6,7 @@ import { inks as k, rosettePath } from './inks';
 import { StampFigure } from './StampArt';
 
 /** One set: an arch of light, a wooden ledge at y = 158, and things resting on it. 240 by 180. */
-export const ILLUSTRATION_RATIO = 240 / 180;
+const ILLUSTRATION_RATIO = 240 / 180;
 
 const Arch = ({ fill, x = 38, w = 164, top = 14 }: { fill: string; x?: number; w?: number; top?: number }) => (
   <Path d={`M${x} 160V${top + w / 2}a${w / 2} ${w / 2} 0 0 1 ${w} 0V160Z`} fill={fill} />
@@ -17,8 +17,8 @@ const Ledge = () => (
     <Path d="M30 161.5h42M96 160.5h30M160 161.5h38" stroke={k.cocoa} strokeWidth={1.2} strokeLinecap="round" opacity={0.45} />
   </>
 );
-const Flower = ({ x, y, r = 6, petals = k.rose, heart = k.honey, n = 6 }: { x: number; y: number; r?: number; petals?: string; heart?: string; n?: number }) => (
-  <><Path d={rosettePath(x, y, n, r * 0.45, r)} fill={petals} /><Circle cx={x} cy={y} r={r * 0.34} fill={heart} /></>
+const Flower = ({ x, y, r = 6, petals = k.rose, heart = k.honey }: { x: number; y: number; r?: number; petals?: string; heart?: string }) => (
+  <><Path d={rosettePath(x, y, 6, r * 0.45, r)} fill={petals} /><Circle cx={x} cy={y} r={r * 0.34} fill={heart} /></>
 );
 const Leaf = ({ x, y, r, s = 1, fill = k.leaf }: { x: number; y: number; r: number; s?: number; fill?: string }) => (
   <Path d="M0 0C-7-3-9-11-4-19 4-13 6-6 0 0Z" fill={fill} transform={`translate(${x} ${y}) rotate(${r}) scale(${s})`} />
@@ -279,7 +279,6 @@ const drawings = {
 } satisfies Record<string, Draw>;
 
 export type IllustrationId = keyof typeof drawings;
-export const illustrationIds = Object.keys(drawings) as IllustrationId[];
 
 export interface IllustrationProps { id: IllustrationId; width?: number }
 
