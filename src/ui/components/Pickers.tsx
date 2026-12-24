@@ -48,7 +48,7 @@ function Options<T extends string>({ label, options, value, onChange, cell, grid
   });
   if (grid) return <View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.grid}>{items}</View>;
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.bleed} contentContainerStyle={styles.row}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.bleed} contentContainerStyle={styles.row}>
       {items}
     </ScrollView>
   );

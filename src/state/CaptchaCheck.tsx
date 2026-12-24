@@ -47,7 +47,7 @@ export default function CaptchaCheck({ id, interactive }: { id: number; interact
       testID="captcha"
     >
       <View style={[styles.card, { backgroundColor: colors.background, borderRadius: radii.lg, boxShadow: shadows.floating }]}>
-        <ScrollView contentContainerStyle={styles.body}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
           <Text variant="heading" accessibilityRole="header" style={styles.words}>{TITLE}</Text>
           <Text tone="muted" style={styles.words}>{MESSAGE}</Text>
           <WebView

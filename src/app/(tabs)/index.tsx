@@ -134,6 +134,7 @@ export default function Home() {
       }
     >
       <FlatList
+        keyboardShouldPersistTaps="handled"
         data={rows} keyExtractor={(row) => row.key} renderItem={renderItem} ItemSeparatorComponent={Gap}
         refreshControl={refresh} contentContainerStyle={styles.content} initialNumToRender={6} windowSize={9}
         onEndReached={() => setWant((w) => ({ ...w, loud: loud.length + STEP }))} onEndReachedThreshold={0.6}
@@ -143,7 +144,7 @@ export default function Home() {
           <View style={styles.header}>
             <HomeNotices />
             {/* One line, so the letters themselves start as high as possible. Answers come after it, next to the other envelopes. */}
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.strip} contentContainerStyle={styles.stripRow}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={styles.strip} contentContainerStyle={styles.stripRow}>
               <Chip icon="send" label="Sent" onPress={() => router.push(routes.sent)} />
               <Chip icon="edit" label={drafts?.length ? `Drafts (${drafts.length})` : 'Drafts'} onPress={() => router.push(routes.drafts)} />
               {people.all.length > 1 ? (
