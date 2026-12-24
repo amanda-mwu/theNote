@@ -8,6 +8,7 @@ import { maxAgeOf } from '@/data/ageSignal';
 import { SESSION_KEY, codeRequestError, codeVerifyError, createAuth } from '@/data/auth';
 import { publicConfigProblems } from '@/data/env';
 import { ageSignal } from '@/data/platform/ageRange';
+import { Mutex } from '@/data/mutex';
 import { databaseFiles } from '@/data/platform/files';
 import { practiceAnswer, practiceLetter } from '@/data/practice';
 import { ChunkedStore } from '@/data/secureStore';
@@ -232,13 +233,13 @@ describe('signing in with a code', () => {
   const setup = (otpError: object | null = null, reviewEmail = '', captcha?: () => Promise<string>) => {
     const auth = {
       signInWithOtp: jest.fn(async () => ({ data: {}, error: otpError })),
-      verifyOtp: jest.fn(async () => ({ data: { user: { id: ANA, email: 'a@b.co' } }, error: null })),
-      signInWithPassword: jest.fn(async () => ({ data: { user: { id: BEN, email: 'review@b.co' } }, error: null })),
+      verifyOtp: jest.fn(async () => ({ data: { user: { id: ANA, email: 'a@b.co' }, session: { user: { id: ANA } } }, error: null })),
+      signInWithPassword: jest.fn(async () => ({ data: { user: { id: BEN, email: 'review@b.co' }, session: { user: { id: BEN } } }, error: null })),
       getSession: jest.fn(async (): Promise<object> => ({ data: { session: null }, error: { name: 'AuthRetryableFetchError', status: 0 } })),
     };
     const storage = new MemoryStore();
     const rpc = jest.fn();
-    return { auth, storage, rpc, port: createAuth({ auth, rpc } as unknown as AppClient, storage, { reviewEmail, captcha }) };
+    return { auth, storage, rpc, port: createAuth({ auth, rpc, temporary: () => ({ auth }), stored: new Mutex() } as unknown as AppClient, storage, { reviewEmail, captcha }) };
   };
 
   it('never says whether an address has an account', async () => {
@@ -333,6 +334,7 @@ describe('changing the address', () => {
     const auth = {
       updateUser: jest.fn(async () => ({ data: {}, error: failWith.update?.shift() ?? null })),
       getSession: jest.fn(async () => ({ data: { session: session() }, error: null })),
+      setSession: jest.fn(async () => ({ error: null })),
       verifyOtp: jest.fn(async ({ email, token }: { email: string; token: string }) => {
         const no = (error: object) => ({ data: { user: null, session: null }, error });
         const early = failWith[token]?.shift();
@@ -351,7 +353,7 @@ describe('changing the address', () => {
       }),
       signOut: jest.fn(async () => ({ error: failWith.signOut?.shift() ?? null })),
     };
-    const port = createAuth({ auth, temporary: () => ({ auth }) } as unknown as AppClient, storage);
+    const port = createAuth({ auth, temporary: () => ({ auth }), stored: new Mutex() } as unknown as AppClient, storage);
     const confirm = (oldCode: string, newCode: string) => port.confirmEmailChange({ newEmail: ' New@b.co', oldCode, newCode });
     return { auth, port, confirm, server };
   };
@@ -420,7 +422,7 @@ describe('calls the database undid', () => {
     const send = jest.fn(async (_token: string) => answers.length > 1 ? answers.shift() : answers[0]);
     const rpc = jest.fn((_name: string, _args?: object) => ({ setHeader: (_: string, token: string) => send(token) }));
     const auth = { getSession: jest.fn(async () => ({ data: { session: { access_token: 't', user: { id: ANA } } }, error: null })) };
-    return { rpc, waits, call: createAuth({ auth, rpc } as unknown as AppClient, new MemoryStore()).rpcFor(ANA) };
+    return { rpc, waits, call: createAuth({ auth, rpc, stored: new Mutex() } as unknown as AppClient, new MemoryStore()).rpcFor(ANA) };
   };
   afterEach(() => jest.restoreAllMocks());
 
@@ -465,7 +467,7 @@ describe('coming back without the old mailbox', () => {
     };
     const temporary = jest.fn(() => own);
     const storage = new MemoryStore();
-    return { auth, own, temporary, storage, port: createAuth({ auth, temporary } as unknown as AppClient, storage) };
+    return { auth, own, temporary, storage, port: createAuth({ auth, temporary, stored: new Mutex() } as unknown as AppClient, storage) };
   };
   afterEach(() => jest.restoreAllMocks());
 

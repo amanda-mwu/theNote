@@ -8,7 +8,6 @@ import type { AgeBand } from '@/domain/types';
 
 import type { Rpc } from './api';
 import type { AppClient } from './client';
-import { Mutex } from './mutex';
 import type { KeyValue } from './secureStore';
 import { toErrorCode } from './serverErrors';
 
@@ -145,6 +144,29 @@ async function unlessUndone<T extends { error: { code?: string } | null }>(call:
   }
 }
 
+/** The same person and the same sign-in; a renewed token still belongs to it, a second sign-in does not. */
+export function sameSession(a: string | null, b: string | null): boolean {
+  const [one, other] = [a, b].map((raw) => {
+    try {
+      const { user, access_token: token } = JSON.parse(raw ?? '') as Session;
+      return { person: user.id, signIn: signInOf(token) };
+    } catch {
+      return null;
+    }
+  });
+  return !!one && !!other && one.person === other.person && one.signIn === other.signIn;
+}
+
+function signInOf(token: string): string | undefined {
+  try {
+    const claims = token.split('.')[1]!.replace(/-/g, '+').replace(/_/g, '/');
+    // Not every `atob` takes text without the padding that tokens leave out.
+    return (JSON.parse(atob(claims.padEnd(Math.ceil(claims.length / 4) * 4, '='))) as { session_id?: string }).session_id;
+  } catch {
+    return undefined;
+  }
+}
+
 export interface AuthOptions {
   reviewEmail?: string;
   /** A fresh token for one request; rejects with `check_failed`. Leave out when Auth asks for none. */
@@ -152,9 +174,7 @@ export interface AuthOptions {
 }
 
 export function createAuth(client: AppClient, storage: KeyValue, { reviewEmail = '', captcha }: AuthOptions = {}): AuthPort {
-  const { auth } = client;
-  /** For replacing or deleting the stored session, so that nobody can sign out between the look and the write. */
-  const stored = new Mutex();
+  const { auth, stored } = client;
   const check = async () => (captcha ? { captchaToken: await captcha() } : {});
   // Store reviewers cannot read our mail. For this one address the "code" is the account's password.
   const isReviewer = (email: string) => reviewEmail !== '' && sameEmail(email, reviewEmail);
@@ -170,15 +190,35 @@ export function createAuth(client: AppClient, storage: KeyValue, { reviewEmail =
   }
 
   /** Also ends the session that this device had before the change. */
-  async function emailChanged(user: AuthUser, from: SupabaseClient = client): Promise<EmailChanged> {
-    const signOutOthers = async () => !(await from.auth.signOut({ scope: 'others' })).error;
+  async function emailChanged(user: AuthUser): Promise<EmailChanged> {
+    const signOutOthers = async () => {
+      const { data: { session } } = await auth.getSession();
+      return session?.user.id === user.id && !(await apart(session, (own) => own.auth.signOut({ scope: 'others' })));
+    };
     return { user, othersSignedOut: (await signOutOthers()) || (await signOutOthers()) };
   }
 
-  /** The session after a change of address. An answer that comes after signing out must not sign anybody in again. */
-  async function adopt(session: Session, userId: string, from: SupabaseClient): Promise<void> {
+  /**
+   * A call in the name of a session, in a client of its own. The library's client would act for, and store the session of, whoever is
+   * signed in when its answers come.
+   */
+  async function apart(session: Session, call: (own: SupabaseClient) => Promise<{ error: AuthFailure | null }>): Promise<AuthFailure | null> {
+    const own = client.temporary();
+    const { access_token, refresh_token } = session;
+    const { error } = await own.auth.setSession({ access_token, refresh_token });
+    if (error) return error;
+    const result = await call(own);
+    // With a phone clock that runs fast every token looks old, and the client has renewed it: the one before is used up.
+    const { data } = await own.auth.getSession();
+    if (data.session && data.session.refresh_token !== refresh_token) await adopt(data.session, JSON.stringify(session), own);
+    return result.error;
+  }
+
+  /** Puts a session in the place of `before`, or of nobody. An answer that comes after signing out must not sign anybody in again. */
+  async function adopt(session: Session, before: string | null, from: SupabaseClient): Promise<void> {
     const taken = await stored.run(async () => {
-      if ((await current())?.id !== userId) return false;
+      const now = await storage.get(SESSION_KEY);
+      if (now !== before && !sameSession(now, before)) return false;
       await storage.set(SESSION_KEY, JSON.stringify(session));
       return true;
     });
@@ -233,30 +273,36 @@ export function createAuth(client: AppClient, storage: KeyValue, { reviewEmail =
     async verifyCode(address, typed) {
       const email = cleanEmail(address);
       const token = typed.trim();
+      const own = client.temporary();
+      const before = await storage.get(SESSION_KEY);
       let result;
       if (isReviewer(email)) {
         const options = await check();
         // eslint-disable-next-line no-restricted-syntax -- the only password in the app
-        result = await auth.signInWithPassword({ email, password: token, options });
+        result = await own.auth.signInWithPassword({ email, password: token, options });
       } else {
-        result = await auth.verifyOtp({ email, token: mailedCode(token), type: 'email' });
+        result = await own.auth.verifyOtp({ email, token: mailedCode(token), type: 'email' });
       }
       if (result.error) throw new AppError(codeVerifyError(result.error));
-      if (!result.data.user) throw new AppError('unknown');
-      return { id: result.data.user.id, email: result.data.user.email ?? '' };
+      const { session, user } = result.data;
+      if (!session || !user) throw new AppError('unknown');
+      await adopt(session, before, own);
+      return { id: user.id, email: user.email ?? '' };
     },
 
     async requestEmailChange(address) {
       const email = cleanEmail(address);
       if (!isEmail(email)) throw new AppError('invalid_input');
+      const { data: { session }, error: ended } = await auth.getSession();
+      if (!session) throw new AppError((ended && emailChangeError(ended)) ?? 'not_signed_in');
       // eslint-disable-next-line no-restricted-syntax -- the address, not a password
-      const { error } = await auth.updateUser({ email });
+      const error = await apart(session, (own) => own.auth.updateUser({ email }));
       const code = error && emailChangeError(error);
       if (code) throw new AppError(code);
     },
 
     async confirmEmailChange({ newEmail, oldCode, newCode }) {
-      const before = await current();
+      const [before, raw] = [await current(), await storage.get(SESSION_KEY)];
       if (!before) throw new AppError('not_signed_in');
       const email = cleanEmail(newEmail);
       // An earlier try finished it, but the answer got lost.
@@ -268,14 +314,14 @@ export function createAuth(client: AppClient, storage: KeyValue, { reviewEmail =
       for (const [address, token] of codes) {
         const { data, error } = await own.auth.verifyOtp({ email: address, token, type: 'email_change' });
         if (data.session) {
-          await adopt(data.session, before.id, own);
-          return emailChanged({ id: before.id, email }, own);
+          await adopt(data.session, raw, own);
+          return emailChanged({ id: before.id, email });
         }
         if (error && (problem === null || problem === 'wrong_code')) problem = codeVerifyError(error);
       }
       if (problem === 'wrong_code') {
         const { data } = await auth.refreshSession();
-        if (data.session?.user.email === email) return emailChanged({ id: data.session.user.id, email });
+        if (data.session?.user.email === email) return emailChanged({ id: before.id, email });
       }
       throw new AppError(problem ?? 'unknown');
     },
@@ -332,8 +378,7 @@ export function createAuth(client: AppClient, storage: KeyValue, { reviewEmail =
       // Not with the library's own sign-out: it may renew the token first, for half a minute, and then ends whatever session is there by then.
       const ended = await stored.run(async () => {
         const raw = await storage.get(SESSION_KEY).catch(() => null);
-        // Also when nothing can be read: parts of it may be left. Twice, for a storage that was busy, and for a renewed token that the
-        // library was just about to store: its write comes between the two.
+        // Also when nothing can be read: parts of it may be left. Twice, for a storage that was busy.
         await storage.remove(SESSION_KEY).catch(() => undefined);
         await storage.remove(SESSION_KEY);
         return raw;

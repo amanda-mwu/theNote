@@ -35,6 +35,8 @@ This is the only list. Other documents point here.
   older versions may not at all. iPhones cover it.
 - **Changing the email address needs both mailboxes**, or a recovery code made at least 7 days before. Whoever has neither needs a person's help.
 - **An app that is too old** still shows its letters, but sends and fetches nothing until it is updated.
+- **A phone whose clock runs an hour or more fast** renews its sign-in at every call. In one rare case that can end the next person's sign-in: somebody
+  signs out while a renewal is under way, another person signs in within seconds, and the server then refuses the renewal.
 - **Unsent drafts are lost** when the account is signed out from another device, because the phone's copy is erased.
 - **The word filter for names knows English only.**
 - **The terms are enforced by the app, not by the server.** Somebody who calls the server directly could use an account without agreeing to new terms.

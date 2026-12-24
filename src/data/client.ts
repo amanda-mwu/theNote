@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
-import { SESSION_KEY } from './auth';
+import { SESSION_KEY, sameSession } from './auth';
+import { Mutex } from './mutex';
 import type { KeyValue } from './secureStore';
 
 const TIMEOUT_MS = 20_000;
@@ -25,8 +26,8 @@ const fetchWithTimeout: typeof fetch = async (input, init) => {
   }
 };
 
-/** `temporary` makes a client of its own, whose session is only in memory. */
-export type AppClient = SupabaseClient & { temporary: () => SupabaseClient };
+/** `temporary` makes a client of its own, whose session is only in memory. `stored` is held while the session on the phone is replaced or deleted. */
+export type AppClient = SupabaseClient & { temporary: () => SupabaseClient; stored: Mutex };
 
 /** Uses the publishable key only. The session goes to the given (secure) storage. */
 export function createSupabase(url: string, key: string, storage: KeyValue): AppClient {
@@ -35,12 +36,17 @@ export function createSupabase(url: string, key: string, storage: KeyValue): App
       auth: { storageKey: `${SESSION_KEY}.temporary`, persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
       global: { fetch: fetchWithTimeout },
     });
+  const stored = new Mutex();
   const client = createClient(url, key, {
     auth: {
       storageKey: SESSION_KEY,
       storage: {
         getItem: (name) => storage.get(name),
-        setItem: (name, value) => storage.set(name, value),
+        // The library may only renew what is there. Some of its answers come after signing out, and must not bring anybody back;
+        // `auth.ts` stores a new sign-in itself.
+        setItem: (name, value) => stored.run(async () => {
+          if (name !== SESSION_KEY || sameSession(await storage.get(name), value)) await storage.set(name, value);
+        }),
         removeItem: (name) => storage.remove(name),
       },
       persistSession: true,
@@ -49,5 +55,5 @@ export function createSupabase(url: string, key: string, storage: KeyValue): App
     },
     global: { fetch: fetchWithTimeout },
   });
-  return Object.assign(client, { temporary });
+  return Object.assign(client, { temporary, stored });
 }

@@ -35,9 +35,11 @@ name: 1-begin
 - tapOn: { text: "Invitation code", index: 1 }
 - inputText: ${output.ben}
 # A busy Mac sometimes loses keys of the test tool. Then it types once more, as a person would who sees that something is missing.
+# The picture shows that it happened, and which characters are missing: always the same ones would be a fault of the field.
 - runFlow:
     when: { notVisible: "${output.ben}" }
     commands:
+      - takeScreenshot: { path: "shots/1-code-incomplete" }
       - eraseText: 30
       - inputText: ${output.ben}
 - pressKey: Enter

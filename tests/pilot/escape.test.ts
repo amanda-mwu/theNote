@@ -1,4 +1,4 @@
-/** Escape used to close a dialog behind the app's back. Whether it works shows only on a phone: docs/TESTING.md. */
+/** Escape used to close a dialog behind the app's back. Whether it works shows only on a phone (docs/QA_RESULTS.md); this keeps every part of it in place. */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
@@ -23,6 +23,10 @@ it('listens for dialogs once the app has started, together with the other change
     expect(done.split('addReactInstanceEventListener(EscapeIsBack)')).toHaveLength(2);
     expect(done.indexOf('super.onCreate(null)')).toBeLessThan(done.indexOf('addReactInstanceEventListener(EscapeIsBack)'));
     expect(done.split('private object EscapeIsBack')).toHaveLength(2);
+    // For the first start, for an app that is running already, and for every dialog that opens.
+    expect(done).toMatch(/host\.addReactInstanceEventListener\(EscapeIsBack\)\s+host\.currentReactContext\?\.addExtraWindowEventListener\(EscapeIsBack\)/);
+    expect(done).toMatch(/onReactContextInitialized\([^)]*\) = context\.addExtraWindowEventListener\(this\)/);
+    expect(done).toMatch(/window\.callback = object[^{]+\{\s+override fun dispatchKeyEvent[^=]+= own\.dispatchKeyEvent\(\s+if \(event\.keyCode == [\w.]+KEYCODE_ESCAPE\) [\w.]+KeyEvent\(event\.action, [\w.]+KEYCODE_BACK\) else event\)/);
     expect(done).toContain('setRecentsScreenshotEnabled(false)');
     expect(await run(NAME, done)).toBe(done);
   }

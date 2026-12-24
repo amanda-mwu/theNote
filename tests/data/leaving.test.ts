@@ -15,7 +15,7 @@ const names: Record<string, string> = { [ANA]: 'ana', [BEN]: 'ben' };
 const base64 = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
 const never = () => new Promise<never>(() => undefined);
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
-type Answer = (path: string) => Promise<Response> | null;
+type Answer = (path: string, init?: RequestInit) => Promise<Response> | null;
 
 const real = globalThis.fetch;
 const running: { end: () => void }[] = [];
@@ -39,14 +39,18 @@ function phone() {
   const at = { writes: 0, end: Infinity, fail: Infinity };
   /** Milliseconds that every access to the key store takes. */
   const slow = { ms: 0 };
+  /** Seconds that the phone's clock is ahead of the server's. */
+  const clock = { ahead: 0 };
   let serial = 0;
+  let sessions = 0;
 
-  const issue = (id: string, seconds = 3600) => {
-    const exp = Math.floor(Date.now() / 1000) + seconds;
-    const refresh_token = `${id} ${++serial}`;
+  /** Without a session it is a new sign-in. */
+  const issue = (id: string, seconds = 3600, session_id = `s${++sessions}`) => {
+    const exp = Math.floor(Date.now() / 1000) - clock.ahead + seconds;
+    const refresh_token = `${id} ${++serial} ${session_id}`;
     accepted.add(refresh_token);
     return {
-      access_token: `${base64({ alg: 'HS256', typ: 'JWT' })}.${base64({ sub: id, exp, serial })}.c2ln`, token_type: 'bearer', expires_in: seconds,
+      access_token: `${base64({ alg: 'HS256', typ: 'JWT' })}.${base64({ sub: id, exp, serial, session_id })}.c2ln`, token_type: 'bearer', expires_in: seconds,
       expires_at: exp, refresh_token, user: { id, email: `${names[id]}@example.test`, aud: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '' },
     };
   };
@@ -56,16 +60,18 @@ function phone() {
   };
   globalThis.fetch = async (input, init) => {
     const path = String(input).replace('https://server.test', '');
-    const own = network.answer(path);
+    const own = network.answer(path, init);
     if (own) return own;
     const body = (init?.body ? JSON.parse(init.body as string) : {}) as Record<string, string>;
     if (path.startsWith('/auth/v1/verify')) return json(issue(body.email!.startsWith('ben') ? BEN : ANA));
     if (path.startsWith('/auth/v1/user')) return json(issue(caller(init)).user);
     if (path.startsWith('/auth/v1/token')) {
-      return accepted.delete(body.refresh_token!) ? json(issue(body.refresh_token!.split(' ')[0]!)) : json({ code: 'refresh_token_not_found', message: '' }, 400);
+      const [id, , session] = body.refresh_token!.split(' ');
+      return accepted.delete(body.refresh_token!) ? json(issue(id!, 3600, session)) : json({ code: 'refresh_token_not_found', message: '' }, 400);
     }
     if (path.startsWith('/auth/v1/logout')) {
-      ended.push(names[caller(init)]!);
+      const scope = path.split('scope=')[1];
+      ended.push(names[caller(init)]! + (scope === 'local' ? '' : ` ${scope}`));
       return new Response(null, { status: 204 });
     }
     return json(await t.server.rpcFor(caller(init))(path.replace('/rest/v1/rpc/', ''), body));
@@ -113,10 +119,20 @@ function phone() {
     await app.runtime.start();
     await until(() => app.shows() === 'ready ana', 'ready');
     await tick(10);
-    if (expired) await store.set(SESSION, JSON.stringify(issue(ANA, -100)));
+    if (expired) await store.set(SESSION, JSON.stringify(issue(ANA, -100, 's1')));
     return app;
   };
-  return { ...t, at, slow, network, ended, launch, begin, signedInAs };
+  /** Holds the first such request until `go`, then answers it with `reply`, or as the server would. */
+  const hold = (method: string, start: string, reply: () => Promise<Response> | null = () => null) => {
+    const held = { count: 0, go: () => {} };
+    const wait = new Promise<void>((done) => { held.go = done; });
+    network.answer = (path, init) => {
+      if (init?.method !== method || !path.startsWith(start) || held.count++) return null;
+      return wait.then(() => reply() ?? fetch(`https://server.test${path}`, init));
+    };
+    return held;
+  };
+  return { ...t, at, slow, clock, network, ended, launch, begin, signedInAs, hold, store, issue };
 }
 
 describe.each([['a fresh', false], ['an expired', true]])('with %s token', (_, expired) => {
@@ -158,22 +174,17 @@ describe.each(['ana', 'ben'])('%s signs in while the server is still being told'
     ['is refused', () => Promise.resolve(json({ code: 'refresh_token_not_found', message: '' }, 400))],
     ['gets lost', () => Promise.reject(new TypeError('Network request failed'))],
     ['succeeds', () => null],
-  ])('and stays, when the renewal of the old token %s', async (_, outcome) => {
+  ])('and stays, when the renewal of the old token %s', async (how, outcome) => {
     const t = phone();
     const app = await t.begin(true);
-    let go = () => {};
-    const wait = new Promise<void>((done) => { go = done; });
-    let held = 0;
-    t.network.answer = (path) => {
-      if (!path.startsWith('/auth/v1/token') || held++) return null;
-      return wait.then(() => outcome() ?? json({ code: 'refresh_token_not_found', message: '' }, 400));
-    };
+    const held = t.hold('POST', '/auth/v1/token', outcome);
     const leaving = app.runtime.leave();
-    await until(() => held > 0, 'renewal');
+    await until(() => held.count > 0, 'renewal');
     await app.signIn(name);
-    go();
+    held.go();
     await leaving;
     await tick(50);
+    if (how === 'succeeds') expect(t.ended).toEqual(['ana']); // the renewal did succeed
     expect([app.shows(), await t.signedInAs()]).toEqual([`ready ${name}`, name]);
     app.end();
     const again = t.launch();
@@ -201,27 +212,97 @@ it('a token renewed at the very moment of signing out brings nobody back', async
   expect(renewed).toBeGreaterThan(0); // some were in time, so the moment in between was among them
 }, 60_000);
 
+it.each([null, 'ana', 'ben'])('nor does one whose renewal began at that moment and is answered later (meanwhile: %s)', async (next) => {
+  const back: unknown[] = [];
+  let renewals = 0;
+  for (let ms = 0; ms <= 30; ms++) {
+    const t = phone();
+    const app = await t.begin();
+    t.slow.ms = 2;
+    const held = t.hold('POST', '/auth/v1/token');
+    const leaving = app.runtime.leave();
+    await tick(ms);
+    const renewal = app.auth.refresh().catch(() => undefined);
+    await leaving;
+    t.slow.ms = 0;
+    if (next) await app.signIn(next);
+    const mine = await t.store.get(SESSION);
+    renewals += held.count;
+    held.go();
+    await renewal;
+    await tick(20);
+    if (await t.store.get(SESSION) !== mine) back.push([ms, await t.signedInAs()]);
+    app.end();
+  }
+  expect(back).toEqual([]);
+  expect(renewals).toBeGreaterThan(0);
+}, 60_000);
+
+it('asking for the codes with a clock that runs two hours fast keeps the person signed in', async () => {
+  const t = phone();
+  const app = await t.begin();
+  t.clock.ahead = 7200;
+  await t.store.set(SESSION, JSON.stringify(t.issue(ANA, 3600, 's1')));
+  await app.auth.requestEmailChange('new@example.test');
+  expect(await app.auth.refresh()).toBe(true);
+});
+
+it.each([[null, 'signedOut'], ['ben', 'ready ben']])('a code to confirm who it is, answered after signing out, signs nobody in (meanwhile: %s)', async (next, shows) => {
+  const t = phone();
+  const app = await t.begin();
+  const held = t.hold('POST', '/auth/v1/verify');
+  const confirming = app.signIn('ana').then(() => 'confirmed', (error: { code: string }) => error.code);
+  await until(() => held.count > 0, 'the code is on its way');
+  await app.runtime.leave();
+  if (next) await app.signIn(next);
+  held.go();
+  expect(await confirming).toBe('not_signed_in');
+  await tick(50);
+  expect([app.shows(), await t.signedInAs()]).toEqual([shows, next]);
+});
+
 describe('a change of address whose answer comes late', () => {
   const change = { newEmail: 'new@example.test', oldCode: '11111111', newCode: '22222222' };
   it.each([[null, 'signedOut'], ['ben', 'ready ben']])('signs nobody in again (meanwhile: %s)', async (next, shows) => {
     const t = phone();
     const app = await t.begin();
-    let go = () => {};
-    const wait = new Promise<void>((done) => { go = done; });
-    let held = 0;
-    const issue = globalThis.fetch;
-    t.network.answer = (path) => {
-      if (!path.startsWith('/auth/v1/verify') || held++) return null;
-      return wait.then(() => issue('https://server.test/auth/v1/verify', { body: JSON.stringify({ email: 'ana@example.test' }) }));
-    };
+    const held = t.hold('POST', '/auth/v1/verify');
     const changing = app.auth.confirmEmailChange(change).then(() => 'changed', (error: { code: string }) => error.code);
-    await until(() => held > 0, 'the code is on its way');
+    await until(() => held.count > 0, 'the code is on its way');
     await app.runtime.leave();
     if (next) await app.signIn(next);
-    go();
+    held.go();
     expect(await changing).toBe('not_signed_in');
     await tick(50);
+    expect(t.ended).toEqual(['ana', 'ana']); // the session she left, and the one that came too late
     expect([app.shows(), await t.signedInAs()]).toEqual([shows, next]);
+  });
+  it.each([[null, 'signedOut'], ['ben', 'ready ben']])('signs nobody in again when only the codes were asked for (meanwhile: %s)', async (next, shows) => {
+    const t = phone();
+    const app = await t.begin();
+    const held = t.hold('PUT', '/auth/v1/user');
+    const asking = app.auth.requestEmailChange('new@example.test');
+    await until(() => held.count > 0, 'the request is on its way');
+    await app.runtime.leave();
+    if (next) await app.signIn(next);
+    held.go();
+    await asking;
+    await tick(50);
+    expect([app.shows(), await t.signedInAs()]).toEqual([shows, next]);
+  });
+  it('does not sign out the other devices of the next person when the first try got lost', async () => {
+    const t = phone();
+    const app = await t.begin();
+    const held = t.hold('POST', '/auth/v1/logout?scope=others', () => Promise.reject(new TypeError('Network request failed')));
+    const changing = app.auth.confirmEmailChange({ ...change, newEmail: 'ana@example.test' });
+    await until(() => held.count > 0, 'the others are being signed out');
+    await app.runtime.leave();
+    await app.signIn('ben');
+    held.go();
+    await changing;
+    await tick(50);
+    expect(t.ended).toEqual(['ana']);
+    expect([app.shows(), await t.signedInAs()]).toEqual(['ready ben', 'ben']);
   });
   it('keeps the person signed in when nobody left', async () => {
     const t = phone();

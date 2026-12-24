@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 
 import { Client } from 'pg';
 
-import { createAuth, type AuthPort } from '@/data/auth';
+import { SESSION_KEY, createAuth, type AuthPort } from '@/data/auth';
 import { createSupabase } from '@/data/client';
 import { ChunkedStore } from '@/data/secureStore';
 import { TERMS_VERSION } from '@/domain/limits';
@@ -78,7 +78,7 @@ function phone() {
     },
   };
   const runtime = new Runtime({ ...parts.deps, auth: wired, now: Date.now });
-  return { ...parts, runtime, auth: wired, network, state: () => runtime.store.getState() };
+  return { ...parts, runtime, storage, auth: wired, network, state: () => runtime.store.getState() };
 }
 
 /** Birth month of someone who turned this age some months ago. */
@@ -431,6 +431,16 @@ async function grantConsent(guardian: Phone) {
     await gia.runtime.call((api) => api.childRelease(childId));
     await gia.runtime.refresh();
     expect(gia.state().session).toMatchObject({ state: 'suspended', children: [] });
+  });
+
+  it('keeps a renewed sign-in, and the one after it', async () => {
+    const mia = await newPerson('Mia');
+    const tokens = [await mia.storage.get(SESSION_KEY)];
+    for (let i = 0; i < 2; i++) {
+      expect(await mia.auth.refresh()).toBe(true);
+      tokens.push(await mia.storage.get(SESSION_KEY));
+    }
+    expect(new Set(tokens.map((raw) => (JSON.parse(raw!) as { refresh_token: string }).refresh_token)).size).toBe(3);
   });
 
   it('moves an account to another address with a code from each mailbox, and keeps the phone as it is', async () => {
