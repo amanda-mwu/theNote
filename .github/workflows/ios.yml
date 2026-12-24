@@ -138,7 +138,8 @@ jobs:
   # Apart from the build, on a Linux machine: no package of the build ever runs with a token that may write.
   publish:
     needs: simulator
-    if: ${{ !github.event.repository.private && !cancelled() }}
+    # `cancelled` also when GitHub had no Mac to give: then there is no report.
+    if: ${{ !github.event.repository.private && !cancelled() && needs.simulator.result != 'cancelled' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
