@@ -130,12 +130,23 @@ function WriteAnswer({ letter, now, firstSlot, initial }: WriteAnswerProps) {
     );
   };
 
+  // Stays in its place while the page behind it changes: see usePresence.
+  const confirm = (
+    <ConfirmDialog
+      visible={confirming} title={`Send your answer to ${name}?`} confirmLabel={`Send to ${name}`} cancelLabel="Not yet"
+      message="A question has one answer, so it can’t be changed afterwards." onConfirm={send} onCancel={() => setConfirming(false)}
+    />
+  );
+
   if (sending) {
     return (
-      <Sending
-        style={{ ...ANSWER_ENVELOPE, stationery }} what="answer" name={name} result={sending.result} onDone={back}
-        onSeeWaiting={() => router.replace(routes.sent)}
-      />
+      <>
+        <Sending
+          style={{ ...ANSWER_ENVELOPE, stationery }} what="answer" name={name} result={sending.result} onDone={back}
+          onSeeWaiting={() => router.replace(routes.sent)}
+        />
+        {confirm}
+      </>
     );
   }
 
@@ -148,39 +159,38 @@ function WriteAnswer({ letter, now, firstSlot, initial }: WriteAnswerProps) {
   if (reason) return <Redirect href={routes.letter(letter.id)} />;
 
   return (
-    <Screen
-      header={<Header title={`For ${name}`} onClose={leave} />}
-      footer={
-        <>
-          <Problem message={problem ? ERROR_TEXT[problem] : error} />
-          <Button label="Send my answer" icon="send" loading={busy} onPress={review} />
-        </>
-      }
-    >
-      <LetterText kind="question" body={letter.body} stationery={letter.stationery} caption={`${name} asks`} />
-      <WritingPaper
-        stationery={stationery} minHeight={200} limit={LIMITS.answer} label="Your answer" placeholder="Take all the time you need…"
-        value={body} editable={!busy}
-        onChangeText={(text) => {
-          setProblem(undefined);
-          clear();
-          setBody(text);
-          store(text, picked);
-        }}
-      />
-      <Section title="Paper">
-        <StationeryPicker
-          value={stationery}
-          onChange={(paper) => {
-            setPicked(paper);
-            store(body, paper);
+    <>
+      <Screen
+        header={<Header title={`For ${name}`} onClose={leave} />}
+        footer={
+          <>
+            <Problem message={problem ? ERROR_TEXT[problem] : error} />
+            <Button label="Send my answer" icon="send" loading={busy} onPress={review} />
+          </>
+        }
+      >
+        <LetterText kind="question" body={letter.body} stationery={letter.stationery} caption={`${name} asks`} />
+        <WritingPaper
+          stationery={stationery} minHeight={200} limit={LIMITS.answer} label="Your answer" placeholder="Take all the time you need…"
+          value={body} editable={!busy}
+          onChangeText={(text) => {
+            setProblem(undefined);
+            clear();
+            setBody(text);
+            store(text, picked);
           }}
         />
-      </Section>
-      <ConfirmDialog
-        visible={confirming} title={`Send your answer to ${name}?`} confirmLabel={`Send to ${name}`} cancelLabel="Not yet"
-        message="A question has one answer, so it can’t be changed afterwards." onConfirm={send} onCancel={() => setConfirming(false)}
-      />
-    </Screen>
+        <Section title="Paper">
+          <StationeryPicker
+            value={stationery}
+            onChange={(paper) => {
+              setPicked(paper);
+              store(body, paper);
+            }}
+          />
+        </Section>
+      </Screen>
+      {confirm}
+    </>
   );
 }

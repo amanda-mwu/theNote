@@ -139,44 +139,54 @@ function Compose({ account, initial, draftId, fresh = false }: ComposeProps) {
       return true;
     });
 
+  // Stays in its place while the envelope behind it makes way for the sending page: see usePresence.
+  const confirm = (
+    <ConfirmDialog
+      visible={sheet === 'confirm'} title={`Send this ${kind} to ${name}?`} confirmLabel={`Send to ${name}`} cancelLabel="Not yet"
+      message="Once it’s sent, it can’t be edited or unsent." onConfirm={send} onCancel={() => setSheet(null)}
+    >
+      {minor && firstLetter ? <SafetyPoints /> : null}
+    </ConfirmDialog>
+  );
+
   if (step === 'sending') {
     return (
-      <Sending
-        style={style} name={name} result={result} changing={busy} onDone={back} onChange={() => void takeBack()}
-        onAnother={() => router.replace(routes.write({ draft: newDraftId('note') }))}
-        onSeeWaiting={() => router.replace(routes.sent)}
-      />
+      <>
+        <Sending
+          style={style} name={name} result={result} changing={busy} onDone={back} onChange={() => void takeBack()}
+          onAnother={() => router.replace(routes.write({ draft: newDraftId('note') }))}
+          onSeeWaiting={() => router.replace(routes.sent)}
+        />
+        {confirm}
+      </>
     );
   }
 
   if (step === 'envelope') {
     return (
-      <FadeIn key="envelope" duration={motion.quick} style={styles.step}>
-        <Screen
-          header={<Header title={`For ${name}`} onBack={() => setStep('write')} />}
-          footer={
-            <>
-              <Problem message={paused ? ERROR_TEXT.sharing_paused : error} />
-              <Button label="Seal and send" icon="send" loading={busy} disabled={paused} onPress={() => setSheet('confirm')} />
-            </>
-          }
-        >
-          <EnvelopeChoices style={style} name={name} stamps={unlockedStamps(account)} onChange={(patch) => change({ style: { ...draft.style, ...patch } })} />
-          <Button variant="secondary" icon="envelopeOpen" label="Read it once more" onPress={() => setSheet('preview')} />
-          <Sheet visible={sheet === 'preview'} onClose={() => setSheet(null)} title={`What ${name} will see`}>
-            <LetterText
-              kind={kind} body={cleanText(body)} stationery={style.stationery} signature={account.profile.display_name}
-              caption={letterOpening(kind, account.profile.display_name, person?.display_name ?? name)}
-            />
-          </Sheet>
-          <ConfirmDialog
-            visible={sheet === 'confirm'} title={`Send this ${kind} to ${name}?`} confirmLabel={`Send to ${name}`} cancelLabel="Not yet"
-            message="Once it’s sent, it can’t be edited or unsent." onConfirm={send} onCancel={() => setSheet(null)}
+      <>
+        <FadeIn key="envelope" duration={motion.quick} style={styles.step}>
+          <Screen
+            header={<Header title={`For ${name}`} onBack={() => setStep('write')} />}
+            footer={
+              <>
+                <Problem message={paused ? ERROR_TEXT.sharing_paused : error} />
+                <Button label="Seal and send" icon="send" loading={busy} disabled={paused} onPress={() => setSheet('confirm')} />
+              </>
+            }
           >
-            {minor && firstLetter ? <SafetyPoints /> : null}
-          </ConfirmDialog>
-        </Screen>
-      </FadeIn>
+            <EnvelopeChoices style={style} name={name} stamps={unlockedStamps(account)} onChange={(patch) => change({ style: { ...draft.style, ...patch } })} />
+            <Button variant="secondary" icon="envelopeOpen" label="Read it once more" onPress={() => setSheet('preview')} />
+            <Sheet visible={sheet === 'preview'} onClose={() => setSheet(null)} title={`What ${name} will see`}>
+              <LetterText
+                kind={kind} body={cleanText(body)} stationery={style.stationery} signature={account.profile.display_name}
+                caption={letterOpening(kind, account.profile.display_name, person?.display_name ?? name)}
+              />
+            </Sheet>
+          </Screen>
+        </FadeIn>
+        {confirm}
+      </>
     );
   }
 

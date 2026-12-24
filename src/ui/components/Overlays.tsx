@@ -11,7 +11,11 @@ import { PrivacyCover } from './PrivacyCover';
 import { Tap } from './Tap';
 import { Text } from './Text';
 
-/** Keeps a modal mounted until its closing animation has ended. `p` goes 0 to 1. */
+/**
+ * Keeps a modal mounted until its closing animation has ended. `p` goes 0 to 1.
+ * Put `touch` on what can be tapped: a finger on a button that disappears is never seen to lift, and the app then ignores the
+ * next tap. For the same reason a page that changes on confirm keeps its dialog in place.
+ */
 function usePresence(visible: boolean) {
   const { motion, reducedMotion } = useTheme();
   const [mounted, setMounted] = useState(visible);
@@ -24,7 +28,8 @@ function usePresence(visible: boolean) {
       if (done && !visible) scheduleOnRN(setMounted, false);
     });
   }, [visible, mounted, p, motion, reducedMotion]);
-  return { mounted, p, reducedMotion };
+  const touch = { pointerEvents: visible ? 'box-none' : 'none' } as const;
+  return { mounted, p, reducedMotion, touch };
 }
 
 export interface SheetProps {
@@ -41,7 +46,7 @@ export interface SheetProps {
 export function Sheet({ visible, onClose, title, children, footer }: SheetProps) {
   const { colors, radii, shadows } = useTheme();
   const insets = useSafeAreaInsets();
-  const { mounted, p, reducedMotion } = usePresence(visible);
+  const { mounted, p, reducedMotion, touch } = usePresence(visible);
   const scrim = useAnimatedStyle(() => ({ opacity: p.value }));
   const panel = useAnimatedStyle(() => (reducedMotion
     ? { opacity: p.value, transform: [{ translateY: 0 }] }
@@ -49,10 +54,10 @@ export function Sheet({ visible, onClose, title, children, footer }: SheetProps)
   if (!mounted) return null;
   return (
     <Modal transparent visible animationType="none" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
-      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }, scrim]}>
+      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }, scrim, touch]}>
         <Pressable style={styles.fill} onPress={onClose} accessible={false} focusable={false} importantForAccessibility="no" />
       </Animated.View>
-      <KeyboardAvoidingView behavior="padding" style={styles.sheetWrap}>
+      <KeyboardAvoidingView behavior="padding" style={[styles.sheetWrap, touch]}>
         <Animated.View
           accessibilityViewIsModal
           style={[styles.sheet, { marginTop: insets.top + 24, paddingBottom: Math.max(insets.bottom, 16), backgroundColor: colors.background, borderTopLeftRadius: radii.sheet, borderTopRightRadius: radii.sheet, boxShadow: shadows.floating }, panel]}
@@ -90,22 +95,22 @@ export function ConfirmDialog({
   visible, title, message, confirmLabel, cancelLabel = 'Cancel', tone = 'default', loading = false, onConfirm, onCancel, children,
 }: ConfirmDialogProps) {
   const { colors, radii, shadows } = useTheme();
-  const { mounted, p, reducedMotion } = usePresence(visible);
+  const { mounted, p, reducedMotion, touch } = usePresence(visible);
   const scrim = useAnimatedStyle(() => ({ opacity: p.value }));
   const panel = useAnimatedStyle(() => ({ opacity: p.value, transform: [{ scale: reducedMotion ? 1 : 0.94 + p.value * 0.06 }] }));
   const cancel = () => { if (!loading) onCancel(); };
   if (!mounted) return null;
   return (
     <Modal transparent visible animationType="none" onRequestClose={cancel} statusBarTranslucent navigationBarTranslucent>
-      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }, scrim]}>
+      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }, scrim, touch]}>
         <Pressable style={styles.fill} onPress={cancel} accessible={false} focusable={false} importantForAccessibility="no" />
       </Animated.View>
-      <View style={styles.dialogWrap}>
+      <View style={[styles.dialogWrap, touch]}>
         <Animated.View
           accessibilityViewIsModal accessibilityRole="alert"
           style={[styles.dialog, { backgroundColor: colors.background, borderRadius: radii.lg, boxShadow: shadows.floating }, panel]}
         >
-          <ScrollView contentContainerStyle={styles.dialogBody}>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.dialogBody}>
             <Text variant="heading">{title}</Text>
             <Text tone="muted">{message}</Text>
             {children}
@@ -175,12 +180,12 @@ const toastIcon: Record<NonNullable<ToastOptions['tone']>, IconName> = { neutral
 function Toast({ toast, visible, onHide, bottomOffset }: { toast: ToastOptions; visible: boolean; onHide: () => void; bottomOffset: number }) {
   const { colors, radii, shadows } = useTheme();
   const insets = useSafeAreaInsets();
-  const { mounted, p, reducedMotion } = usePresence(visible);
+  const { mounted, p, reducedMotion, touch } = usePresence(visible);
   const slide = useAnimatedStyle(() => ({ opacity: p.value, transform: [{ translateY: reducedMotion ? 0 : (1 - p.value) * 24 }] }));
   if (!mounted) return null;
   const { action } = toast;
   return (
-    <View style={[styles.toastWrap, { bottom: insets.bottom + bottomOffset + 14 }]}>
+    <View style={[styles.toastWrap, touch, { bottom: insets.bottom + bottomOffset + 14 }]}>
       <Animated.View accessibilityLiveRegion="polite" style={[styles.toast, { backgroundColor: colors.ink, borderRadius: radii.md, boxShadow: shadows.floating }, slide]}>
         <Icon name={toastIcon[toast.tone ?? 'neutral']} color={colors.background} size={21} />
         <Text variant="label" color={colors.background} style={styles.toastText}>{toast.message}</Text>
@@ -196,17 +201,17 @@ function Toast({ toast, visible, onHide, bottomOffset }: { toast: ToastOptions; 
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  sheetWrap: { flex: 1, justifyContent: 'flex-end', alignItems: 'center', pointerEvents: 'box-none' },
+  sheetWrap: { flex: 1, justifyContent: 'flex-end', alignItems: 'center' },
   sheet: { width: '100%', maxWidth: MAX_CONTENT_WIDTH, flexShrink: 1 },
   sheetHead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 20, paddingRight: 8, paddingTop: 10 },
   sheetScroll: { flexGrow: 0, flexShrink: 1 },
   sheetBody: { paddingHorizontal: 20, paddingTop: 6, paddingBottom: 12, gap: 14 },
   sheetFoot: { paddingHorizontal: 20, paddingTop: 10, gap: 8 },
-  dialogWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, pointerEvents: 'box-none' },
+  dialogWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   dialog: { width: '100%', maxWidth: 400, maxHeight: '100%', overflow: 'hidden' },
   dialogBody: { padding: 22, gap: 10 },
   dialogButtons: { gap: 4, marginTop: 10 },
-  toastWrap: { position: 'absolute', left: 14, right: 14, alignItems: 'center', pointerEvents: 'box-none' },
+  toastWrap: { position: 'absolute', left: 14, right: 14, alignItems: 'center' },
   toast: { width: '100%', maxWidth: 480, minHeight: 56, paddingLeft: 16, paddingRight: 4, paddingVertical: 4, flexDirection: 'row', alignItems: 'center', gap: 11 },
   toastText: { flex: 1, paddingVertical: 8 },
   toastAction: { minHeight: 48, minWidth: 48, paddingHorizontal: 12, justifyContent: 'center', borderRadius: 10 },

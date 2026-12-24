@@ -1,4 +1,4 @@
-import { params, router } from './natives';
+import { holdAnimations, params, router } from './natives';
 
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 
@@ -10,7 +10,7 @@ import { setAppForTests } from '@/state/app';
 
 import { BEN, tick } from '../../data/helpers';
 import { show } from '../people/render';
-import { tapTwice } from '../start/render';
+import { takesTouch, tapTwice } from '../start/render';
 
 const WORDS = 'You make Mondays better.';
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
@@ -52,6 +52,20 @@ it('sends once when "Send" is tapped twice, and claims success only when the ser
   expect(await screen.findByText('Tucked away for Ben.')).toBeOnTheScreen();
   expect(t.server.accepted).toHaveLength(1);
   expect(await drafts(t)).toEqual([]);
+});
+
+/** A finger on a button that is taken away is never seen to lift, and the app then ignores the next tap. */
+it('lets the dialog close over the sending page and takes no more taps in it', async () => {
+  await readyToSend();
+  const end = holdAnimations();
+  const still = button('Send to Ben');
+  expect(takesTouch(still)).toBe(true);
+  await press('Send to Ben');
+  expect(screen.queryByText('Seal and send')).toBeNull(); // the page behind it has changed
+  expect(button('Send to Ben')).toBe(still);
+  expect(takesTouch(still)).toBe(false);
+  await act(async () => end());
+  expect(screen.queryByRole('button', { name: 'Send to Ben' })).toBeNull();
 });
 
 it('says that the letter waits when the server cannot be reached', async () => {

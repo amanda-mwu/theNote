@@ -1,5 +1,6 @@
 import { act, render as renderTree, screen as shown } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
+import { StyleSheet, type ViewStyle } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ToastProvider } from '@/ui/components';
@@ -36,6 +37,14 @@ export async function tapTwice(name: string) {
     tap(event);
     tap(event);
   });
+}
+
+/** Whether a finger on it reaches it: nothing around it turns touches away. */
+export function takesTouch(element: ReturnType<typeof shown.getByRole>): boolean {
+  for (let at: typeof element | null = element; at; at = at.parent) {
+    if (StyleSheet.flatten(at.props.style as ViewStyle | undefined)?.pointerEvents === 'none') return false;
+  }
+  return true;
 }
 
 /** One screen for the runtime that the test has set up itself. */

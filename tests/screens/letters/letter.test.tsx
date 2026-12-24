@@ -12,7 +12,7 @@ import { setAppForTests } from '@/state/app';
 
 import { ANA, makeLetter, tick } from '../../data/helpers';
 import { press, show } from '../people/render';
-import { said, tapTwice } from '../start/render';
+import { said, takesTouch, tapTwice } from '../start/render';
 
 const OPENED = '2026-12-05T00:00:00Z';
 
@@ -138,6 +138,19 @@ describe('an answer', () => {
     expect(router.back).not.toHaveBeenCalled();
     await press('Done');
     expect(router.back).toHaveBeenCalledTimes(1);
+  });
+  it('lets the dialog close over the sending page and takes no more taps in it', async () => {
+    await open(<Answer />, question());
+    await write();
+    const end = holdAnimations();
+    const still = screen.getByRole('button', { name: 'Send to Ben' });
+    expect(takesTouch(still)).toBe(true);
+    await press('Send to Ben');
+    expect(screen.queryByLabelText('Your answer')).toBeNull(); // the page behind it has changed
+    expect(screen.getByRole('button', { name: 'Send to Ben' })).toBe(still);
+    expect(takesTouch(still)).toBe(false);
+    await act(async () => end());
+    expect(screen.queryByRole('button', { name: 'Send to Ben' })).toBeNull();
   });
   it('stays on the screen when it is refused', async () => {
     const t = await open(<Answer />, question());
