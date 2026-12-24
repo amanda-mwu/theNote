@@ -75,7 +75,8 @@ export const actions = {
   async confirmEmailChange(change: EmailChange): Promise<{ othersSignedOut: boolean }> {
     const runtime = app();
     const { user, othersSignedOut } = await runtime.auth.confirmEmailChange(change);
-    await runtime.signedIn(user);
+    // Somebody may have signed out while the other devices were being told.
+    if ((await runtime.auth.current())?.id === user.id) await runtime.signedIn(user);
     return { othersSignedOut };
   },
   /** Signed out, mailbox gone. Ends the same way whether the recovery code is right or not; `invalid_code`: it is not a complete one. */

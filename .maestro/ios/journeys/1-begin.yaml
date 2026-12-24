@@ -34,6 +34,12 @@ name: 1-begin
 - tapOn: "I have a code"
 - tapOn: { text: "Invitation code", index: 1 }
 - inputText: ${output.ben}
+# A busy Mac sometimes loses keys of the test tool. Then it types once more, as a person would who sees that something is missing.
+- runFlow:
+    when: { notVisible: "${output.ben}" }
+    commands:
+      - eraseText: 30
+      - inputText: ${output.ben}
 - pressKey: Enter
 - extendedWaitUntil: { visible: "Connect with the person who gave you this code\\?", timeout: 10000 }
 - tapOn: "Send request"

@@ -311,64 +311,6 @@ describe('signing in with a code', () => {
     expect(await port.current()).toEqual({ id: ANA, email: 'a@b.co' });
     expect(await codeOf(port.rpcFor(ANA)('my_status'))).toBe('offline');
   });
-  describe('a sign-out', () => {
-    const session = (id: string) => JSON.stringify({ user: { id, email: 'a@b.co' } });
-    const signedIn = () => {
-      const t = setup();
-      t.storage.values.set(SESSION_KEY, session(ANA));
-      return { ...t, signOut: Object.assign(t.auth, { signOut: jest.fn(async () => ({ error: null })) }).signOut };
-    };
-    it('counts from its first moment, also after the app was ended in the middle', async () => {
-      const { port, storage, auth } = signedIn();
-      await port.markLeaving(ANA);
-      expect(await port.current()).toBeNull();
-      const next = createAuth({ auth } as unknown as AppClient, storage);
-      expect(await next.current()).toBeNull();
-      await next.signOut();
-      expect([...storage.values.keys()]).toEqual([]);
-    });
-    it('also ends a session whose token was renewed at that moment', async () => {
-      const { port, storage, signOut } = signedIn();
-      await port.markLeaving(ANA);
-      signOut.mockImplementation(async () => {
-        storage.values.set(SESSION_KEY, session(ANA) + ' ');
-        return { error: null };
-      });
-      await port.signOut();
-      expect([...storage.values.keys()]).toEqual([]);
-    });
-    it('stays marked when the session could not be deleted', async () => {
-      const { port, storage } = signedIn();
-      await port.markLeaving(ANA);
-      const remove = storage.remove;
-      storage.remove = async () => { throw new Error('keychain locked'); };
-      await port.signOut().catch(() => undefined);
-      storage.remove = remove;
-      expect(storage.values.has(SESSION_KEY)).toBe(true);
-      expect(await port.current()).toBeNull();
-    });
-    it.each([['somebody else', BEN], ['the same person', ANA]])('does not touch %s signing in while it goes on', async (_, id) => {
-      const { port, storage, auth, signOut } = signedIn();
-      await port.markLeaving(ANA);
-      let answer = () => {};
-      signOut.mockImplementation(async () => {
-        storage.values.delete(SESSION_KEY);
-        await new Promise<void>((done) => { answer = done; });
-        return { error: null };
-      });
-      const leaving = port.signOut();
-      await new Promise((done) => setTimeout(done, 5));
-      auth.verifyOtp.mockImplementation(async () => {
-        storage.values.set(SESSION_KEY, session(id) + ' ');
-        return { data: { user: { id, email: 'a@b.co' } }, error: null };
-      });
-      await port.verifyCode('a@b.co', '12345678');
-      expect((await port.current())?.id).toBe(id);
-      answer();
-      await leaving;
-      expect((await port.current())?.id).toBe(id);
-    });
-  });
   it('never calls the server for one account with the session of another', async () => {
     const { auth, port, rpc } = setup();
     auth.getSession.mockResolvedValue({ data: { session: { user: { id: BEN }, access_token: 't' } }, error: null });
@@ -409,7 +351,7 @@ describe('changing the address', () => {
       }),
       signOut: jest.fn(async () => ({ error: failWith.signOut?.shift() ?? null })),
     };
-    const port = createAuth({ auth } as unknown as AppClient, storage);
+    const port = createAuth({ auth, temporary: () => ({ auth }) } as unknown as AppClient, storage);
     const confirm = (oldCode: string, newCode: string) => port.confirmEmailChange({ newEmail: ' New@b.co', oldCode, newCode });
     return { auth, port, confirm, server };
   };

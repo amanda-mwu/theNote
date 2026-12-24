@@ -101,6 +101,20 @@ it('changes the address without touching what is on the phone', async () => {
   expect(t.auth.requests.at(-1)).toMatchObject({ email: 'new@example.test' });
 });
 
+it('does not open an account again that was left while its address changed', async () => {
+  const t = await setup();
+  const confirm = t.auth.confirmEmailChange;
+  t.auth.confirmEmailChange = async (change) => {
+    const changed = await confirm(change);
+    await t.runtime.leave();
+    t.auth.signIn({ id: BEN, email: 'ben@example.test' });
+    await until(() => t.state().session.state === 'ready', 'Ben is in');
+    return changed;
+  };
+  await actions.confirmEmailChange({ newEmail: 'new@example.test', oldCode: '11111111', newCode: '22222222' });
+  expect(t.state().session).toMatchObject({ state: 'ready', userId: BEN });
+});
+
 describe('when this version is too old for the server', () => {
   const old = async (minVersion: string | undefined) => {
     const t = await setup();

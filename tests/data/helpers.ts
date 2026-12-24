@@ -277,22 +277,19 @@ export class FakeAuth implements AuthPort {
   readonly requests: { email: string; request: unknown }[] = [];
   private readonly listeners = new Set<(user: AuthUser | null) => void>();
   constructor(private readonly server: FakeServer) {}
-  leaving: string | null = null;
-  current = async () => (this.user?.id === this.leaving ? null : this.user);
+  current = async () => this.user;
   subscribe(listener: (user: AuthUser | null) => void) {
     this.listeners.add(listener);
     return () => void this.listeners.delete(listener);
   }
   signIn(user: AuthUser) {
     this.user = user;
-    this.leaving = null;
     this.sessionValid = true;
     for (const listener of this.listeners) listener(user);
   }
   requestCode = async (email: string, request: unknown) => void this.requests.push({ email, request });
   verifyCode = async (email: string): Promise<AuthUser> => {
     this.user = { id: email.startsWith('ben') ? BEN : ANA, email };
-    this.leaving = null;
     return this.user;
   };
   requestEmailChange = async (newEmail: string) => void this.requests.push({ email: newEmail, request: 'change' });
@@ -310,8 +307,7 @@ export class FakeAuth implements AuthPort {
     return { moved: true, codeSent: true };
   };
   refresh = async () => this.sessionValid;
-  markLeaving = async (userId: string) => void (this.leaving = userId);
-  signOut = async () => void (this.user = this.leaving = null);
+  signOut = async () => void (this.user = null);
   setActive = () => undefined;
   rpcFor(userId: string): Rpc {
     const rpc = this.server.rpcFor(userId);

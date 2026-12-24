@@ -1,3 +1,5 @@
+import type { Session, SupabaseClient } from '@supabase/supabase-js';
+
 import { CODE_ALPHABET, RECOVERY_CODE_LENGTH } from '@/domain/catalog';
 import { AppError, isTemporary, type ErrorCode } from '@/domain/errors';
 import { EMAIL_CODE_LENGTH } from '@/domain/limits';
@@ -6,6 +8,7 @@ import type { AgeBand } from '@/domain/types';
 
 import type { Rpc } from './api';
 import type { AppClient } from './client';
+import { Mutex } from './mutex';
 import type { KeyValue } from './secureStore';
 import { toErrorCode } from './serverErrors';
 
@@ -62,11 +65,9 @@ export interface AuthPort {
   /** Asks for a new access token; false when the server refuses the session. */
   refresh(): Promise<boolean>;
   /**
-   * Call before anything else when an account is left. From then on `current` answers null, even if the app is ended before `signOut`
-   * is done. The next launch then finds nobody signed in and calls `signOut` again.
+   * Takes the session off this device. Needs no connection and is quick, so call it first when an account is left: whatever is cut off
+   * after that, the next launch finds nobody signed in. The server is told afterwards, when possible.
    */
-  markLeaving(userId: string): Promise<void>;
-  /** Ends the session on this device even without a connection, and on the server when possible. */
   signOut(): Promise<void>;
   /** Keeps the token fresh only while the app is in use. */
   setActive(active: boolean): void;
@@ -75,8 +76,6 @@ export interface AuthPort {
 }
 
 export const SESSION_KEY = 'thenote.session';
-/** The account that is being signed out. */
-const LEAVING_KEY = 'thenote.leaving';
 
 /** Seconds to wait before offering "send a new code". The server enforces a similar pause. */
 export const RESEND_SECONDS = 60;
@@ -154,6 +153,8 @@ export interface AuthOptions {
 
 export function createAuth(client: AppClient, storage: KeyValue, { reviewEmail = '', captcha }: AuthOptions = {}): AuthPort {
   const { auth } = client;
+  /** For replacing or deleting the stored session, so that nobody can sign out between the look and the write. */
+  const stored = new Mutex();
   const check = async () => (captcha ? { captchaToken: await captcha() } : {});
   // Store reviewers cannot read our mail. For this one address the "code" is the account's password.
   const isReviewer = (email: string) => reviewEmail !== '' && sameEmail(email, reviewEmail);
@@ -169,13 +170,32 @@ export function createAuth(client: AppClient, storage: KeyValue, { reviewEmail =
   }
 
   /** Also ends the session that this device had before the change. */
-  async function emailChanged(user: AuthUser): Promise<EmailChanged> {
-    const signOutOthers = async () => !(await auth.signOut({ scope: 'others' })).error;
+  async function emailChanged(user: AuthUser, from: SupabaseClient = client): Promise<EmailChanged> {
+    const signOutOthers = async () => !(await from.auth.signOut({ scope: 'others' })).error;
     return { user, othersSignedOut: (await signOutOthers()) || (await signOutOthers()) };
   }
 
-  /** Whose session is on this device, also while it is being signed out. */
-  async function stored(): Promise<AuthUser | null> {
+  /** The session after a change of address. An answer that comes after signing out must not sign anybody in again. */
+  async function adopt(session: Session, userId: string, from: SupabaseClient): Promise<void> {
+    const taken = await stored.run(async () => {
+      if ((await current())?.id !== userId) return false;
+      await storage.set(SESSION_KEY, JSON.stringify(session));
+      return true;
+    });
+    if (taken) return;
+    void from.auth.signOut({ scope: 'local' }).catch(() => undefined);
+    throw new AppError('not_signed_in');
+  }
+
+  /** Tells the server about a session that is no longer on this device. In a client of its own: somebody else may be signed in by now. */
+  async function revoke(raw: string): Promise<void> {
+    const { access_token, refresh_token } = JSON.parse(raw) as Session;
+    const old = client.temporary();
+    const { error } = await old.auth.setSession({ access_token, refresh_token });
+    if (!error) await old.auth.signOut({ scope: 'local' });
+  }
+
+  async function current(): Promise<AuthUser | null> {
     // Read directly: `getSession` reports "no session" when an expired token cannot be refreshed
     // offline, which must not look like being signed out.
     const raw = await storage.get(SESSION_KEY);
@@ -186,11 +206,6 @@ export function createAuth(client: AppClient, storage: KeyValue, { reviewEmail =
     } catch {
       return null;
     }
-  }
-
-  async function current(): Promise<AuthUser | null> {
-    const user = await stored();
-    return user && (await storage.get(LEAVING_KEY)) === user.id ? null : user;
   }
 
   return {
@@ -228,8 +243,6 @@ export function createAuth(client: AppClient, storage: KeyValue, { reviewEmail =
       }
       if (result.error) throw new AppError(codeVerifyError(result.error));
       if (!result.data.user) throw new AppError('unknown');
-      // A sign-out that is still going on, or was interrupted, does not concern this new session.
-      await storage.remove(LEAVING_KEY);
       return { id: result.data.user.id, email: result.data.user.email ?? '' };
     },
 
@@ -250,10 +263,14 @@ export function createAuth(client: AppClient, storage: KeyValue, { reviewEmail =
       if (before.email === email) return emailChanged(before);
       const codes = [[before.email, mailedCode(oldCode)], [email, mailedCode(newCode)]] as const;
       let problem: ErrorCode | null = null;
+      const own = client.temporary();
       // Always both: the server takes each code once, and an earlier try may have used up one of them.
       for (const [address, token] of codes) {
-        const { data, error } = await auth.verifyOtp({ email: address, token, type: 'email_change' });
-        if (data.session) return emailChanged({ id: data.session.user.id, email });
+        const { data, error } = await own.auth.verifyOtp({ email: address, token, type: 'email_change' });
+        if (data.session) {
+          await adopt(data.session, before.id, own);
+          return emailChanged({ id: before.id, email }, own);
+        }
         if (error && (problem === null || problem === 'wrong_code')) problem = codeVerifyError(error);
       }
       if (problem === 'wrong_code') {
@@ -311,18 +328,15 @@ export function createAuth(client: AppClient, storage: KeyValue, { reviewEmail =
       throw new AppError('unknown');
     },
 
-    markLeaving: (userId) => storage.set(LEAVING_KEY, userId),
-
     async signOut() {
-      const before = await storage.get(SESSION_KEY).catch(() => null);
-      // Removes the session here and then tells the server. Either may take a while: a token that is over is renewed first.
-      await auth.signOut({ scope: 'local' }).catch(() => undefined);
-      // In case that failed, or the token was renewed just then. Somebody may have signed in meanwhile, which takes the mark away; leave
-      // their session alone.
-      const left = await storage.get(SESSION_KEY);
-      const leaving = await storage.get(LEAVING_KEY);
-      if (left !== null && (left === before || (await stored())?.id === leaving)) await storage.remove(SESSION_KEY);
-      if (leaving !== null) await storage.remove(LEAVING_KEY);
+      // Not with the library's own sign-out: it may renew the token first, for half a minute, and then ends whatever session is there by then.
+      const ended = await stored.run(async () => {
+        const raw = await storage.get(SESSION_KEY).catch(() => null);
+        // Also when nothing can be read: parts of it may be left. The second try is for a storage that was busy.
+        await storage.remove(SESSION_KEY).catch(() => storage.remove(SESSION_KEY));
+        return raw;
+      });
+      if (ended !== null) void revoke(ended).catch(() => undefined);
     },
 
     setActive(active) {
