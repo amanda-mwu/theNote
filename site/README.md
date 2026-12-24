@@ -1,7 +1,12 @@
 # Website
 
-Seven static pages and one stylesheet. No scripts, trackers or outside requests. Open `index.html` to preview; upload the
-folder to any static host to publish.
+Eight static pages, one stylesheet and one script. No trackers or outside requests.
+
+`invite.html` is where an invitation leads: `invite.html#CODE`. Browsers never send the part after the `#`, so the host does not learn the
+code; only `invite.js` reads it, on the phone. The app uses this page once `EXPO_PUBLIC_SITE_URL` is a public https address. No other page
+needs a script.
+
+Open `index.html` to preview; upload the folder to any static host to publish.
 
 ## Only the owner can supply
 Search for `OWNER TO CONFIRM`. Do not publish while any remain.

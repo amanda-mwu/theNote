@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en-US">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>An invitation to The Note</title>
+<meta name="description" content="An invitation to The Note">
+<meta property="og:title" content="An invitation to The Note">
+<meta property="og:description" content="A quiet place to leave each other notes and questions.">
+<link rel="stylesheet" href="style.css">
+<script src="invite.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="wrap">
+<a class="brand" href="index.html">The Note</a>
+<nav aria-label="Main"><a href="guidelines.html">Guidelines</a><a href="child-safety.html">Child safety</a><a href="support.html">Support</a></nav>
+</div></header>
+<main id="main" class="wrap invite">
+<svg class="envelope" viewBox="0 0 240 160" aria-hidden="true" focusable="false">
+<rect class="body" x="6" y="10" width="228" height="144" rx="12" stroke-width="3"/>
+<path class="flap" d="M8 18 L120 96 L232 18 Q230 10 222 10 L18 10 Q10 10 8 18 Z" stroke-width="3" stroke-linejoin="round"/>
+<circle class="seal" cx="120" cy="92" r="20"/>
+<path class="mark" d="M120 102 C106 93 109 82 116 83 Q119 84 120 87 Q121 84 124 83 C131 82 134 93 120 102 Z"/>
+</svg>
+<div class="center">
+<h1>Someone invited you to The Note.</h1>
+<p class="lead">A quiet place to leave each other notes and questions.</p>
+</div>
+
+<!-- What stands here without a script, and for a link without a good code. invite.js turns it around. -->
+<div id="incomplete" class="note butter">
+<p><strong>This link isn’t complete.</strong></p>
+<p>Ask the person for the code itself. It has 10 letters and numbers.</p>
+</div>
+
+<div id="card" class="note center" hidden>
+<h2>Your code</h2>
+<p id="code" class="code"></p>
+<button id="copy" class="button" type="button">Copy code</button>
+<p id="said" role="status"></p>
+</div>
+
+<h2>You have the app</h2>
+<a id="open" class="button first" hidden>Open in The Note</a>
+<p id="computer" hidden>The Note is a phone app. Open this link on your phone, or type the code there.</p>
+<p><span id="nothing" hidden>Nothing happened? </span>In the app, open People, tap “Add someone”, choose “I have a code” and type it in.</p>
+
+<h2>You don’t have it yet</h2>
+<p>Ask the person who invited you for the app. Make an account, then come back to this page. The code works once, for 7 days.</p>
+
+<div class="note lavender">
+<p>Only use a code from someone you know in real life. If you’re under 18 and not sure, ask an adult you trust.</p>
+</div>
+
+<p class="small">This page doesn’t send your code to us.</p>
+</main>
+<footer><div class="wrap"><nav aria-label="More"><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="guidelines.html">Guidelines</a><a href="child-safety.html">Child safety</a><a href="support.html">Support</a><a href="delete-account.html">Delete account</a></nav></div></footer>
+</body>
+</html>
