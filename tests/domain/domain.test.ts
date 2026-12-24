@@ -42,6 +42,26 @@ describe('text rules', () => {
     expect(cleanText('a\u0000b\uD83Cc\uDF37d 🌷')).toBe('abcd 🌷');
     expect(checkText('\u0000', 10)).toBe('empty_text');
   });
+  it('takes out control characters and keeps every way to write', () => {
+    expect(cleanText('a\u0007b\u001b[31mc\u007f\u009f\ufffcd\r\n\te')).toBe('ab[31mcd\r\n\te');
+    expect(cleanText('one\u000btwo\u0085three')).toBe('one\ntwo\nthree');
+    for (const text of ['Grüße, José!', 'Привет, как дела?', 'שלום עליכם', 'می\u200cخواهم', 'नमस्ते दुनिया', '今日はいい天気ですね。', '안녕하세요', 'สวัสดีครับ',
+      '👩\u200d👩\u200d👧 ❤\ufe0f 🏴\u{e0067}\u{e0062}\u{e0065}\u{e006e}\u{e0067}\u{e007f}', '\u200fمرحبا (abc)\u200e', 'x = 5; // <b>not html</b> & "quoted"']) {
+      expect(cleanText(text)).toBe(text.normalize('NFC'));
+      expect(checkText(text, 100)).toBeNull();
+    }
+  });
+  it.each([
+    ['data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==', 'text_only'],
+    ['look: DATA:Image/JPEG;base64,\n/9j/4AAQSkZJRgABAQAAAQ', 'text_only'],
+    ['data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D', 'text_only'],
+    ['data:audio/mpeg;name=a.mp3;base64,SUQzBAAAAAAAI1RTU0UAAAA', 'text_only'],
+    ['I lost my data: all of it, really everything.', null],
+    ['Data:image/png is how such an address starts.', null],
+    ['data:text/plain,hello', null],
+    ['data:image/png;base64, is what the browser shows', null],
+    ['https://example.org/a/very/long/address?with=parameters,and-commas-in-it', null],
+  ])('%s: %s', (text, expected) => expect(checkText(text, 1500)).toBe(expected));
   it('rejects empty and long text at the exact limit', () => {
     expect(checkText(' \n ', 10)).toBe('empty_text');
     expect(checkText('🌷'.repeat(LIMITS.question), LIMITS.question)).toBeNull();

@@ -6,7 +6,7 @@ import { Illustration, type IllustrationId } from '@/art';
 import { useAge } from '@/data';
 import { usePendingInvite } from '@/features/people/pendingInvite';
 import { setStartFlow } from '@/features/start/flow';
-import { Button, FadeIn, Screen, Text } from '@/ui/components';
+import { Button, FadeIn, Screen, Text, useAnnounceChange } from '@/ui/components';
 import { routes } from '@/ui/routes';
 import { useTheme } from '@/ui/theme';
 import { useHardwareBack } from '@/ui/useHardwareBack';
@@ -32,6 +32,7 @@ export default function Welcome() {
   const invited = usePendingInvite() !== null;
   const [index, setIndex] = useState(0);
   const page = invited ? INVITED : PAGES[index]!;
+  useAnnounceChange(`${page.title} ${page.text}`);
   const last = invited || index === PAGES.length - 1;
 
   const turn = (by: 1 | -1) => setIndex((now) => Math.min(PAGES.length - 1, Math.max(0, now + by)));

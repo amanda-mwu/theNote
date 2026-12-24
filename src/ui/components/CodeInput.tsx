@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { AccessibilityInfo, Platform, StyleSheet, TextInput, View } from 'react-native';
+import { Platform, StyleSheet, TextInput, View } from 'react-native';
 import { Icon } from '../../art';
 import { EMAIL_CODE_LENGTH } from '../../domain/limits';
 import { useTheme } from '../theme';
+import { useAnnounce } from './announce';
 import { Text } from './Text';
 
 export interface CodeInputProps {
@@ -30,9 +31,7 @@ export function CodeInput({
 }: CodeInputProps) {
   const { colors, radii, fonts } = useTheme();
   const [focused, setFocused] = useState(false);
-  useEffect(() => {
-    if (error && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(error);
-  }, [error]);
+  useAnnounce(error);
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const wasDisabled = useRef(false);
   useEffect(() => {

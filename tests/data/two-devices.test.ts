@@ -201,6 +201,8 @@ describe('letters that wait', () => {
 it('signing out at any moment of opening the account leaves nothing on the screen', async () => {
   const shownAfter: number[] = [];
   let opened = false;
+  // Everything here is promises. This lets them all finish, without the 120 × 2 timers that took most of the 5 seconds a test has.
+  const settled = () => new Promise<void>((resolve) => setImmediate(resolve));
   // One step further each time, until the account was open before the person left.
   for (let steps = 0; !opened; steps += 1) {
     if (steps > 1_000) throw new Error('the account never opened');
@@ -208,7 +210,7 @@ it('signing out at any moment of opening the account leaves nothing on the scree
     t.server.add(ANA, 'adult', [makeLetter()]);
     await t.runtime.start();
     t.auth.signIn({ id: ANA, email: 'ana@example.test' });
-    await until(() => t.state().session.state === 'ready');
+    while (t.state().session.state !== 'ready') await settled();
     await t.runtime.scope().sync();
     const again = t.restart();
     const opening = again.start().catch(() => undefined);
@@ -216,7 +218,7 @@ it('signing out at any moment of opening the account leaves nothing on the scree
     opened = again.store.getState().session.state === 'ready';
     const leaving = again.leave();
     await Promise.all([opening, leaving]);
-    await tick(5);
+    await settled();
     const { session, scope, account } = again.store.getState();
     if (session.state !== 'signedOut' || scope || account) shownAfter.push(steps);
   }

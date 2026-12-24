@@ -1,11 +1,11 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
-
-import { AppError, type ErrorCode } from '@/domain/errors';
+import { CODE_ALPHABET, RECOVERY_CODE_LENGTH } from '@/domain/catalog';
+import { AppError, isTemporary, type ErrorCode } from '@/domain/errors';
 import { EMAIL_CODE_LENGTH } from '@/domain/limits';
 import { cleanEmail, isEmail, sameEmail } from '@/domain/text';
 import type { AgeBand } from '@/domain/types';
 
 import type { Rpc } from './api';
+import type { AppClient } from './client';
 import type { KeyValue } from './secureStore';
 import { toErrorCode } from './serverErrors';
 
@@ -23,6 +23,15 @@ export interface EmailChanged {
   othersSignedOut: boolean;
 }
 
+/** The code from the person's own keeping and the one that was mailed to the new address. */
+export interface Recovery { recoveryCode: string; newEmail: string; mailedCode: string }
+
+/**
+ * `codeSent` false: ask for the sign-in code with `requestCode`. `moved: 'unknown'`: an answer was lost and the server cannot say any more
+ * whether it was "done" or a refusal. Claim nothing; `requestCode` for the new address brings a mail only if the account is there.
+ */
+export type Recovered = { moved: true; codeSent: boolean } | { moved: 'unknown' };
+
 export interface AuthPort {
   /** Who is signed in according to this device. Needs no network and does not refresh. */
   current(): Promise<AuthUser | null>;
@@ -38,6 +47,18 @@ export interface AuthPort {
   requestEmailChange(newEmail: string): Promise<void>;
   /** Nothing changes until both codes are right. Then this device stays signed in and all others are signed out. */
   confirmEmailChange(change: EmailChange): Promise<EmailChanged>;
+  /**
+   * For somebody whose mailbox is gone, signed out. Mails a code to the new address if the recovery code is right, and
+   * succeeds in the same way if it is not. `invalid_code` only when it cannot be a recovery code at all.
+   */
+  requestRecovery(recoveryCode: string, newEmail: string): Promise<void>;
+  /**
+   * Moves the account to the new address and signs out every device. Nobody is signed in afterwards: a second code is on its way
+   * to the new address, for `verifyCode`; see `Recovered` for the two cases without one.
+   * After a temporary error the same call goes on where it stopped, and after `wrong_code` the mailed code can be typed again.
+   * After any other error start again with `requestRecovery`.
+   */
+  finishRecovery(recovery: Recovery): Promise<Recovered>;
   /** Asks for a new access token; false when the server refuses the session. */
   refresh(): Promise<boolean>;
   /** Ends the session on this device even without a connection, and on the server when possible. */
@@ -97,17 +118,48 @@ function mailedCode(typed: string): string {
   return digits;
 }
 
+const RECOVERY_CODE = new RegExp(`^[${CODE_ALPHABET}]{${RECOVERY_CODE_LENGTH}}$`);
+/** People copy it from paper, in groups and in small letters. */
+function recoveryCodeOf(typed: string): string {
+  const code = typed.toUpperCase().replace(/[^0-9A-Z]/g, '');
+  if (!RECOVERY_CODE.test(code)) throw new AppError('invalid_code');
+  return code;
+}
+
+const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+/** For two seconds after an account has moved, the server refuses everything about it that comes from the auth service. */
+const MOVED_PAUSE_MS = 2_500;
+
+/** Two calls waited for each other and the database undid this one completely (40P01), so the same call again is safe. */
+async function unlessUndone<T extends { error: { code?: string } | null }>(call: () => PromiseLike<T>): Promise<T> {
+  for (let repeats = 0; ; repeats++) {
+    const reply = await call();
+    if (reply.error?.code !== '40P01' || repeats === 2) return reply;
+    await pause(50 + Math.random() * 200);
+  }
+}
+
 export interface AuthOptions {
   reviewEmail?: string;
   /** A fresh token for one request; rejects with `check_failed`. Leave out when Auth asks for none. */
   captcha?: () => Promise<string>;
 }
 
-export function createAuth(client: SupabaseClient, storage: KeyValue, { reviewEmail = '', captcha }: AuthOptions = {}): AuthPort {
+export function createAuth(client: AppClient, storage: KeyValue, { reviewEmail = '', captcha }: AuthOptions = {}): AuthPort {
   const { auth } = client;
   const check = async () => (captcha ? { captchaToken: await captcha() } : {});
   // Store reviewers cannot read our mail. For this one address the "code" is the account's password.
   const isReviewer = (email: string) => reviewEmail !== '' && sameEmail(email, reviewEmail);
+
+  // The sign-up for the new address, in memory only: the app must never take it for an account that signed in.
+  let recovering: { email: string; client: ReturnType<AppClient['temporary']>; verified: boolean; uncertain: boolean } | null = null;
+
+  async function askForCode(email: string, options: object): Promise<void> {
+    const token = await check();
+    const { error } = await auth.signInWithOtp({ email, options: { ...options, ...token } });
+    const code = error && codeRequestError(error);
+    if (code) throw new AppError(code);
+  }
 
   /** Also ends the session that this device had before the change. */
   async function emailChanged(user: AuthUser): Promise<EmailChanged> {
@@ -145,16 +197,9 @@ export function createAuth(client: SupabaseClient, storage: KeyValue, { reviewEm
       const email = cleanEmail(address);
       if (!isEmail(email)) throw new AppError('invalid_input');
       if (isReviewer(email)) return;
-      const token = await check();
-      const { error } = await auth.signInWithOtp({
-        email,
-        options:
-          request.purpose === 'signUp'
-            ? { shouldCreateUser: true, data: { age_band: request.ageBand }, ...token }
-            : { shouldCreateUser: false, ...token },
-      });
-      const code = error && codeRequestError(error);
-      if (code) throw new AppError(code);
+      await askForCode(email, request.purpose === 'signUp'
+        ? { shouldCreateUser: true, data: { age_band: request.ageBand } }
+        : { shouldCreateUser: false });
     },
 
     async verifyCode(address, typed) {
@@ -203,6 +248,45 @@ export function createAuth(client: SupabaseClient, storage: KeyValue, { reviewEm
       throw new AppError(problem ?? 'unknown');
     },
 
+    async requestRecovery(typed, address) {
+      const email = cleanEmail(address);
+      if (!isEmail(email)) throw new AppError('invalid_input');
+      const code = recoveryCodeOf(typed);
+      recovering = null;
+      await askForCode(email, { shouldCreateUser: true, data: { recovery_code: code } });
+    },
+
+    async finishRecovery({ recoveryCode, newEmail, mailedCode: typed }) {
+      const email = cleanEmail(newEmail);
+      const code = recoveryCodeOf(recoveryCode);
+      if (recovering?.email !== email) recovering = { email, client: client.temporary(), verified: false, uncertain: false };
+      const now = recovering;
+      if (!now.verified) {
+        const { error } = await now.client.auth.verifyOtp({ email, token: mailedCode(typed), type: 'email' });
+        if (error) throw new AppError(codeVerifyError(error));
+        now.verified = true;
+      }
+      const { error, status } = await unlessUndone(() => now.client.rpc('finish_recovery', { p_code: code }));
+      const problem = error && toErrorCode(error, status);
+      if (problem && isTemporary(problem)) {
+        now.uncertain = true;
+        throw new AppError(problem);
+      }
+      recovering = null;
+      if (problem === 'not_signed_in' && now.uncertain) {
+        // The sign-up ends with the recovery, but with most refusals too, so the lost answer may have been either.
+        await pause(MOVED_PAUSE_MS);
+        return { moved: 'unknown' };
+      }
+      if (problem) {
+        // It may be a sign-in to an account that the address already has.
+        await now.client.auth.signOut({ scope: 'local' }).catch(() => undefined);
+        throw new AppError(problem);
+      }
+      await pause(MOVED_PAUSE_MS);
+      return { moved: true, codeSent: await askForCode(email, { shouldCreateUser: false }).then(() => true, () => false) };
+    },
+
     async refresh() {
       const { data, error } = await auth.refreshSession();
       if (data.session) return true;
@@ -233,7 +317,8 @@ export function createAuth(client: SupabaseClient, storage: KeyValue, { reviewEm
       }
       // Work of a previous account must not run with the next account's token.
       if (data.session.user.id !== userId) throw new AppError('not_signed_in');
-      const reply = await client.rpc(name, args).setHeader('Authorization', `Bearer ${data.session.access_token}`);
+      const { access_token: token } = data.session;
+      const reply = await unlessUndone(() => client.rpc(name, args).setHeader('Authorization', `Bearer ${token}`));
       if (reply.error) throw new AppError(toErrorCode(reply.error, reply.status));
       return reply.data;
     },

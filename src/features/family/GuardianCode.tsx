@@ -3,7 +3,7 @@ import { StyleSheet } from 'react-native';
 
 import { config, type Enrollment } from '@/data';
 import { PAIRING_CODE_LENGTH } from '@/domain/limits';
-import { Button, Card, CodeInput, Text } from '@/ui/components';
+import { Button, Card, CodeInput, Text, useAnnounce } from '@/ui/components';
 
 import { Points, Problem, Rows, SiteRow } from '../settings/parts';
 
@@ -32,16 +32,17 @@ export function GuardianCode({ guardian, wrong, busy, error, confirmLabel, onSub
   const [answered, setAnswered] = useState(0); // the wrong tries already seen, so typing again clears the message
   const [stranger, setStranger] = useState(false);
 
+  const stopped = `Good that you stopped. We haven’t connected you with anyone. Show this to a parent, or another grown-up you trust. They can also write to us${
+    config.supportEmail ? ` at ${config.supportEmail}` : ''
+  }.`;
+  useAnnounce(stranger ? stopped : undefined);
+
   if (stranger) {
     return (
       <>
         <Card style={styles.card}>
           <Text variant="subheading" accessibilityRole="header">Ask your parent or guardian</Text>
-          <Text accessibilityLiveRegion="polite">
-            {`Good that you stopped. We haven’t connected you with anyone. Show this to a parent, or another grown-up you trust. They can also write to us${
-              config.supportEmail ? ` at ${config.supportEmail}` : ''
-            }.`}
-          </Text>
+          <Text accessibilityLiveRegion="polite">{stopped}</Text>
         </Card>
         <Points
           items={[

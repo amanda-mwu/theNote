@@ -1,5 +1,5 @@
 import type { Api, NewProfile } from '@/data/api';
-import type { EmailChange } from '@/data/auth';
+import type { EmailChange, Recovery } from '@/data/auth';
 import type { DraftContent } from '@/data/drafts';
 import type { SendAnswerInput, SendLetterInput } from '@/data/scope';
 import type { ReminderSetting } from '@/data/settings';
@@ -78,6 +78,14 @@ export const actions = {
     await runtime.signedIn(user);
     return { othersSignedOut };
   },
+  /** Signed out, mailbox gone. Ends the same way whether the recovery code is right or not; `invalid_code`: it is not a complete one. */
+  requestRecovery: (recoveryCode: string, newEmail: string) => app().auth.requestRecovery(recoveryCode, newEmail),
+  /**
+   * Moves the account to the new address; nobody is signed in yet. Then the ordinary way with the second code that was mailed, or with
+   * `requestSignInCode` when `codeSent` is false. `moved: 'unknown'`: an answer was lost, so claim nothing and offer `requestSignInCode`;
+   * starting again is safe. After a temporary error the same call goes on; `profile_exists` may mean it had worked.
+   */
+  finishRecovery: (recovery: Recovery) => app().auth.finishRecovery(recovery),
   /** Deletes this device's copy, drafts and unsent letters included. Warn if `useOutbox` has items. */
   signOut: () => app().leave(),
   /** Ask the server again what this account may do ("try again", "my parent agreed"). */
@@ -115,6 +123,22 @@ export const actions = {
   listSessions: () => read((api) => api.listSessions()),
   revokeSession: (id: string) => read((api) => api.revokeSession(id)),
   revokeOtherSessions: () => read((api) => api.revokeOtherSessions()),
+  /** The code is shown once and never stored here. It works after 7 days. Needs a fresh code from the email (`reauth_required`). */
+  async createRecoveryCode() {
+    const made = await read((api) => api.createRecoveryCode());
+    // Not waited for: the code has to be on the screen as soon as it exists.
+    void app().store.getState().scope?.pullAccount().catch(() => undefined);
+    return made;
+  },
+  recoveryCodeStatus: () => read((api) => api.recoveryCodeStatus()),
+  /** The working and the waiting one, at once. */
+  removeRecoveryCode: () => change((api) => api.removeRecoveryCode()),
+  /** "It wasn't me". The devices first, so that none of them makes another. After an error call it again. */
+  disownRecoveryCode: () =>
+    change(async (api) => {
+      await api.revokeOtherSessions();
+      await api.removeRecoveryCode();
+    }),
   exportMyData: () => read((api) => api.exportMyData()),
   async deleteMyAccount(): Promise<void> {
     await read((api) => api.deleteMyAccount());

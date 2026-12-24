@@ -17,8 +17,8 @@ beforeEach(() => jest.clearAllMocks());
 afterEach(() => setAppForTests(null));
 
 describe('the age question', () => {
-  // Counted from today, because the screen asks the real calendar.
-  const year = new Date().getFullYear();
+  // Counted from the clock of the test runtime, which stands still.
+  const year = new Date(makeRuntime().deps.now()).getUTCFullYear();
   it.each([
     ['under 12', year - 11, 'replace', '/too-young'],
     ['12', year - 13, 'replace', '/ask-parent'],

@@ -31,13 +31,34 @@ jest.mock('react-native-reanimated', () => {
 jest.mock('react-native-worklets', () => ({
   scheduleOnRN: (task: (...args: unknown[]) => void, ...args: unknown[]) => task(...args),
 }));
-const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true };
+/** A page that does not let itself be closed, and what it does instead. */
+const mockHold = { on: false, held: undefined as ((options: { repeat: () => void }) => void) | undefined };
+/** Called only when a page is really gone: `router.back`, the button of the phone and the swipe all ask the page first. */
+const mockLeft = jest.fn();
+const mockBack = () => {
+  if (mockHold.on) mockHold.held?.({ repeat: () => { mockHold.on = false; mockLeft(); } });
+  else mockLeft();
+};
+const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(mockBack), canGoBack: () => true };
 const mockParams: Record<string, string> = {};
 /** What to run when the screen gets the focus again. */
 const mockFocus = new Set<() => void>();
 jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
   useLocalSearchParams: () => mockParams,
+  usePreventRemove: (on: boolean, held: typeof mockHold.held) => {
+    const { useLayoutEffect } = jest.requireActual<typeof import('react')>('react');
+    useLayoutEffect(() => {
+      mockHold.held = held;
+    });
+    useLayoutEffect(() => {
+      mockHold.on = on;
+      return () => {
+        mockHold.on = false;
+      };
+    }, [on]);
+    return () => void (mockHold.on = false);
+  },
   useFocusEffect: (effect: () => void | (() => void)) =>
     jest.requireActual<typeof import('react')>('react').useEffect(() => {
       let leave = effect();
@@ -62,4 +83,6 @@ export function holdAnimations() {
 }
 /** The person was on another page and comes back. */
 export const comeBack = () => mockFocus.forEach((again) => again());
+/** Android's button or the iPhone's swipe. */
+export { mockBack as swipeBack, mockLeft as left };
 export { mockParams as params, mockRouter as router };

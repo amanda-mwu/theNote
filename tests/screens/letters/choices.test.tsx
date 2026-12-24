@@ -90,7 +90,7 @@ describe('the safety reminder before sending', () => {
     await fireEvent.changeText(screen.getByLabelText('Your note'), WORDS);
     await press('Choose an envelope');
     await press('Seal and send');
-    expect(screen.getByText('Send this to Ben?')).toBeOnTheScreen();
+    expect(screen.getByText('Send this note to Ben?')).toBeOnTheScreen();
     return screen.queryByText(REMINDER);
   };
   it.each(['teen', 'child'] as const)('is there for a %s who has not sent anything', async (band) => {

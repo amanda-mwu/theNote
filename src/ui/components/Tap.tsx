@@ -7,6 +7,8 @@ export interface TapProps extends Omit<PressableProps, 'style' | 'children'> {
   style?: StyleProp<ViewStyle>;
   /** Added while pressed. */
   pressedStyle?: StyleProp<ViewStyle>;
+  /** `inside` for what fills a card, which would cut off a focus ring around it. Default `outside`. */
+  ring?: 'inside' | 'outside';
 }
 
 /** Phones only focus from a keyboard or switch. A browser also does on click, where a ring is noise. */
@@ -14,7 +16,7 @@ const byPointer = (target: unknown): boolean =>
   Platform.OS === 'web' && !(target as { matches?: (s: string) => boolean }).matches?.(':focus-visible');
 
 /** Pressable with the shared focus ring for keyboards and switch access. */
-export function Tap({ children, style, pressedStyle, disabled, onFocus, onBlur, accessibilityState, ...rest }: TapProps) {
+export function Tap({ children, style, pressedStyle, ring = 'outside', disabled, onFocus, onBlur, accessibilityState, ...rest }: TapProps) {
   const { colors } = useTheme();
   const [focused, setFocused] = useState(false);
   const state = { disabled: !!disabled, ...accessibilityState };
@@ -31,7 +33,7 @@ export function Tap({ children, style, pressedStyle, disabled, onFocus, onBlur, 
       style={({ pressed }) => [
         style,
         pressed ? pressedStyle : null,
-        focused ? { outlineColor: colors.focus, outlineWidth: 3, outlineOffset: 2, outlineStyle: 'solid' } : null,
+        focused ? { outlineColor: colors.focus, outlineWidth: 3, outlineOffset: ring === 'inside' ? -3 : 2, outlineStyle: 'solid' } : null,
       ]}
     >
       {children}

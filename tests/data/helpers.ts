@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 
 import { createApi, type Enrollment, type Rpc } from '@/data/api';
-import type { AuthPort, AuthUser, EmailChange, EmailChanged } from '@/data/auth';
+import type { AuthPort, AuthUser, EmailChange, EmailChanged, Recovered, Recovery } from '@/data/auth';
 import { Db, type SqlDriver } from '@/data/db';
 import { migrate } from '@/data/migrations';
 import { AccountScope, type SyncStatus, type Topic } from '@/data/scope';
@@ -299,6 +299,12 @@ export class FakeAuth implements AuthPort {
     if (oldCode !== '11111111' || newCode !== '22222222') throw new AppError('wrong_code');
     this.user = { ...this.user, email: newEmail };
     return { user: this.user, othersSignedOut: true };
+  };
+  requestRecovery = async (_code: string, newEmail: string) => void this.requests.push({ email: newEmail, request: 'recovery' });
+  /** `33333333` is the right mailed code. */
+  finishRecovery = async ({ mailedCode }: Recovery): Promise<Recovered> => {
+    if (mailedCode !== '33333333') throw new AppError('wrong_code');
+    return { moved: true, codeSent: true };
   };
   refresh = async () => this.sessionValid;
   signOut = async () => void (this.user = null);

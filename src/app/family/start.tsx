@@ -149,7 +149,7 @@ function Permission({ consent }: { consent: Consent }) {
             things on its own page. We only learn whether it worked.
           </Text>
           {visited ? (
-            <Banner title="Waiting for the answer" message="This can take a minute. You can leave this page open." />
+            <Banner news title="Waiting for the answer" message="This can take a minute. You can leave this page open." />
           ) : null}
           <Problem message={error} />
           <Button

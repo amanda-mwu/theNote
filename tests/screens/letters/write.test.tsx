@@ -29,7 +29,7 @@ afterEach(() => {
   setAppForTests(null);
 });
 
-/** Writes the letter and stops at "Send this to Ben?". */
+/** Writes the letter and stops at "Send this note to Ben?". */
 async function readyToSend(options: Parameters<typeof show>[1] = {}) {
   const t = await show(<Write />, options);
   await fireEvent.changeText(screen.getByLabelText('Your note'), WORDS);

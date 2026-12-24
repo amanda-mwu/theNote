@@ -25,6 +25,7 @@ export default function StartLayout() {
         <Stack.Screen name="ask-parent" />
         <Stack.Screen name="email" />
         <Stack.Screen name="code" />
+        <Stack.Screen name="recover" />
       </Stack.Protected>
       <Stack.Protected guard={state === 'needsProfile' || state === 'childEnrolled'}>
         <Stack.Screen name="profile" />

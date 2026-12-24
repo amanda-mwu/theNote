@@ -93,7 +93,7 @@ function Letter({ letter }: { letter: LocalLetter }) {
         {letter.mine ? <Sent letter={letter} name={name} me={me} /> : sealedAtFirst ? (
           <EnvelopeOpening
             stationery={letter.stationery} envelope={letter.envelope} seal={letter.seal} stamp={letter.stamp} name={me} width={Math.min(300, width - 48)}
-            label={`${what} from ${name}. Sealed.`} hint="Opens it" prompt="Tap to open, whenever you like." onHaptic={haptic}
+            label={`${what} from ${name}. Sealed.`} hint="Opens it" prompt={`A ${letter.kind}. Tap to open, whenever you like.`} onHaptic={haptic}
             onOpen={() => set({ opened: true })} onOpened={() => setVisible(true)} after={after}
           >
             {words}

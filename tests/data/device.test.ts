@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { AppClient } from '@/data/client';
 
 import { AgeGate } from '@/data/ageGate';
 import { maxAgeOf } from '@/data/ageSignal';
@@ -238,7 +238,7 @@ describe('signing in with a code', () => {
     };
     const storage = new MemoryStore();
     const rpc = jest.fn();
-    return { auth, storage, rpc, port: createAuth({ auth, rpc } as unknown as SupabaseClient, storage, { reviewEmail, captcha }) };
+    return { auth, storage, rpc, port: createAuth({ auth, rpc } as unknown as AppClient, storage, { reviewEmail, captcha }) };
   };
 
   it('never says whether an address has an account', async () => {
@@ -351,7 +351,7 @@ describe('changing the address', () => {
       }),
       signOut: jest.fn(async () => ({ error: failWith.signOut?.shift() ?? null })),
     };
-    const port = createAuth({ auth } as unknown as SupabaseClient, storage);
+    const port = createAuth({ auth } as unknown as AppClient, storage);
     const confirm = (oldCode: string, newCode: string) => port.confirmEmailChange({ newEmail: ' New@b.co', oldCode, newCode });
     return { auth, port, confirm, server };
   };
@@ -407,6 +407,132 @@ describe('changing the address', () => {
     expect(await asked({ status: 400, name: 'AuthSessionMissingError' })).toBe('not_signed_in');
     expect(await asked({ status: 422, code: 'something_else' })).toBe('unknown');
     expect(await codeOf(setup().port.requestEmailChange('nobody'))).toBe('invalid_input');
+  });
+});
+
+describe('calls the database undid', () => {
+  const undone = { data: null, status: 500, error: { code: '40P01', message: 'deadlock detected' } };
+  /** The replies come in this order; the last one again and again. */
+  const setup = (...answers: object[]) => {
+    const waits: number[] = [];
+    const real = setTimeout;
+    jest.spyOn(globalThis, 'setTimeout').mockImplementation(((task: () => void, ms: number) => real(task, (waits.push(ms), 0))) as typeof setTimeout);
+    const send = jest.fn(async (_token: string) => answers.length > 1 ? answers.shift() : answers[0]);
+    const rpc = jest.fn((_name: string, _args?: object) => ({ setHeader: (_: string, token: string) => send(token) }));
+    const auth = { getSession: jest.fn(async () => ({ data: { session: { access_token: 't', user: { id: ANA } } }, error: null })) };
+    return { rpc, waits, call: createAuth({ auth, rpc } as unknown as AppClient, new MemoryStore()).rpcFor(ANA) };
+  };
+  afterEach(() => jest.restoreAllMocks());
+
+  it('makes the same call again, after a short random pause', async () => {
+    const { rpc, waits, call } = setup(undone, undone, { data: 'done', error: null });
+    expect(await call('send_letter', { p_id: 1 })).toBe('done');
+    expect(rpc.mock.calls).toEqual(Array.from({ length: 3 }, () => ['send_letter', { p_id: 1 }]));
+    expect(waits).toHaveLength(2);
+    for (const ms of waits) expect(ms >= 50 && ms <= 250).toBe(true);
+    expect(waits[0]).not.toBe(waits[1]);
+  });
+  it('stops after two repeats', async () => {
+    const { rpc, call } = setup(undone);
+    expect(await codeOf(call('send_letter'))).toBe('unknown');
+    expect(rpc).toHaveBeenCalledTimes(3);
+  });
+  it.each([
+    [{ status: 500, error: { code: '40001', message: 'x' } }, 'unknown'], [{ status: 500, error: { code: 'XX000', message: '40P01' } }, 'unknown'],
+    [{ status: 0, error: { code: '', message: 'x' } }, 'offline'], [{ status: 429, error: { message: 'x' } }, 'rate_limited'],
+    [{ status: 400, error: { code: 'P0001', message: 'not_connected' } }, 'not_connected'],
+  ])('repeats nothing else: %j', async (reply, code) => {
+    const { rpc, call } = setup(reply);
+    expect(await codeOf(call('send_letter'))).toBe(code);
+    expect(rpc).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('coming back without the old mailbox', () => {
+  const CODE = 'ABCDEFGHJKMNPQRSTVWXYZ23';
+  const recovery = { recoveryCode: CODE, newEmail: ' New@b.co ', mailedCode: '1234 5678' };
+  const failed = (message: string, status = 400) => ({ data: null, status, error: { code: 'P0001', message } });
+  beforeEach(() => {
+    const real = setTimeout;
+    jest.spyOn(globalThis, 'setTimeout').mockImplementation(((task: () => void) => real(task, 0)) as typeof setTimeout);
+  });
+  /** What each kind of request fails with, in order; after that everything works. */
+  const setup = ({ otp = [], verify = [], finish = [] }: Partial<Record<'otp' | 'verify' | 'finish', object[]>> = {}) => {
+    const auth = { signInWithOtp: jest.fn(async (_: object) => ({ error: otp.shift() ?? null })), verifyOtp: jest.fn(), signOut: jest.fn() };
+    const own = {
+      auth: { verifyOtp: jest.fn(async (_: object) => ({ data: {}, error: verify.shift() ?? null })), signOut: jest.fn(async (_: object) => ({ error: null })) },
+      rpc: jest.fn(async (_name: string, _args: object) => finish.shift() ?? { data: { ok: true }, status: 200, error: null }),
+    };
+    const temporary = jest.fn(() => own);
+    const storage = new MemoryStore();
+    return { auth, own, temporary, storage, port: createAuth({ auth, temporary } as unknown as AppClient, storage) };
+  };
+  afterEach(() => jest.restoreAllMocks());
+
+  it('sends the code once, and says the same whatever the server thinks of it', async () => {
+    const refusals = [null, { status: 403, code: 'hook_error' }, { status: 429, code: 'over_email_send_rate_limit' }];
+    for (const refusal of refusals) {
+      const { auth, port } = setup({ otp: refusal ? [refusal] : [] });
+      expect(await codeOf(port.requestRecovery('abcd-efgh jkmn-pqrs tvwx-yz23', 'New@b.co '))).toBe('ok');
+      expect(auth.signInWithOtp.mock.calls).toEqual([[{ email: 'new@b.co', options: { shouldCreateUser: true, data: { recovery_code: CODE } } }]]);
+    }
+    expect(await codeOf(setup({ otp: [{ status: 0 }] }).port.requestRecovery(CODE, 'new@b.co'))).toBe('offline');
+  });
+  it('sends nothing that cannot be a code or an address', async () => {
+    const { auth, port } = setup();
+    for (const typed of ['', CODE.slice(1), `${CODE}2`, CODE.replace('A', '0')]) expect(await codeOf(port.requestRecovery(typed, 'new@b.co'))).toBe('invalid_code');
+    expect(await codeOf(port.requestRecovery(CODE, 'nobody'))).toBe('invalid_input');
+    expect(auth.signInWithOtp).not.toHaveBeenCalled();
+  });
+  it('proves the new address without signing the app in, moves the account and asks for the sign-in code', async () => {
+    const { auth, own, port, storage } = setup();
+    expect(await port.finishRecovery(recovery)).toEqual({ moved: true, codeSent: true });
+    expect(own.auth.verifyOtp).toHaveBeenCalledWith({ email: 'new@b.co', token: '12345678', type: 'email' });
+    expect(own.rpc.mock.calls).toEqual([['finish_recovery', { p_code: CODE }]]);
+    expect(auth.signInWithOtp.mock.calls).toEqual([[{ email: 'new@b.co', options: { shouldCreateUser: false } }]]);
+    expect([auth.verifyOtp.mock.calls.length, storage.values.size]).toEqual([0, 0]);
+  });
+  it('is done even if the sign-in code could not be asked for', async () => {
+    expect(await setup({ otp: [{ status: 0 }] }).port.finishRecovery(recovery)).toEqual({ moved: true, codeSent: false });
+  });
+  it('lets a mistyped mailed code be typed again', async () => {
+    const { own, port } = setup({ verify: [{ status: 403, code: 'otp_expired' }] });
+    expect(await codeOf(port.finishRecovery(recovery))).toBe('wrong_code');
+    expect(await codeOf(port.finishRecovery({ ...recovery, mailedCode: '123' }))).toBe('wrong_code');
+    expect(own.rpc).not.toHaveBeenCalled();
+    expect(await port.finishRecovery(recovery)).toEqual({ moved: true, codeSent: true });
+  });
+  const lost = { data: null, status: 0, error: { code: '', message: 'x' } };
+  it('goes on after a lost answer', async () => {
+    const { own, port } = setup({ finish: [lost] });
+    expect(await codeOf(port.finishRecovery(recovery))).toBe('offline');
+    expect(await port.finishRecovery(recovery)).toEqual({ moved: true, codeSent: true });
+    expect(own.auth.verifyOtp).toHaveBeenCalledTimes(1); // the mailed code works only once
+  });
+  it('claims nothing when the sign-up is gone after a lost answer: a refusal removes it as well', async () => {
+    const { auth, port, temporary } = setup({ finish: [lost, failed('not_signed_in')] });
+    expect(await codeOf(port.finishRecovery(recovery))).toBe('offline');
+    expect(await port.finishRecovery(recovery)).toEqual({ moved: 'unknown' });
+    expect(auth.signInWithOtp).not.toHaveBeenCalled();
+    await port.finishRecovery(recovery);
+    expect(temporary).toHaveBeenCalledTimes(2);
+    // Without a lost answer it is a plain refusal, and a refusal that did arrive is passed on.
+    expect(await codeOf(setup({ finish: [failed('not_signed_in')] }).port.finishRecovery(recovery))).toBe('not_signed_in');
+    const refused = setup({ finish: [lost, failed('suspended')] }).port;
+    expect([await codeOf(refused.finishRecovery(recovery)), await codeOf(refused.finishRecovery(recovery))]).toEqual(['offline', 'suspended']);
+  });
+  it.each(['invalid_code', 'profile_exists', 'not_allowed', 'suspended', 'reauth_required'])('after %s nothing of the attempt is left', async (code) => {
+    const { auth, own, port, temporary } = setup({ finish: [failed(code)] });
+    expect(await codeOf(port.finishRecovery(recovery))).toBe(code);
+    expect(own.auth.signOut).toHaveBeenCalledWith({ scope: 'local' });
+    expect(auth.signInWithOtp).not.toHaveBeenCalled();
+    await port.finishRecovery(recovery);
+    expect(temporary).toHaveBeenCalledTimes(2);
+  });
+  it('makes the call again when the database undid it', async () => {
+    const { own, port } = setup({ finish: [{ data: null, status: 500, error: { code: '40P01', message: 'x' } }] });
+    expect(await port.finishRecovery(recovery)).toEqual({ moved: true, codeSent: true });
+    expect(own.rpc).toHaveBeenCalledTimes(2);
   });
 });
 

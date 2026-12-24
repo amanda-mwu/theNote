@@ -170,7 +170,7 @@ function Compose({ account, initial, draftId, fresh = false }: ComposeProps) {
             />
           </Sheet>
           <ConfirmDialog
-            visible={sheet === 'confirm'} title={`Send this to ${name}?`} confirmLabel={`Send to ${name}`} cancelLabel="Not yet"
+            visible={sheet === 'confirm'} title={`Send this ${kind} to ${name}?`} confirmLabel={`Send to ${name}`} cancelLabel="Not yet"
             message="Once it’s sent, it can’t be edited or unsent." onConfirm={send} onCancel={() => setSheet(null)}
           >
             {minor && firstLetter ? <SafetyPoints /> : null}

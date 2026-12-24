@@ -37,6 +37,10 @@ export const QUESTIONS: readonly { topic: string; items: readonly { q: string; a
         a: 'Check your spam folder and the spelling of your email. Codes last 10 minutes. You can ask for a new one.',
       },
       {
+        q: 'I can’t open my old mailbox anymore',
+        a: 'If you made a recovery code in Settings, Account, choose “I can’t reach my old email” where you sign in. You’ll need the code and a new address. A new code starts to work after 7 days. Without a code we can’t open the account, because we can’t be sure it’s yours.',
+      },
+      {
         q: 'I lost my phone',
         a: 'Sign in on another phone with your email. Then open Settings, Account, Devices and sign out the lost one. Your letters will be there. Drafts stay on the old phone.',
       },

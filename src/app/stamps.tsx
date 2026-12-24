@@ -54,6 +54,7 @@ export default function StampBookScreen() {
           A giving day is any day you send a note or a question. The days never have to be in a row. Nothing resets and
           nothing runs out, so take a week or a year off whenever you like.
         </Text>
+        <Text>The stamp you pick is on the letter, so a later one shows that you’ve written on many days.</Text>
       </Card>
     </Page>
   );

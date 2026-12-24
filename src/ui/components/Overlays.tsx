@@ -1,10 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { Icon, type IconName } from '../../art';
 import { MAX_CONTENT_WIDTH, useTheme } from '../theme';
+import { announce } from './announce';
 import { Button, IconButton } from './Button';
 import { PrivacyCover } from './PrivacyCover';
 import { Tap } from './Tap';
@@ -49,7 +50,7 @@ export function Sheet({ visible, onClose, title, children, footer }: SheetProps)
   return (
     <Modal transparent visible animationType="none" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }, scrim]}>
-        <Pressable style={styles.fill} onPress={onClose} accessible={false} importantForAccessibility="no" />
+        <Pressable style={styles.fill} onPress={onClose} accessible={false} focusable={false} importantForAccessibility="no" />
       </Animated.View>
       <KeyboardAvoidingView behavior="padding" style={styles.sheetWrap}>
         <Animated.View
@@ -97,7 +98,7 @@ export function ConfirmDialog({
   return (
     <Modal transparent visible animationType="none" onRequestClose={cancel} statusBarTranslucent navigationBarTranslucent>
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }, scrim]}>
-        <Pressable style={styles.fill} onPress={cancel} accessible={false} importantForAccessibility="no" />
+        <Pressable style={styles.fill} onPress={cancel} accessible={false} focusable={false} importantForAccessibility="no" />
       </Animated.View>
       <View style={styles.dialogWrap}>
         <Animated.View
@@ -153,7 +154,7 @@ export function ToastProvider({ children, bottomOffset = 0 }: ToastProviderProps
     count.current += 1;
     setToast({ ...next, key: count.current });
     setVisible(true);
-    if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(next.message);
+    announce(next.message);
   }, []);
   useEffect(() => {
     if (!toast || !visible) return undefined;

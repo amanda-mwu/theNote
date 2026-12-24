@@ -4,7 +4,8 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/art';
-import { Tap, Text } from '@/ui/components';
+import { useSyncStatus } from '@/data';
+import { Tap, Text, useAnnounce } from '@/ui/components';
 import { routes } from '@/ui/routes';
 import { MAX_CONTENT_WIDTH, useTheme } from '@/ui/theme';
 
@@ -29,6 +30,8 @@ function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const { width } = useWindowDimensions();
   const router = useRouter();
   const current = state.routes[state.index]?.name;
+  // Every tab shows its own line about it; here it is said once.
+  useAnnounce(useSyncStatus().online ? undefined : 'You are offline.');
 
   const tab = ({ name, label, icon }: (typeof TABS)[number]) => {
     const on = name === current;

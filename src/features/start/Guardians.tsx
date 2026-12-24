@@ -3,7 +3,7 @@ import { StyleSheet } from 'react-native';
 
 import { config, type Enrollment } from '@/data';
 import { Points, Rows, SiteRow } from '@/features/settings/parts';
-import { Button, Card, Text } from '@/ui/components';
+import { Button, Card, Text, useAnnounce } from '@/ui/components';
 
 /** `guardian_email_hint` is the partly hidden, verified address: a name alone can be made up. */
 export type Offer = Enrollment & { guardian_email_hint?: string | null };
@@ -19,15 +19,16 @@ export interface GuardiansProps {
 /** Who says they look after this person. Each offer is agreed to by itself; none is ever chosen beforehand. */
 export function Guardians({ offers, busy, onAccept, onStop }: GuardiansProps) {
   const [unknown, setUnknown] = useState(false);
+  const stopped = `We haven’t connected you with anyone. Please show this to a grown-up you trust. You can also write to us${
+    config.supportEmail ? ` at ${config.supportEmail}` : ''
+  }.`;
+  useAnnounce(unknown ? stopped : undefined);
   if (unknown) {
     return (
       <>
         <Card style={styles.card}>
           <Text variant="subheading" accessibilityRole="header">Good that you stopped</Text>
-          <Text accessibilityLiveRegion="polite">
-            We haven’t connected you with anyone. Please show this to a grown-up you trust. You can also write to us
-            {config.supportEmail ? ` at ${config.supportEmail}` : ''}.
-          </Text>
+          <Text accessibilityLiveRegion="polite">{stopped}</Text>
         </Card>
         <Rows><SiteRow page="support" title="Help and contact" icon="help" /></Rows>
         <Button label="Sign out" loading={busy} onPress={onStop} />

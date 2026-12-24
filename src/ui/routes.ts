@@ -12,7 +12,7 @@ const id = encodeURIComponent;
 
 export type SettingsPage =
   | 'account' | 'devices' | 'appearance' | 'notifications' | 'accessibility' | 'privacy' | 'blocked' | 'export' | 'delete'
-  | 'reports' | 'email';
+  | 'reports' | 'email' | 'recovery-code';
 
 /** Every address in the app. People are always named by user id (`Connection.user_id`, `letter.other_id`). */
 export const routes = {
@@ -60,6 +60,7 @@ export const routes = {
   askParent: to('/ask-parent'),
   email: to('/email'),
   code: to('/code'),
+  recover: to('/recover'),
   welcome: to('/welcome'),
   profile: to('/profile'),
   permission: to('/permission'),

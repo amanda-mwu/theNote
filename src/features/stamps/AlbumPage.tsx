@@ -82,7 +82,7 @@ export function AlbumPage({ title, stamps, owned, favorite, onChoose }: AlbumPag
                 onPress={() => {
                   if (!chosen) onChoose(stamp.id);
                 }}
-                style={[cell, { borderRadius: radii.sm }]}
+                ring="inside" style={[cell, { borderRadius: radii.sm }]}
                 pressedStyle={{ backgroundColor: colors.surfacePressed }}
               >
                 {inside}

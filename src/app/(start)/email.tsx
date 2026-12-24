@@ -53,7 +53,10 @@ export default function Email() {
       {signUp ? (
         <Text variant="caption" tone="muted">It’s only for signing in and messages about your account. Other people never see it.</Text>
       ) : (
-        <Button variant="quiet" label="Create an account instead" onPress={() => router.replace(routes.age)} />
+        <>
+          <Button variant="quiet" label="Create an account instead" onPress={() => router.replace(routes.age)} />
+          <Button variant="quiet" label="I can’t reach my old email" onPress={() => router.push(routes.recover)} />
+        </>
       )}
     </Screen>
   );

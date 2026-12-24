@@ -17,6 +17,7 @@ type Shown<S extends SendResult['status'], K extends keyof Extract<SendResult, {
 /** The words come in once the envelope is nearly in its place, a new stamp once they can be read. */
 const WORDS_AFTER = 280;
 const STAMP_AFTER = WORDS_AFTER + 480;
+const BUSY = 'Almost there…';
 
 export interface SendingProps {
   /** Answers have no stamp. */
@@ -90,6 +91,7 @@ export function Sending({ style, name, what = 'letter', result, onDone, onAnothe
     </>
   );
   const shown = sealed && words !== null;
+  useAnnounce(sealed && !words ? BUSY : undefined);
   useAnnounce(shown && words ? `${words.title} ${words.text}` : undefined);
   // The open flap needs room above the envelope only while it is being sealed.
   const above = (width / ENVELOPE_RATIO) * FLAP_RATIO;
@@ -102,7 +104,7 @@ export function Sending({ style, name, what = 'letter', result, onDone, onAnothe
         {sealed && !words ? (
           <View accessible accessibilityRole="progressbar" accessibilityLiveRegion="polite" style={styles.busy}>
             <ActivityIndicator color={colors.primary} />
-            <Text tone="muted">Almost there…</Text>
+            <Text tone="muted">{BUSY}</Text>
           </View>
         ) : null}
         {shown ? (

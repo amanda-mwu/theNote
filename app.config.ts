@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 import type { ConfigContext, ExpoConfig } from 'expo/config';
 
 import { publicConfigProblems, type PublicValues } from './src/data/env.ts';
@@ -19,6 +21,14 @@ if (production) {
   const problems = publicConfigProblems(process.env as PublicValues, true);
   if (process.env.EXPO_PUBLIC_VARIANT !== 'production') problems.push('EXPO_PUBLIC_VARIANT must be production.');
   if (problems.length > 0) throw new Error(`Production build refused:\n- ${problems.join('\n- ')}`);
+}
+
+// The home pilot (docs/PILOT.md) has a certificate authority of its own. Only its app may trust it.
+const pilotCa = process.env.PILOT_CA_FILE ? readFileSync(process.env.PILOT_CA_FILE, 'utf8') : null;
+if (pilotCa !== null) {
+  if (variant !== 'preview') throw new Error('PILOT_CA_FILE is for preview builds only.');
+  if (!/^-----BEGIN CERTIFICATE-----\n[\w+/=\n]+-----END CERTIFICATE-----\n$/.test(pilotCa)) throw new Error('PILOT_CA_FILE must hold one certificate and nothing else.');
+  if (!process.env.EXPO_PUBLIC_SUPABASE_URL?.startsWith('https://')) throw new Error('A pilot build needs an https address.');
 }
 
 const image = (name: string) => `./assets/images/${name}.png`;
@@ -139,6 +149,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   web: { bundler: 'metro', output: 'single', favicon: image('favicon') },
   plugins: [
     './plugins/private-recents.js',
+    ...(pilotCa === null ? [] : [['./plugins/pilot-ca.js', { certificate: pilotCa }] as [string, { certificate: string }]]),
     ['expo-router', { root: './src/app' }],
     ['expo-sqlite', { useSQLCipher: true, enableFTS: false }],
     // Biometrics are not used, so no Face ID text is added.

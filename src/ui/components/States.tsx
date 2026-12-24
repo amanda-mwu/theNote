@@ -2,9 +2,10 @@ import { useEffect, type ReactElement, type ReactNode } from 'react';
 import { StyleSheet, View, type DimensionValue } from 'react-native';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { Icon, Illustration, type IconName, type IllustrationId } from '../../art';
-import { useTheme } from '../theme';
+import { TOUCH, useTheme } from '../theme';
+import { useAnnounce } from './announce';
 import { Button, IconButton } from './Button';
-import { useAnnounce } from './Field';
+import { Tap } from './Tap';
 import { Text } from './Text';
 
 interface Action { label: string; onPress: () => void; loading?: boolean }
@@ -101,11 +102,13 @@ export interface BannerProps {
   icon?: IconName | undefined;
   action?: { label: string; onPress: () => void } | undefined;
   onDismiss?: (() => void) | undefined;
+  /** It answers something this person just did, so it is said on iPhones too. Default for `danger` and `success`; the others stand on the page and are read there. */
+  news?: boolean;
 }
 
-export function Banner({ message, title, tone = 'info', icon, action, onDismiss }: BannerProps) {
+export function Banner({ message, title, tone = 'info', icon, action, onDismiss, news = tone === 'danger' || tone === 'success' }: BannerProps) {
   const { colors, radii } = useTheme();
-  useAnnounce(tone === 'danger' ? [title, message].filter(Boolean).join('. ') : undefined);
+  useAnnounce(news ? [title, message].filter(Boolean).join('. ') : undefined);
   const look = {
     info: { bg: colors.infoSoft, ink: colors.onInfoSoft, icon: 'info' },
     success: { bg: colors.successSoft, ink: colors.onSuccessSoft, icon: 'check' },
@@ -119,12 +122,10 @@ export function Banner({ message, title, tone = 'info', icon, action, onDismiss 
         {title ? <Text variant="bodyStrong" color={look.ink}>{title}</Text> : null}
         <Text variant="label" color={look.ink}>{message}</Text>
         {action ? (
-          <Text
-            variant="bodyStrong" color={look.ink} accessibilityRole="button" onPress={action.onPress}
-            suppressHighlighting style={styles.bannerAction}
-          >
-            {action.label}
-          </Text>
+          // Not a pressable `Text`: Android gives one the focus, but Enter does nothing on it.
+          <Tap onPress={action.onPress} accessibilityLabel={action.label} style={styles.bannerAction}>
+            <Text variant="bodyStrong" color={look.ink} style={styles.underline}>{action.label}</Text>
+          </Tap>
         ) : null}
       </View>
       {onDismiss ? <IconButton icon="close" label="Dismiss" size={19} color={look.ink} onPress={onDismiss} /> : null}
@@ -132,7 +133,7 @@ export function Banner({ message, title, tone = 'info', icon, action, onDismiss 
   );
 }
 
-/** Shown under the header while there is no connection. */
+/** Shown under the header while there is no connection. Several tabs show it at once, so the tab bar says it. */
 export const OfflineBanner = ({ message = 'You are offline. Letters will be sent when you are back.' }: { message?: string }) => (
   <Banner tone="warning" icon="offline" message={message} />
 );
@@ -147,5 +148,7 @@ const styles = StyleSheet.create({
   banner: { flexDirection: 'row', alignItems: 'flex-start', gap: 11, paddingLeft: 14, paddingRight: 6 },
   bannerIcon: { paddingVertical: 13 },
   bannerWords: { flex: 1, paddingVertical: 13, gap: 2 },
-  bannerAction: { textDecorationLine: 'underline', paddingTop: 12, paddingBottom: 12, marginTop: -8, marginBottom: -12 },
+  // Reaches into the space around it, so that the banner stays low.
+  bannerAction: { minHeight: TOUCH, minWidth: TOUCH, justifyContent: 'center', alignSelf: 'flex-start', borderRadius: 8, marginTop: -8, marginBottom: -12 },
+  underline: { textDecorationLine: 'underline' },
 });

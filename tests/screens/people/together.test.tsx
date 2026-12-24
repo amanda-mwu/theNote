@@ -8,6 +8,7 @@ import PeopleScreen from '@/app/(tabs)/people';
 import InviteScreen from '@/app/invite/[code]';
 import JustForYouScreen from '@/app/just-for-you/[id]';
 import PersonScreen from '@/app/person/[id]';
+import { config } from '@/data';
 import { InvitationCard } from '@/features/people/InvitationCard';
 import { readInviteCode } from '@/features/people/codes';
 import { nameError, nameOrNull } from '@/features/people/names';
@@ -42,13 +43,34 @@ describe('the invitation that is shared', () => {
     // Pasting everything into the field is what people do.
     expect(readInviteCode(message)).toBe(CODE);
   });
+  describe('its link', () => {
+    const values = config as { siteUrl: string };
+    afterEach(() => Object.assign(values, { siteUrl: '' }));
+    it.each(['https://thenote.app', 'https://thenote.app/pages'])('is the page of a public site: %s', async (siteUrl) => {
+      Object.assign(values, { siteUrl });
+      const message = await shared(<InvitationCard invitation={INVITATION} />);
+      expect(message).toMatch(/^ABCDE-23456 is your code/);
+      expect(message.endsWith(`: ${siteUrl}/invite.html#${CODE}`)).toBe(true);
+      expect(message).not.toContain('thenote://');
+      expect(readInviteCode(message)).toBe(CODE);
+      expect(screen.queryByText(/need The Note installed/)).toBeNull();
+    });
+    it.each([
+      '', 'http://thenote.app', 'http://192.168.1.20:55380/site', 'https://192.168.1.20:55380/site', 'https://the-pc.local/site', 'https://203.0.113.7/site',
+    ])('is the app’s own where a phone elsewhere could not open the site: "%s"', async (siteUrl) => {
+      Object.assign(values, { siteUrl });
+      expect(await shared(<InvitationCard invitation={INVITATION} />)).toMatch(/: thenote:\/\/invite\/ABCDE23456$/);
+      expect(screen.getByText(/need The Note installed/)).toBeOnTheScreen();
+    });
+  });
   it('names the child when a guardian shares it', async () => {
     expect(await shared(<InvitationCard invitation={INVITATION} childName="Kit" />)).toMatch(/^ABCDE-23456 is your code to write to Kit/);
   });
-  it.each([['abcde-23456'], [' ABCDE 23456 '], ['thenote://invite/ABCDE23456'], ['https://x.test/invite/abcde-23456 .']])('reads %s', (text) => {
+  it.each([['abcde-23456'], [' ABCDE 23456 '], ['thenote://invite/ABCDE23456'], ['https://x.test/invite/abcde-23456 .'],
+    ['https://x.test/invite.html#ABCDE23456'], ['Look: https://x.test/note/invite.html#abcde-23456, bye'], ['https://x.test/invite#ABCDE23456']])('reads %s', (text) => {
     expect(readInviteCode(text)).toBe(CODE);
   });
-  it.each([['hello'], ['ABCDE2345'], ['']])('refuses "%s"', (text) => expect(readInviteCode(text)).toBeNull());
+  it.each([['hello'], ['ABCDE2345'], [''], ['https://x.test/invite.html'], ['https://x.test/invite.html#ABCDE2345'], ['https://x.test/invite.html#<b>ABCDE23456']])('refuses "%s"', (text) => expect(readInviteCode(text)).toBeNull());
 });
 
 describe('while the other person has not answered', () => {

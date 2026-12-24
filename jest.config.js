@@ -3,6 +3,7 @@ const live = '<rootDir>/tests/data/live.test.ts';
 
 /** Database tests (`tests/db`) run with Node's own test runner: `npm run test:db`. */
 module.exports = {
+  reporters: ['default', 'github-actions', '<rootDir>/jest.failures.js'],
   projects: [
     {
       displayName: 'app',

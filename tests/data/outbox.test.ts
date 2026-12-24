@@ -218,6 +218,26 @@ describe('order', () => {
     expect(arrived()).toEqual(['one', 'two']);
   });
 
+  it('“Send now” cleans a text that was refused, and keeps the letter id', async () => {
+    const s = await ready();
+    server.failNext('send_letter', 'invalid_input');
+    const id = idOf(await s.scope.sendLetter(to('conn-ben', 'MARK one')));
+    // As an earlier version of the app kept it.
+    s.raw.exec(`UPDATE outbox SET payload = replace(payload, 'MARK', char(65532) || char(92) || 'u000b')`);
+    expect(await s.scope.retry(id)).toMatchObject({ status: 'sent', letter: { id, body: 'one' } });
+    const last = server.calls.filter((c) => c.name === 'send_letter').at(-1)!.args;
+    expect([last.p_id, last.p_body]).toEqual([id, 'one']);
+  });
+
+  it('“Send now” leaves a text alone that was not refused for its characters', async () => {
+    const s = await ready();
+    server.failNext('send_letter', 'not_connected');
+    const id = idOf(await s.scope.sendLetter(to('conn-ben', 'MARK one')));
+    s.raw.exec(`UPDATE outbox SET payload = replace(payload, 'MARK', char(65532))`);
+    await s.scope.retry(id);
+    expect(server.calls.filter((c) => c.name === 'send_letter').at(-1)!.args.p_body).toBe('\ufffc one');
+  });
+
   it('follows a new connection only when the person sends it again', async () => {
     const s = await ready();
     server.failNext('send_letter', 'not_connected');

@@ -131,7 +131,7 @@ it('only fades with reduced motion', async () => {
 it('has nothing to turn over without a stamp, so it takes less time', async () => {
   await show(false);
   await tap();
-  screen.unmount();
+  await screen.unmount();
   await show(false, false);
   await tap();
   expect(mockRuns[1]!.duration).toBeLessThan(mockRuns[0]!.duration);

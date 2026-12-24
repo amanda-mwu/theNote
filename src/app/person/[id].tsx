@@ -79,7 +79,7 @@ export default function PersonScreen() {
       ) : null}
       <Rows>
         <ListRow
-          title="Just for you" subtitle="Nickname, label, color, paper and Quiet. Only you see this." icon="heart"
+          title="Just for you" subtitle="Nickname, label, color, paper and Quiet. Only you see this." icon="lock"
           onPress={() => router.push(routes.justForYou(person.user_id))}
         />
       </Rows>

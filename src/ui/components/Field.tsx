@@ -1,17 +1,14 @@
-import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
-import { AccessibilityInfo, Platform, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import { useState, type ComponentProps, type ReactNode } from 'react';
+import { Platform, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 import type { StationeryId } from '../../domain/catalog';
 import { visibleCount } from '../../domain/text';
 import { Icon, type IconName } from '../../art';
 import { maxFontScale, scaleText, useTheme } from '../theme';
+import { useAnnounce } from './announce';
 import { Text } from './Text';
 
-/** Speaks a message when it appears. Android uses the live region, iOS needs the call. */
-export function useAnnounce(message: string | undefined) {
-  useEffect(() => {
-    if (message && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(message);
-  }, [message]);
-}
+/** From here on the count is read out. */
+const FEW_LEFT = 20;
 
 const FieldNote = ({ helper, error }: { helper?: string | undefined; error?: string | undefined }) => {
   const { colors } = useTheme();
@@ -30,10 +27,12 @@ const FieldNote = ({ helper, error }: { helper?: string | undefined; error?: str
 export function CharacterCount({ value, limit, color }: { value: string; limit: number; color?: string | undefined }) {
   const { colors } = useTheme();
   const left = visibleCount(value, limit);
+  const over = left !== null && left < 0;
+  // Words without the number: said once at each threshold, not at every letter.
+  useAnnounce(over ? 'Over the limit.' : left !== null && left <= FEW_LEFT ? `At most ${FEW_LEFT} characters left.` : undefined);
   if (left === null) return null;
-  const over = left < 0;
   return (
-    <View style={styles.count} accessibilityLiveRegion={left <= 20 ? 'polite' : 'none'}>
+    <View style={styles.count} accessibilityLiveRegion={left <= FEW_LEFT ? 'polite' : 'none'}>
       {over ? <Icon name="warning" color={color ?? colors.danger} size={16} /> : null}
       <Text variant="caption" color={color ?? (over ? colors.danger : colors.inkMuted)}>
         {over ? `${-left} over the limit` : `${left} left`}

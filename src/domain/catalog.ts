@@ -84,3 +84,5 @@ export type ReportReason = (typeof REPORT_REASONS)[number]['id'];
 export const CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
 export const NOTE_ID_PATTERN = new RegExp(`^NOTE-[${CODE_ALPHABET}]{6}$`);
 export const INVITE_CODE_LENGTH = 10;
+/** 117 random bits. Six groups of four are easier to copy. */
+export const RECOVERY_CODE_LENGTH = 24;

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { actions } from '@/data';
+import { ERROR_TEXT } from '@/domain/errors';
 import { LIMITS } from '@/domain/limits';
 import { checkText, cleanText } from '@/domain/text';
 import { Problem } from '@/features/settings/parts';
@@ -22,7 +23,8 @@ export function Appeal({ helper, notAllowed }: AppealProps) {
   if (state === 'sent') {
     return <Banner tone="success" title="Thank you" message="A person will read this and look at your account again." />;
   }
-  if (state === 'refused') return <Banner message={notAllowed ?? ''} />;
+  if (state === 'refused') return <Banner news message={notAllowed ?? ''} />;
+  const problem = checkText(text, LIMITS.reportDetails);
   const send = () =>
     run(
       async () => {
@@ -39,6 +41,7 @@ export function Appeal({ helper, notAllowed }: AppealProps) {
     <View style={styles.wrap}>
       <TextArea
         label="Your message" helper={helper} value={text} limit={LIMITS.reportDetails}
+        error={problem === 'text_only' ? ERROR_TEXT.text_only : undefined}
         onChangeText={(next) => {
           clear();
           setText(next);
@@ -46,7 +49,7 @@ export function Appeal({ helper, notAllowed }: AppealProps) {
       />
       <Problem message={error} />
       <Button
-        variant="secondary" label="Send" loading={busy} disabled={checkText(text, LIMITS.reportDetails) !== null}
+        variant="secondary" label="Send" loading={busy} disabled={problem !== null}
         onPress={() => void send()}
       />
     </View>

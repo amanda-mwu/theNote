@@ -24,7 +24,7 @@ export const SERVER_ERRORS = [
 ] as const;
 
 export type ServerErrorCode = (typeof SERVER_ERRORS)[number];
-export type ErrorCode = ServerErrorCode | 'offline' | 'check_failed' | 'update_needed' | 'unknown';
+export type ErrorCode = ServerErrorCode | 'offline' | 'text_only' | 'check_failed' | 'update_needed' | 'unknown';
 
 export class AppError extends Error {
   constructor(readonly code: ErrorCode) {
@@ -58,6 +58,7 @@ export const ERROR_TEXT: Record<ErrorCode, string> = {
   rate_limited: 'That’s a lot at once. Please try again a bit later.',
   reauth_required: 'For your safety, please confirm with a new email code.',
   sharing_paused: 'Sending is paused by your parent or guardian.',
+  text_only: 'Only words fit in here, no pictures or files. Please take that part out.',
   offline: 'You’re offline. Please try again when you’re connected.',
   wrong_code: 'That code didn’t match or has expired. You can ask for a new one.',
   check_failed: 'The security check didn’t finish, so nothing was sent. Check your connection and try again.',

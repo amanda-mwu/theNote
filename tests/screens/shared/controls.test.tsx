@@ -1,15 +1,18 @@
 /** What every shared control owes to everyone: room for a finger, a sign besides colour, and words for what went wrong. */
 import '../people/natives';
 
-import { render, screen, type RenderResult } from '@testing-library/react-native';
+import { fireEvent, render, screen, type RenderResult } from '@testing-library/react-native';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { ReactElement } from 'react';
 import { AccessibilityInfo, Dimensions, StyleSheet, type TextStyle } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { Problem, SiteLinks, WaitingPage } from '@/features/settings/parts';
 import {
-  AvatarPicker, Banner, Button, Chip, CodeInput, ConfirmDialog, EmptyState, EnvelopeListSkeleton, ErrorState, FavoriteButton, Header, IconButton,
-  ListRow, PersonColorPicker, SealPicker, SectionHeader, SegmentedControl, Sheet, StampPicker, StationeryPicker, SwitchRow, TextField, ToastProvider,
+  AvatarPicker, Banner, Button, CharacterCount, Chip, CodeInput, ConfirmDialog, EmptyState, EnvelopeListSkeleton, ErrorState, FavoriteButton, Header, IconButton,
+  ListRow, OfflineBanner, PersonColorPicker, SealPicker, SectionHeader, SegmentedControl, Sheet, StampPicker, StampUnlock, StationeryPicker, SwitchRow, TextField, ToastProvider,
+  useAnnounceChange,
 } from '@/ui/components';
 import { ThemeProvider } from '@/ui/theme';
 
@@ -79,6 +82,39 @@ it.each([1, 2])('leaves at least 48 for a finger on every control, with text %s 
   expect(small.filter((c) => c.height < 48 || c.width < 48)).toEqual([]);
 });
 
+describe('with keys only', () => {
+  const styleOf = (name: string) => StyleSheet.flatten(screen.getByLabelText(name).props.style as TextStyle);
+  it('Enter works on the button of a banner', async () => {
+    const onPress = jest.fn();
+    await show(<Banner message="News" action={{ label: 'Do it', onPress }} />);
+    const button = screen.getByRole('button', { name: 'Do it' });
+    // Android sends Enter as a click, and only to a view with `focusable`; a pressable text has no such thing.
+    expect(button.type).toBe('View');
+    expect(button.props.focusable).toBe(true);
+    await fireEvent(button, 'click', {});
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+  it.each([
+    ['Sheet', <Sheet key="s" visible title="Sheet" onClose={nothing}><Button label="Inside" onPress={nothing} /></Sheet>],
+    ['ConfirmDialog', <ConfirmDialog key="c" visible title="Sure?" message="Really." confirmLabel="Inside" onConfirm={nothing} onCancel={nothing} />],
+  ])('%s has no stop that nobody can see', async (_name, element) => {
+    await show(element);
+    const stops = nodes(screen.toJSON()).filter((n) => n.props.focusable === true);
+    expect(stops.length).toBeGreaterThan(1);
+    expect(stops.filter((n) => !n.props.accessibilityLabel)).toEqual([]);
+  });
+  it('the ring lies inside a row, where its card cannot cut it off, and around everything else', async () => {
+    await show(<><ListRow title="Row" onPress={nothing} /><SwitchRow title="Switch" value onValueChange={nothing} /><Button label="Button" onPress={nothing} /></>);
+    for (const [name, inside] of [['Row', true], ['Switch', true], ['Button', false]] as const) {
+      await fireEvent(screen.getByLabelText(name), 'focus', { target: null });
+      expect(styleOf(name)).toMatchObject({ outlineWidth: 3, outlineStyle: 'solid' });
+      expect(Number(styleOf(name)!.outlineOffset) <= -3).toBe(inside);
+      await fireEvent(screen.getByLabelText(name), 'blur', { target: null });
+      expect(styleOf(name)!.outlineWidth).toBeUndefined();
+    }
+  });
+});
+
 describe('what is chosen', () => {
   /** The drawing without any colour, and without what only a screen reader gets. */
   const grey = (view: RenderResult) => JSON.stringify(view.toJSON(), (key, value: unknown) =>
@@ -119,6 +155,71 @@ describe('what went wrong is read out', () => {
     expect(announce).toHaveBeenCalledTimes(1);
     expect(announce.mock.calls[0]![0]).toContain(WRONG);
     if (field) expect(screen.getByLabelText(field).props.accessibilityHint).toBe(WRONG);
+  });
+});
+
+describe('iPhones are told what Android reads out by itself', () => {
+  const now = jest.mocked(AccessibilityInfo.announceForAccessibility);
+  const later = jest.mocked(AccessibilityInfo.announceForAccessibilityWithOptions);
+  const heard = () => now.mock.calls.map(([words]) => words);
+  beforeEach(() => { now.mockClear(); later.mockClear(); });
+  const page = (element: ReactElement) => (
+    <SafeAreaProvider initialMetrics={metrics}>
+      <ThemeProvider mode="light" reducedMotion><ToastProvider>{element}</ToastProvider></ThemeProvider>
+    </SafeAreaProvider>
+  );
+
+  it('the characters left: once when few are left and once over the limit, not at every letter', async () => {
+    const count = (length: number) => page(<CharacterCount value={'a'.repeat(length)} limit={1000} />);
+    await render(count(900));
+    expect(heard()).toEqual([]);
+    for (let length = 975; length <= 1005; length++) await screen.rerender(count(length));
+    expect(heard()).toEqual(['At most 20 characters left.', 'Over the limit.']);
+    for (let length = 1004; length >= 995; length--) await screen.rerender(count(length));
+    expect(heard().slice(2)).toEqual(['At most 20 characters left.']);
+  });
+
+  it('something that is always there: only when it changes', async () => {
+    const Month = ({ words }: { words: string | undefined }) => { useAnnounceChange(words); return null; };
+    await render(<Month words="From May" />);
+    expect(heard()).toEqual([]);
+    for (const words of ['From June', 'From June', undefined, 'From June']) await screen.rerender(<Month words={words} />);
+    expect(heard()).toEqual(['From June', 'From June']);
+  });
+
+  it('a new stamp: after the words it comes with', async () => {
+    await show(<StampUnlock stamp="moon" label="New stamp: Moon" />);
+    expect(later.mock.calls).toEqual([['New stamp: Moon', { queue: true }]]);
+    expect(heard()).toEqual([]);
+  });
+
+  it('a banner that answers something, but not one that stands on the page', async () => {
+    await show(<><Banner tone="success" message="Sent." /><Banner news message="Waiting" /><Banner message="Good to know" /><Banner tone="warning" message="Mind" /><OfflineBanner /></>);
+    expect(heard()).toEqual(['Sent.', 'Waiting']);
+  });
+
+  it('in every file: as many announcements as live regions', () => {
+    const src = join(__dirname, '../../../src');
+    /** Live regions that need no announcement, and why. */
+    const silent: Record<string, number> = {
+      // Alone on its page, so VoiceOver goes there; what became of the letter is said after it.
+      'ui/components/EnvelopeSealing.tsx': 1,
+    };
+    const differ: string[] = [];
+    let regions = 0;
+    for (const name of readdirSync(src, { recursive: true, encoding: 'utf8' })) {
+      const file = name.replaceAll('\\', '/');
+      if (!/\.tsx?$/.test(file) || file === 'ui/components/announce.ts') continue;
+      const text = readFileSync(join(src, name), 'utf8').replace(/\/\*[^]*?\*\/|(?<!:)\/\/.*/g, '');
+      const live = (text.match(/accessibilityLiveRegion|aria-live/g) ?? []).length;
+      const said = (text.match(/\b(?:useAnnounce|useAnnounceChange|announce)\(/g) ?? []).length;
+      regions += live;
+      if (live - (silent[file] ?? 0) > said) differ.push(`${file}: ${live} live, ${said} said`);
+      // One way to say things, so that the count above holds.
+      if (/announceForAccessibility/.test(text) && file !== 'state/CaptchaCheck.tsx') differ.push(`${file}: use announce()`);
+    }
+    expect(regions).toBeGreaterThan(10);
+    expect(differ).toEqual([]);
   });
 });
 

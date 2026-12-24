@@ -53,6 +53,24 @@ describe('a sealed letter', () => {
   });
 });
 
+it('tells a note, a question and an answer apart by a sign of their own', async () => {
+  await open(
+    <Home />, makeLetter({ kind: 'note' }), makeLetter({ kind: 'question' }),
+    makeLetter({ mine: true, kind: 'question', answer: ANSWER }),
+  );
+  interface Node { props: { d?: string; vbWidth?: number }; children: (Node | string)[] | null }
+  const all = (node: Node | string): Node[] => (typeof node === 'string' ? [] : [node, ...(node.children ?? []).flatMap(all)]);
+  /** The lines of the small picture in front of the caption. */
+  const sign = (name: RegExp) => {
+    const card = (screen.getByRole('button', { name }) as unknown as { toJSON: () => Node }).toJSON();
+    const picture = all(card).find((node) => node.props.vbWidth === 24);
+    return picture && all(picture).find((node) => node.props.d)?.props.d;
+  };
+  const signs = [sign(/^A note from Ben/), sign(/^A question from Ben/), sign(/^An answer from Ben/)];
+  expect(signs).not.toContain(undefined);
+  expect(new Set(signs).size).toBe(3);
+});
+
 describe('a letter one sent', () => {
   // `opened_at` of an own letter means that oneself looked at the answer. It must not look like news about the reader.
   const own = (patch: Partial<Letter>) => makeLetter({ mine: true, kind: 'question', body: 'Where to?', ...patch });

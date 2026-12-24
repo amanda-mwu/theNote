@@ -31,7 +31,7 @@ export function PrivateDetails({ person }: { person: Connection }) {
         <Problem message={error} />
         <Rows>
           <ListRow title="Nickname" icon="edit" value={person.nickname ?? 'None'} onPress={() => setOpen('nickname')} />
-          <ListRow title="Label" icon="heart" value={label ?? 'None'} onPress={() => setOpen('label')} />
+          <ListRow title="Label" icon="people" value={label ?? 'None'} onPress={() => setOpen('label')} />
           {person.active ? (
             <SwitchRow
               title="Favorite" subtitle="Stays at the top of your people." value={person.favorite}

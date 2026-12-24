@@ -1,5 +1,6 @@
 import type { StampId } from '@/domain/catalog';
 import { AppError, isTemporary, type ErrorCode } from '@/domain/errors';
+import { cleanText } from '@/domain/text';
 import type { ConnectionPrefs, Letter, LetterStatePatch, Preferences } from '@/domain/types';
 
 import type { Api, SendAnswerArgs, SendLetterArgs } from './api';
@@ -353,6 +354,7 @@ export class Outbox {
   async retry(id: string): Promise<SendResult> {
     const earlier = await this.deps.db.tx(async (sql) => {
       const row = await getRow(sql, id);
+      if (row?.status === 'attention' && row.error === 'invalid_input') await cleanBody(sql, row);
       if (row?.kind === 'letter' && row.status !== 'sending') await this.followReconnection(sql, row);
       await sql.run(`UPDATE outbox SET status = 'waiting', next_at = 0, attempts = 0 WHERE id = ? AND status <> 'sending'`, [id]);
       return sql.all<{ id: string }>(`SELECT e.id FROM outbox o JOIN outbox e ON e.id IN (${EARLIER}) WHERE o.id = ? ORDER BY e.seq`, [id]);
@@ -413,6 +415,14 @@ export class Outbox {
     changed('outbox', 'letters', 'drafts', 'account');
     return result;
   }
+}
+
+/** An earlier version of the app may have kept a text with characters the server refuses. */
+async function cleanBody(sql: Sql, row: Row) {
+  if (row.kind !== 'letter' && row.kind !== 'answer') return;
+  const payload = JSON.parse(row.payload) as SendLetterArgs | SendAnswerArgs;
+  row.payload = JSON.stringify({ ...payload, body: cleanText(payload.body) });
+  await sql.run('UPDATE outbox SET payload = ? WHERE id = ?', [row.payload, row.id]);
 }
 
 /** The letter's connection, or the new one if the two people connected again since. */

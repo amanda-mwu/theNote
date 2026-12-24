@@ -32,7 +32,7 @@ export function AnswerCard({ letter, name, onOpen }: { letter: LocalLetter; name
   };
   return (
     <EnvelopeCard
-      {...ANSWER_ENVELOPE} name={name} caption="An answer from" date={letterDate(letter.answer.answered_at)} stationery={letter.answer.stationery}
+      {...ANSWER_ENVELOPE} name={name} caption="An answer from" icon="write" date={letterDate(letter.answer.answered_at)} stationery={letter.answer.stationery}
       opened={false} status="Sealed" onPress={open}
     />
   );
@@ -53,6 +53,7 @@ export const LetterCard = memo(function LetterCard({ hit, name, query = '', enve
   const caption = letterCaption(letter);
   const date = letterDate(letter.sent_at);
   const sealed = isSealed(letter);
+  const icon = letter.kind === 'question' ? 'questions' : 'note';
 
   if (sealed || envelope) {
     const status = sealed
@@ -60,7 +61,7 @@ export const LetterCard = memo(function LetterCard({ hit, name, query = '', enve
       : ownStatus(hit);
     return (
       <EnvelopeCard
-        name={name} caption={caption} date={date} stationery={letter.stationery} envelope={letter.envelope} stamp={letter.stamp}
+        name={name} caption={caption} icon={icon} date={date} stationery={letter.stationery} envelope={letter.envelope} stamp={letter.stamp}
         seal={letter.seal} opened={!sealed} favorite={letter.favorite} {...status} onPress={open}
       />
     );
@@ -80,7 +81,7 @@ export const LetterCard = memo(function LetterCard({ hit, name, query = '', enve
       pressedStyle={styles.pressed}
     >
       <View style={styles.head}>
-        <Icon name={question ? 'questions' : 'note'} size={22} color={paper.accent} />
+        <Icon name={icon} size={22} color={paper.accent} />
         <View style={styles.names}>
           <Text variant="caption" color={paper.inkMuted}>{caption}</Text>
           <Marked variant="handSmall" color={paper.ink} text={name} ranges={matchRanges(name, searchTerms(query))} markColor={paper.accent} />

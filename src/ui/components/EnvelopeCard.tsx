@@ -12,6 +12,8 @@ export interface EnvelopeCardProps {
   name: string;
   /** Line above the name: "A note from", "A question for". */
   caption: string;
+  /** In front of the caption: tells a note, a question and an answer apart at a glance. */
+  icon: IconName;
   /** Already formatted. */
   date: string;
   stationery: StationeryId;
@@ -40,7 +42,7 @@ const Airmail = ({ c, bottom }: { c: EnvelopeColors; bottom?: boolean }) => (
 
 /** One letter in a list, drawn as its own envelope with the flap at the left edge. */
 export const EnvelopeCard = memo(function EnvelopeCard({
-  name, caption, date, stationery, envelope, stamp, seal, opened, status, statusIcon, favorite = false, onPress,
+  name, caption, icon, date, stationery, envelope, stamp, seal, opened, status, statusIcon, favorite = false, onPress,
 }: EnvelopeCardProps) {
   const t = useTheme();
   const c = t.envelope(stationery, envelope);
@@ -72,7 +74,10 @@ export const EnvelopeCard = memo(function EnvelopeCard({
           {opened ? null : <View style={styles.seal}><SealArt id={seal} size={42} /></View>}
         </View>
         <View style={styles.words}>
-          <Text variant="caption" color={c.ink}>{caption}</Text>
+          <View style={styles.meta}>
+            <Icon name={icon} color={c.ink} size={17} />
+            <Text variant="caption" color={c.ink} style={styles.status}>{caption}</Text>
+          </View>
           <Text variant="hand" color={c.ink} numberOfLines={3}>{name}</Text>
           <View style={styles.meta}>
             <Text variant="caption" color={c.ink}>{date}</Text>

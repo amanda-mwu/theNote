@@ -12,6 +12,7 @@ import { CaptchaGate, useAppStart, usePreferences, useSession } from '@/data';
 import { useKeepInvite, usePendingInvite } from '@/features/people/pendingInvite';
 import { setStartFlow, useSettledState, useStartFlow } from '@/features/start/flow';
 import { Opening } from '@/features/start/Opening';
+import { removeSharedFiles } from '@/features/settings/shareExport';
 import { updateBlocks, UpdateNeeded } from '@/features/start/UpdateNeeded';
 import { ErrorState, PrivacyCover, Screen, ToastProvider } from '@/ui/components';
 import { routes } from '@/ui/routes';
@@ -22,6 +23,7 @@ SplashScreen.preventAutoHideAsync().catch(() => undefined);
 export default function RootLayout() {
   useAppStart();
   useKeepInvite();
+  useEffect(removeSharedFiles, []);
   const preferences = usePreferences();
   // If the fonts cannot be read the system font is used; the app must open anyway.
   const [loaded, fontError] = useFonts(fontMap);
@@ -49,7 +51,7 @@ const ACCOUNT_SCREENS = [
   '(tabs)', 'letter/[id]', 'answer/[id]', 'practice', 'drafts', 'sent', 'person/[id]', 'just-for-you/[id]', 'add-person', 'stamps', 'personalize',
   'report', 'settings/index', 'settings/account', 'settings/devices', 'settings/appearance', 'settings/notifications',
   'settings/accessibility', 'settings/privacy', 'settings/blocked', 'settings/export', 'settings/delete', 'settings/reports',
-  'settings/email',
+  'settings/email', 'settings/recovery-code',
   'family/index', 'family/start', 'family/[id]/index', 'family/[id]/export', 'family/[id]/delete',
 ];
 

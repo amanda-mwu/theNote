@@ -104,6 +104,18 @@ it.each([['', true], ['question', false]])('drafts opened with kind "%s"', async
   expect(/Plum jam/.test(said())).toBe(notes);
 });
 
+it('names the person a draft is for', async () => {
+  const t = await show(<DraftsScreen />);
+  await act(async () => {
+    const { autosave } = t.runtime.scope();
+    for (const kind of ['note', 'question'] as const) autosave.put(kind, { kind, body: 'Jam', connectionId: 'conn-ben', letterId: null, style: {} });
+    autosave.put('new', { kind: 'note', body: 'Jam', connectionId: null, letterId: null, style: {} });
+    await autosave.flush();
+  });
+  await settle();
+  for (const title of ['A note to Ben', 'A question for Ben', 'A note, not addressed yet']) expect(screen.getByText(title)).toBeOnTheScreen();
+});
+
 describe('months in the archive', () => {
   const NOW = new Date(2026, 11, 23);
   it('cover both ends of a range', () => {

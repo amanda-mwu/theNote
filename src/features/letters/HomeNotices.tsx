@@ -6,6 +6,7 @@ import { actions, useAccount, useNewStamp, useOutbox, useSyncStatus } from '@/da
 import { STAMPS } from '@/domain/catalog';
 import { Banner, Button, Card, Text, useToast } from '@/ui/components';
 import { routes } from '@/ui/routes';
+import { WaitingCode } from '@/features/recovery/WaitingCode';
 import { openSite } from '@/ui/site';
 import { useTheme } from '@/ui/theme';
 import { useRun } from '@/ui/useRun';
@@ -29,6 +30,7 @@ export function HomeNotices() {
   return (
     <>
       {account?.notices.map((notice) => <SafetyNotice key={notice.id} id={notice.id} />)}
+      <WaitingCode />
       <SyncNotice />
       {attention > 0 ? (
         <Banner

@@ -73,6 +73,9 @@ export interface Child {
   pending: RequestIn[];
 }
 
+/** A new recovery code; it works from `works_from` on. `id` is random and new for each code. */
+export interface RecoveryWaiting { id: string; made_on: string; works_from: string }
+
 export interface Account {
   profile: Profile;
   preferences: Preferences;
@@ -86,6 +89,8 @@ export interface Account {
   children: Child[];
   reports: { id: string; created_at: string; status: string }[];
   notices: { id: string; kind: 'warning'; created_at: string }[];
+  /** The newest code, until it is used, removed or replaced: `works_from` may be in the past. Missing in what an older version stored, and from an older server. */
+  recovery_waiting?: RecoveryWaiting | null;
 }
 
 export interface LetterStyle {

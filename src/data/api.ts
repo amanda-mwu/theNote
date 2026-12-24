@@ -2,7 +2,7 @@ import type { AvatarId, StationeryId, StampId } from '@/domain/catalog';
 import type { LetterKind } from '@/domain/limits';
 import type {
   Account, AccountState, Child, ConnectionPrefs, InvitationWithCode, Letter, LetterPage, LetterStatePatch, LetterStyle,
-  Preferences, ReportInput, SessionInfo,
+  Preferences, RecoveryWaiting, ReportInput, SessionInfo,
 } from '@/domain/types';
 
 /** Calls one server function for one account and throws `AppError` when it fails. */
@@ -33,6 +33,8 @@ export interface Redeemed {
   /** Only known to people under 18. */
   otherIsAdult: boolean | null;
 }
+export interface RecoveryCodes { working: { made_on: string } | null; waiting: RecoveryWaiting | null }
+
 export interface MyStatus {
   state: AccountState;
   /** `1.2.3`. An app older than this has to be updated. */
@@ -75,6 +77,12 @@ export function createApi(rpc: Rpc) {
     listSessions: () => call<SessionInfo[]>('list_sessions'),
     revokeSession: (id: string) => act('revoke_session', { p_session_id: id }),
     revokeOtherSessions: () => act('revoke_other_sessions'),
+    /** Shown once. Works 7 days later; replaces one that still waits. Needs a fresh sign-in code, as exportMyData does. */
+    createRecoveryCode: () => call<RecoveryWaiting & { code: string }>('create_recovery_code'),
+    /** `made_on` is a day (`2026-12-31`), `works_from` a moment. `account.recovery_waiting` keeps the newest one also after it began to work. */
+    recoveryCodeStatus: () => call<RecoveryCodes>('recovery_code_status'),
+    /** Ends the working and the waiting code, without a fresh sign-in code. Sync the account afterwards. */
+    removeRecoveryCode: () => act('remove_recovery_code'),
     exportMyData: () => call<unknown>('export_my_data'),
     deleteMyAccount: () => act('delete_my_account'),
 

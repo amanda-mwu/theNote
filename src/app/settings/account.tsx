@@ -7,6 +7,7 @@ import { LIMITS } from '@/domain/limits';
 import { cleanName } from '@/domain/text';
 import type { Account } from '@/domain/types';
 import { nameError } from '@/features/people/names';
+import { RecoveryRow, useMayHaveRecovery } from '@/features/recovery/RecoveryRow';
 import { NoteIdSection } from '@/features/settings/NoteIdSection';
 import { Page, Problem, Rows, Section, WaitingPage } from '@/features/settings/parts';
 import { useTask } from '@/features/settings/useTask';
@@ -22,6 +23,7 @@ function AccountForm({ account }: { account: Account }) {
   const router = useRouter();
   const toast = useToast();
   const { email } = useSession();
+  const mayHaveRecovery = useMayHaveRecovery();
   const { profile, guardian } = account;
   const [name, setName] = useState(profile.display_name);
   const [avatar, setAvatar] = useState(profile.avatar);
@@ -64,6 +66,7 @@ function AccountForm({ account }: { account: Account }) {
             title="Email" subtitle={email ?? undefined} icon="envelope" accessibilityHint="Opens the page to change it"
             onPress={() => router.push(routes.settingsPage('email'))}
           />
+          {mayHaveRecovery ? <RecoveryRow /> : null}
           <ListRow
             title="Devices" subtitle="See where you’re signed in" icon="device"
             onPress={() => router.push(routes.settingsPage('devices'))}

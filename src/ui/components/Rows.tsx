@@ -145,7 +145,7 @@ export function ListRow({
       onPress={onPress} disabled={disabled}
       accessibilityLabel={accessibilityLabel ?? [title, value, subtitle].filter(Boolean).join(', ')}
       accessibilityHint={accessibilityHint}
-      style={styles.row} pressedStyle={{ backgroundColor: colors.surfacePressed }}
+      ring="inside" style={styles.row} pressedStyle={{ backgroundColor: colors.surfacePressed }}
     >
       {inside}
     </Tap>
@@ -170,7 +170,7 @@ export function SwitchRow({ title, subtitle, icon, value, onValueChange, disable
     <Tap
       onPress={() => onValueChange(!value)} disabled={disabled}
       accessibilityRole="switch" accessibilityLabel={title} accessibilityHint={subtitle} accessibilityState={{ checked: value, disabled }}
-      style={styles.row} pressedStyle={{ backgroundColor: colors.surfacePressed }}
+      ring="inside" style={styles.row} pressedStyle={{ backgroundColor: colors.surfacePressed }}
     >
       {icon && !largeText ? <Icon name={icon} color={disabled ? colors.inkFaint : colors.ink} /> : null}
       <View style={styles.rowWords}>

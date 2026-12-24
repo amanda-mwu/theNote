@@ -42,7 +42,7 @@ function Question({ question, answer }: { question: string; answer: string }) {
     <View>
       <Tap
         accessibilityLabel={question} accessibilityState={{ expanded: open }} aria-expanded={open}
-        onPress={() => setOpen(!open)} style={styles.question} pressedStyle={{ backgroundColor: colors.surfacePressed }}
+        onPress={() => setOpen(!open)} ring="inside" style={styles.question} pressedStyle={{ backgroundColor: colors.surfacePressed }}
       >
         <Text variant="bodyStrong" style={styles.fill}>{question}</Text>
         <Icon name={open ? 'chevronUp' : 'chevronDown'} size={19} color={colors.inkMuted} />

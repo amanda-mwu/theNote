@@ -19,9 +19,17 @@ const fetchWithTimeout: typeof fetch = async (input, init) => {
   }
 };
 
+/** `temporary` makes a client of its own, whose session is only in memory. */
+export type AppClient = SupabaseClient & { temporary: () => SupabaseClient };
+
 /** Uses the publishable key only. The session goes to the given (secure) storage. */
-export function createSupabase(url: string, key: string, storage: KeyValue): SupabaseClient {
-  return createClient(url, key, {
+export function createSupabase(url: string, key: string, storage: KeyValue): AppClient {
+  const temporary = () =>
+    createClient(url, key, {
+      auth: { storageKey: `${SESSION_KEY}.temporary`, persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+      global: { fetch: fetchWithTimeout },
+    });
+  const client = createClient(url, key, {
     auth: {
       storageKey: SESSION_KEY,
       storage: {
@@ -35,4 +43,5 @@ export function createSupabase(url: string, key: string, storage: KeyValue): Sup
     },
     global: { fetch: fetchWithTimeout },
   });
+  return Object.assign(client, { temporary });
 }

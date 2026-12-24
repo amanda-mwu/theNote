@@ -492,6 +492,51 @@ async function grantConsent(guardian: Phone) {
     await second.runtime.leave();
   });
 
+  it('brings somebody back whose mailbox is gone, with the code they kept', async () => {
+    const ida = await newPerson('Ida');
+    await ida.runtime.scope().patch((o) => o.setPreferences({ theme: 'dark' }));
+    await ida.runtime.scope().sync({ fresh: true });
+    await ida.runtime.call((api) => api.createRecoveryCode());
+    await ida.runtime.scope().sync({ fresh: true });
+    expect(ida.state().account!.recovery_waiting).toEqual((await ida.runtime.call((api) => api.recoveryCodeStatus())).waiting);
+    await ida.runtime.call((api) => api.removeRecoveryCode());
+    await ida.runtime.scope().sync({ fresh: true });
+    expect(ida.state().account!.recovery_waiting).toBeNull();
+    const { code, made_on } = await ida.runtime.call((api) => api.createRecoveryCode());
+    const db = new Client('postgresql://postgres:postgres@127.0.0.1:55322/postgres');
+    await db.connect();
+    await db.query(`update private.recovery_codes set works_from = works_from - interval '7 days' where user_id = $1`, [ida.state().session.userId]).finally(() => db.end());
+    expect(await ida.runtime.call((api) => api.recoveryCodeStatus())).toEqual({ working: { made_on }, waiting: null });
+    const newEmail = newAddress();
+    people.push({ runtime: ida.runtime, email: newEmail });
+
+    const p = phone();
+    await p.runtime.start();
+    // Wrong, or for an address with an account: the same end. The one gets no mail, the other its usual sign-in code.
+    expect(await codeOf(p.auth.requestRecovery('2'.repeat(24), newEmail))).toBe('ok');
+    expect(await codeOf(p.auth.requestRecovery(code, ben.email))).toBe('ok');
+    const mailed = await codeFor(ben.email, 1);
+    expect(await codeOf(p.auth.finishRecovery({ recoveryCode: code, newEmail: ben.email, mailedCode: mailed }))).toBe('profile_exists');
+    expect(await mailCount(newEmail)).toBe(0);
+
+    const typed = code.toLowerCase().match(/.{4}/g)!.join(' ');
+    expect(await codeOf(p.auth.requestRecovery(typed, newEmail))).toBe('ok');
+    const first = await codeFor(newEmail);
+    const recover = (mailedCode: string) => p.auth.finishRecovery({ recoveryCode: typed, newEmail, mailedCode });
+    expect(await codeOf(recover(first === '00000000' ? '11111111' : '00000000'))).toBe('wrong_code');
+    expect(await recover(first)).toEqual({ moved: true, codeSent: true });
+    // The app never took the temporary sign-up for an account.
+    expect([await p.auth.current(), p.state().session.state]).toEqual([null, 'signedOut']);
+
+    await p.runtime.signedIn(await p.auth.verifyCode(newEmail, await codeFor(newEmail, 1)));
+    await until(() => p.state().session.state === 'ready', 'back');
+    expect(p.state().account).toMatchObject({ profile: { id: ida.state().account!.profile.id, display_name: 'Ida' }, preferences: { theme: 'dark' } });
+    expect(await p.runtime.call((api) => api.recoveryCodeStatus())).toEqual({ working: null, waiting: null });
+    await ida.runtime.scope().sync({ fresh: true });
+    await until(() => ida.state().session.state === 'signedOut' && ida.files.files.size === 0, 'the old phone is signed out');
+    await p.runtime.leave();
+  });
+
   it('exports, then deletes the account; the letters disappear from the other phone', async () => {
     const exported = JSON.stringify(await ana.runtime.call((api) => api.exportMyData()));
     expect(exported).toContain('Ça va ?');

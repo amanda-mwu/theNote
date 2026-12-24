@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { useAccount } from '@/data';
 import { monthName, type Month } from '@/features/letters/format';
 import { usePeople } from '@/features/letters/people';
-import { Button, Chip, IconButton, Sheet, SwitchRow, Text } from '@/ui/components';
+import { Button, Chip, IconButton, Sheet, SwitchRow, Text, useAnnounceChange } from '@/ui/components';
 
 import { allMonths, monthsOf, nextMonth, NO_FILTERS, periods, type ArchiveFilters, type Period } from './filters';
 
@@ -71,9 +71,11 @@ interface MonthStepProps { label: string; value: Month; min: Month; max: Month; 
 
 /** One end of the range, a month at a time. It can't pass the other end. */
 function MonthStep({ label, value, min, max, onChange }: MonthStepProps) {
+  const words = `${label} ${monthName(value)}`;
+  useAnnounceChange(words);
   return (
     <View style={styles.step}>
-      <Text accessibilityLiveRegion="polite" style={styles.month}>{`${label} ${monthName(value)}`}</Text>
+      <Text accessibilityLiveRegion="polite" style={styles.month}>{words}</Text>
       <IconButton icon="minus" label={`${label}: one month earlier`} disabled={value <= min} onPress={() => onChange(nextMonth(value, -1))} />
       <IconButton icon="plus" label={`${label}: one month later`} disabled={value >= max} onPress={() => onChange(nextMonth(value, 1))} />
     </View>

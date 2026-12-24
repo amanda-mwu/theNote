@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { actions, useAccount, useDrafts, type Draft } from '@/data';
-import { letterDate } from '@/features/letters/format';
+import { letterCaption, letterDate } from '@/features/letters/format';
 import { nameOf } from '@/features/letters/people';
 import { Page, Rows } from '@/features/settings/parts';
 import { ConfirmDialog, EmptyState, EnvelopeListSkeleton, IconButton, ListRow, Text } from '@/ui/components';
@@ -22,7 +22,7 @@ export default function Drafts() {
   const title = (draft: Draft) => {
     if (draft.kind === 'answer') return 'An answer';
     const person = draft.connectionId && connections?.find((c) => c.id === draft.connectionId);
-    return `A ${draft.kind}${person ? ` for ${nameOf(person)}` : ', not addressed yet'}`;
+    return person ? `${letterCaption({ kind: draft.kind, mine: true })} ${nameOf(person)}` : `A ${draft.kind}, not addressed yet`;
   };
   return (
     <Page title={onlyQuestions ? 'Question drafts' : 'Drafts'}>

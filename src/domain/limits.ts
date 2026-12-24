@@ -16,6 +16,8 @@ export const LIMITS = {
 export const EMAIL_CODE_LENGTH = 8;
 /** Digits of the code a guardian tells their child. */
 export const PAIRING_CODE_LENGTH = 6;
+/** Days until a new recovery code works. The server decides; this is for the words. */
+export const RECOVERY_WAIT_DAYS = 7;
 
 export const TERMS_VERSION = '2026-12-1';
 

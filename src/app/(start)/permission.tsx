@@ -9,7 +9,7 @@ import { useTask } from '@/features/settings/useTask';
 import { Appeal } from '@/features/start/Appeal';
 import { Guardians } from '@/features/start/Guardians';
 import { UpdateNotice } from '@/features/start/UpdateNeeded';
-import { Button, EmptyState, Header, ListRow, Screen, SectionHeader, Text } from '@/ui/components';
+import { Button, EmptyState, Header, ListRow, Screen, SectionHeader, Text, useAnnounce } from '@/ui/components';
 import { useHardwareBack } from '@/ui/useHardwareBack';
 import { useRun } from '@/ui/useRun';
 
@@ -36,8 +36,11 @@ export default function Permission() {
   });
   const offered = enrollments.length > 0;
   const signOut = () => void run(actions.signOut);
+  const notYet = checked && !offered ? 'Permission isn’t there yet.' : undefined;
+  useAnnounce(notYet);
   const check = () =>
     run(async () => {
+      setChecked(false); // so that the same answer is said again
       await actions.refreshSession();
       setChecked(true); // after a yes this screen is gone
     });
@@ -87,7 +90,7 @@ export default function Permission() {
           secondaryAction={{ label: 'Sign out', onPress: signOut }}
         />
       )}
-      {checked && !offered ? <Text tone="muted" align="center" accessibilityLiveRegion="polite">Permission isn’t there yet.</Text> : null}
+      {notYet ? <Text tone="muted" align="center" accessibilityLiveRegion="polite">{notYet}</Text> : null}
       {mistake ? (
         <>
           <SectionHeader title="Tell us what’s wrong" />

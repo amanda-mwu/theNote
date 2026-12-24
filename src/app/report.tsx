@@ -4,17 +4,19 @@ import { StyleSheet, View } from 'react-native';
 
 import { actions, personName, useAccount, useLetter } from '@/data';
 import { REPORT_REASONS, type ReportReason } from '@/domain/catalog';
+import { ERROR_TEXT } from '@/domain/errors';
 import { LIMITS } from '@/domain/limits';
-import { textLength } from '@/domain/text';
+import { checkText, cleanText } from '@/domain/text';
 import { UrgentHelp } from '@/features/help/UrgentHelp';
 import { isBlocked } from '@/features/people/labels';
 import { Page, Points, Problem, Rows, Section, WaitingPage } from '@/features/settings/parts';
 import { useTask } from '@/features/settings/useTask';
-import { Banner, Button, Chip, EmptyState, SwitchRow, Text, TextArea } from '@/ui/components';
+import { Banner, Button, Chip, EmptyState, SwitchRow, Text, TextArea, useAnnounce } from '@/ui/components';
 import { routes } from '@/ui/routes';
 import { useBack } from '@/ui/useBack';
 
 const TITLE = 'Report';
+const THANKS = 'Thank you for telling us';
 
 /** `?person=USER_ID`, `?person=USER_ID&letter=LETTER_ID` or `?request=REQUEST_ID`. */
 export default function ReportScreen() {
@@ -30,6 +32,8 @@ export default function ReportScreen() {
   const [step, setStep] = useState<'write' | 'blocking' | 'done'>('write');
   // The request disappears from the account once it is blocked, so the name is kept.
   const [sentName, setSentName] = useState<string>();
+
+  useAnnounce(step === 'done' ? THANKS : undefined);
 
   if (!account) return <WaitingPage title={TITLE} />;
   const target = params.request ?? params.person ?? letter?.other_id;
@@ -53,7 +57,7 @@ export default function ReportScreen() {
     return (
       <Page title={TITLE} footer={<Button label="Done" onPress={back} />}>
         <View accessibilityLiveRegion="polite" style={styles.group}>
-          <Text variant="title">Thank you for telling us</Text>
+          <Text variant="title">{THANKS}</Text>
           <Points
             items={[
               { icon: 'clock', text: 'Our safety team looks at the most serious reports first.' },
@@ -68,14 +72,15 @@ export default function ReportScreen() {
     );
   }
 
-  const tooLong = textLength(details) > LIMITS.reportDetails;
+  const checked = checkText(details, LIMITS.reportDetails);
+  const problem = checked === 'empty_text' ? null : checked; // these words are optional
   const alreadyBlocked = isBlocked(account, target);
   const send = () =>
     run(async () => {
       if (step === 'write') {
         if (!reason) return;
         setSentName(name);
-        await actions.report({ userId: target, letterId: params.letter ?? null, reason, details: details.trim() });
+        await actions.report({ userId: target, letterId: params.letter ?? null, reason, details: checked === 'empty_text' ? '' : cleanText(details) });
       }
       if (block && !alreadyBlocked) {
         setStep('blocking'); // the report itself is in; only the block is repeated after a failure
@@ -102,7 +107,7 @@ export default function ReportScreen() {
       footer={
         <>
           <Problem message={error} />
-          <Button label="Send report" icon="flag" loading={busy} disabled={!reason || tooLong} onPress={send} />
+          <Button label="Send report" icon="flag" loading={busy} disabled={!reason || problem !== null} onPress={send} />
         </>
       }
     >
@@ -126,7 +131,7 @@ export default function ReportScreen() {
       <TextArea
         label="Anything we should know? (optional)"
         helper="What happened, in your own words. Please don’t include passwords or codes."
-        error={tooLong ? `Please keep it to ${LIMITS.reportDetails} characters.` : undefined}
+        error={problem === 'too_long' ? `Please keep it to ${LIMITS.reportDetails} characters.` : problem ? ERROR_TEXT[problem] : undefined}
         value={details} onChangeText={setDetails} limit={LIMITS.reportDetails}
       />
       {alreadyBlocked ? null : (

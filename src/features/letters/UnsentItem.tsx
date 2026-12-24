@@ -10,7 +10,7 @@ import { routes } from '@/ui/routes';
 import { useTheme } from '@/ui/theme';
 import { useRun } from '@/ui/useRun';
 
-import { mayHaveArrived } from './format';
+import { letterCaption, mayHaveArrived } from './format';
 import { SOMEONE, nameOf, usePeople } from './people';
 
 type Unsent = Extract<OutboxItem, { kind: 'letter' | 'answer' }>;
@@ -32,7 +32,7 @@ export function UnsentItem({ item }: { item: Unsent }) {
       // By person first: connecting again gives a new connection.
       ? nameOf((item.personId && people.byUser.get(item.personId)) || connections?.find((c) => c.id === item.letter.connectionId))
       : question ? people.name(question.other_id) : SOMEONE;
-  const what = item.kind === 'answer' ? 'Your answer' : item.letter.kind === 'note' ? 'A note' : 'A question';
+  const what = item.kind === 'answer' ? 'Your answer for' : letterCaption({ kind: item.letter.kind, mine: true });
   const body = item.kind === 'letter' ? item.letter.body : item.answer.body;
   const attention = item.status === 'attention';
 
@@ -56,7 +56,7 @@ export function UnsentItem({ item }: { item: Unsent }) {
     <Card style={styles.card}>
       <View style={styles.head}>
         <Icon name={attention ? 'warning' : 'send'} color={attention ? colors.danger : colors.inkMuted} size={21} />
-        <Text variant="bodyStrong" style={styles.fill}>{`${what} for ${name}`}</Text>
+        <Text variant="bodyStrong" style={styles.fill}>{`${what} ${name}`}</Text>
       </View>
       <Text numberOfLines={all ? undefined : 3} selectable>{body}</Text>
       {!all && body.length > 80 ? <Button size="inline" variant="quiet" label="Read all of it" onPress={() => setAll(true)} /> : null}

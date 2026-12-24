@@ -4,6 +4,7 @@ import './natives';
 import { screen } from '@testing-library/react-native';
 
 import type { InvitationWithCode } from '@/domain/types';
+import { config } from '@/data';
 import { readInviteCode } from '@/features/people/codes';
 import { InvitationCard } from '@/features/people/InvitationCard';
 import { setAppForTests } from '@/state/app';
@@ -11,7 +12,11 @@ import { lightColors } from '@/ui/theme';
 
 import { show } from './render';
 
-afterEach(() => setAppForTests(null));
+const values = config as { siteUrl: string };
+afterEach(() => {
+  setAppForTests(null);
+  Object.assign(values, { siteUrl: '' });
+});
 
 const MASKS: ((x: number, y: number) => boolean)[] = [
   (x, y) => (x + y) % 2 === 0, (_x, y) => y % 2 === 0, (x) => x % 3 === 0, (x, y) => (x + y) % 3 === 0,
@@ -68,7 +73,10 @@ function decode(size: number, dark: (x: number, y: number) => boolean): string {
 interface Node { type: string; props: Record<string, unknown>; children: (Node | string)[] | null }
 const inside = (node: Node | string): Node[] => (typeof node === 'string' ? [] : [node, ...(node.children ?? []).flatMap(inside)]);
 
-it.each(['7K3P9MXQ4R', 'AB2CD3EF4G', '2345678923'])('of an invitation leads to %s', async (code) => {
+it.each([
+  ['7K3P9MXQ4R', ''], ['AB2CD3EF4G', ''], ['2345678923', ''], ['7K3P9MXQ4R', 'https://thenote.app'],
+])('of an invitation leads to %s, with the site "%s"', async (code, siteUrl) => {
+  Object.assign(values, { siteUrl });
   const invitation = { id: 'inv-1', code, created_at: '2026-12-20T10:00:00Z', expires_at: '2026-12-27T10:00:00Z' } as InvitationWithCode;
   await show(<InvitationCard invitation={invitation} />);
   const picture = screen.getByRole('image', { name: 'QR picture of the invitation' });
@@ -90,8 +98,14 @@ it.each(['7K3P9MXQ4R', 'AB2CD3EF4G', '2345678923'])('of an invitation leads to %
     for (let x = -reach; x <= reach; x++) for (let y = -reach; y <= reach; y++) expect(dark(cx + x, cy + y)).toBe(Math.max(Math.abs(x), Math.abs(y)) !== light);
   }
   const text = decode(size, dark);
-  expect(text).toBe(`thenote://invite/${code}`);
+  expect(text).toBe(siteUrl ? `${siteUrl}/invite.html#${code}` : `thenote://invite/${code}`);
   expect(readInviteCode(text)).toBe(code);
+});
+
+// Chat apps and social networks put marks of their own before the #.
+it.each(['?fbclid=IwAR0abcDEF1234567', '?utm_source=chat&x=1', ''])('reads the code from a link with "%s" in it', (query) => {
+  expect(readInviteCode(`Here: https://note.example.org/invite.html${query}#AB2CD-EF3GH`)).toBe('AB2CDEF3GH');
+  expect(readInviteCode(`https://note.example.org/invite${query}#ab2cdef3gh`)).toBe('AB2CDEF3GH');
 });
 
 /** The way the drawing library passes a colour on. */

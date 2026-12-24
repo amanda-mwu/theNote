@@ -44,7 +44,7 @@ it('shows the name after the two connected again', async () => {
   });
   expect(t.state().account?.connections[0]?.id).toBe('conn-new');
   expect(await t.runtime.scope().outbox.list()).toMatchObject([{ status: 'attention' }]);
-  expect(screen.getByText('A note for Ben')).toBeOnTheScreen();
+  expect(screen.getByText('A note to Ben')).toBeOnTheScreen();
   expect(screen.queryByText(/Someone who left/)).toBeNull();
 });
 

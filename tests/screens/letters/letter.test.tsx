@@ -35,7 +35,7 @@ describe('a sent letter', () => {
     await open(<LetterScreen />, letter);
     expect(screen.getByText('For you')).toBeOnTheScreen();
     expect(said()).not.toMatch(/opened|seen|\bread\b|unread|deliver|waiting|sealed|yet|no answer|unanswered/i);
-    screen.unmount();
+    await screen.unmount();
     await open(<Sent />, letter);
     expect(await screen.findByText('For you')).toBeOnTheScreen();
     expect(said()).not.toMatch(/opened|seen|unread|deliver|waiting|sealed|yet|no answer|unanswered/i);
@@ -43,6 +43,10 @@ describe('a sent letter', () => {
 });
 
 describe('a received letter', () => {
+  it.each(['note', 'question'] as const)('says on its page that it is a %s', async (kind) => {
+    await open(<LetterScreen />, makeLetter({ kind }));
+    expect(screen.getByText(`A ${kind}. Tap to open, whenever you like.`)).toBeOnTheScreen();
+  });
   it('stays closed until it is tapped', async () => {
     const letter = makeLetter({ body: 'A secret' });
     const t = await open(<LetterScreen />, letter);

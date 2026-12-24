@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { actions } from '@/data';
-import { Button, Card, Text } from '@/ui/components';
+import { Button, Card, Text, useAnnounceChange } from '@/ui/components';
 import { useTheme } from '@/ui/theme';
 
 import { Problem } from '../settings/parts';
@@ -22,6 +22,8 @@ export function PairingCode({ enrollmentId, childName, code: given }: PairingCod
   // A new code is shown at once. It gives way as soon as the account brings another one.
   const [made, setMade] = useState<{ code: string; instead: string | null }>();
   const code = made && made.instead === given ? made.code : given;
+  const spoken = code ? `Code: ${code.split('').join(', ')}` : undefined;
+  useAnnounceChange(spoken);
   const renew = () =>
     run(async () => {
       const { pairing_code: next } = await actions.childNewPairingCode(enrollmentId);
@@ -33,7 +35,7 @@ export function PairingCode({ enrollmentId, childName, code: given }: PairingCod
       {code ? (
         <>
           <View
-            accessible accessibilityRole="text" accessibilityLabel={`Code: ${code.split('').join(', ')}`} accessibilityLiveRegion="polite"
+            accessible accessibilityRole="text" accessibilityLabel={spoken} accessibilityLiveRegion="polite"
             style={[styles.digits, { backgroundColor: colors.surfaceSunken, borderRadius: radii.md }]}
           >
             {/* Two groups that may wrap between, never inside. */}

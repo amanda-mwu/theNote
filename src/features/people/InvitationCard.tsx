@@ -50,6 +50,7 @@ export function InvitationCard({ invitation, childName }: InvitationCardProps) {
   const account = useAccount();
   const toast = useToast();
   const link = inviteLink(invitation.code);
+  const web = link.startsWith('https:');
   const code = groupCode(invitation.code);
 
   const copy = async () => {
@@ -60,7 +61,7 @@ export function InvitationCard({ invitation, childName }: InvitationCardProps) {
     try {
       await Share.share({
         // Many chat apps don't make the link tappable, so the code stands first and the steps work without the link.
-        message: `${code} is your code to write to ${childName ?? 'me'} on The Note.\n\nNo app yet? Ask me for it. Then make an account, open People, tap “Add someone”, choose “I have a code” and type it in.\n\nOn some phones this link does it for you, once you have the app: ${link}`,
+        message: `${code} is your code to write to ${childName ?? 'me'} on The Note.\n\nNo app yet? Ask me for it. Then make an account, open People, tap “Add someone”, choose “I have a code” and type it in.\n\n${web ? 'This page helps you with it' : 'On some phones this link does it for you, once you have the app'}: ${link}`,
       });
     } catch {
       toast.show({ message: 'Sharing isn’t available here. You can copy the code instead.', tone: 'error' });
@@ -88,7 +89,7 @@ export function InvitationCard({ invitation, childName }: InvitationCardProps) {
       <Text variant="subheading" align="center">In the same room?</Text>
       <QrCode value={link} size={208} label="QR picture of the invitation" />
       <Text variant="caption" tone="muted" align="center">
-        They point their phone’s own camera at the picture and tap the link. They need The Note installed.
+        They point their phone’s own camera at the picture and tap the link. {web ? 'It opens a page that shows what to do.' : 'They need The Note installed.'}
       </Text>
       <Text variant="caption" tone="muted" align="center">
         For one person, until {formatDate(invitation.expires_at)}. We can’t show this code again after you leave this

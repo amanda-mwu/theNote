@@ -6,6 +6,7 @@ import type { StampId } from '../../domain/catalog';
 import { Icon, STAMP_RATIO, StampArt, StampShadow } from '../../art';
 import { TOUCH, useTheme } from '../theme';
 import { land, mix, phase, type OnHaptic } from './motion';
+import { useAnnounce } from './announce';
 import { Tap } from './Tap';
 
 const PETAL = 'M6 0C10 3 11 8 6 14 1 8 2 3 6 0Z';
@@ -46,6 +47,7 @@ export function StampUnlock({ stamp, label, size = 148, celebrate = true, onHapt
   const p = useSharedValue(0);
   const petals = useSharedValue(0);
   const haptic = useRef(onHaptic);
+  useAnnounce(label, true); // after the words that it comes with
   useEffect(() => {
     haptic.current?.('success');
     p.value = withTiming(1, { duration: reducedMotion ? 200 : 480, easing: Easing.linear });

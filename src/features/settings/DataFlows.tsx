@@ -7,7 +7,7 @@ import { Banner, Button, Card, Text, TextField, useToast } from '@/ui/components
 
 import { FreshCode } from './FreshCode';
 import { Points, Problem } from './parts';
-import { removeExportFile, shareExport } from './shareExport';
+import { removeSharedFiles, shareExport } from './shareExport';
 import { useTask } from './useTask';
 
 /** A child of the guardian who is signed in. `id` is the enrolment until the child has joined. */
@@ -23,8 +23,8 @@ export function ExportFlow({ child }: Pick<FlowProps, 'child'>) {
   const [data, setData] = useState<{ value: unknown }>();
   const { run, busy, error } = useTask();
   useEffect(() => {
-    removeExportFile();
-    return removeExportFile;
+    removeSharedFiles();
+    return removeSharedFiles;
   }, []);
 
   const contents = child

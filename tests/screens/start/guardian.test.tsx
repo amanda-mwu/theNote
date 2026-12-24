@@ -15,13 +15,18 @@ const offers: Offer[] = [
   { enrollment_id: 'e-mina', guardian_name: 'Mina', display_name: 'Kit', guardian_email_hint: 'mi•••@example.com' },
   { enrollment_id: 'e-other', guardian_name: 'Mina', display_name: 'Kid', guardian_email_hint: 'xx•••@example.com' },
 ];
-const YEAR = new Date().getFullYear();
+const YEAR = new Date().getUTCFullYear();
+/** With a birthday in December, this year makes someone 12 in every month. */
+const AT_12 = YEAR - 13;
 const typeCode = (code: string) => fireEvent.changeText(screen.getByLabelText('Code from your parent, 6 digits'), code);
 const WRONG = /isn’t the right code/;
 const USED_UP = /too many tries\. Ask your parent to make a new code/;
 
 async function show(element: React.ReactElement, state: string, enrollments: Offer[]) {
-  const t = makeRuntime();
+  const made = makeRuntime();
+  made.deps.now = Date.now; // the profile asks the real calendar, so the lock on the age has to as well
+  const runtime = made.restart();
+  const t = { ...made, runtime, state: () => runtime.store.getState() };
   Object.assign(t.server.add(ANA, 'child'), { state, enrollments });
   t.auth.user = { id: ANA, email: 'kit@example.test' };
   setAppForTests(t.runtime);
@@ -31,7 +36,7 @@ async function show(element: React.ReactElement, state: string, enrollments: Off
 }
 async function fillIn(year: number) {
   await fireEvent.press(screen.getAllByRole('radio', { name: /fox/i })[0]!);
-  await fireEvent.press(screen.getByRole('radio', { name: 'January' }));
+  await fireEvent.press(screen.getByRole('radio', { name: 'December' }));
   await fireEvent.changeText(screen.getByLabelText('Year'), String(year));
 }
 beforeEach(() => jest.clearAllMocks());
@@ -49,7 +54,7 @@ describe('making a profile at 12', () => {
     await typeCode('482913');
     await press('Continue');
     expect(screen.getByLabelText('Your name').props.value).toBe('Kit');
-    await fillIn(YEAR - 12);
+    await fillIn(AT_12);
     await press('Agree and continue');
     await waitFor(() => expect(t.sent('create_profile')).toMatchObject([{ p_enrollment_id: 'e-mina', p_pairing_code: '482913', p_display_name: 'Kit' }]));
   });
@@ -59,7 +64,7 @@ describe('making a profile at 12', () => {
     await typeCode('111111');
     await press('Continue');
     await fireEvent.changeText(screen.getByLabelText('Your name'), 'Kitty');
-    await fillIn(YEAR - 12);
+    await fillIn(AT_12);
     t.server.failNext('create_profile', 'wrong_code');
     await press('Agree and continue');
     expect(await screen.findByText(WRONG)).toBeOnTheScreen();

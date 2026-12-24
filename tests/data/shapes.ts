@@ -1,5 +1,5 @@
 import type { Api, MyStatus } from '@/data/api';
-import type { Account, Child, InvitationWithCode, Letter, RequestIn } from '@/domain/types';
+import type { Account, Child, InvitationWithCode, Letter, RecoveryWaiting, RequestIn } from '@/domain/types';
 
 /**
  * The replies of the server as the app reads them, for a check while it runs. The types tie this file to the
@@ -25,6 +25,7 @@ const child: Shape<Child> = {
   enrollment_id: 'string', child_id: text, display_name: 'string', status: 'string', sharing_enabled: 'boolean', pairing_code: text,
   connections: [{ id: 'string', display_name: 'string', avatar: 'string' }], pending: [requestIn],
 };
+const recoveryWaiting: Shape<RecoveryWaiting> = { id: 'string', made_on: 'string', works_from: 'string' };
 const account: Shape<Account> = {
   profile: {
     id: 'string', display_name: 'string', avatar: 'string', age_band: 'string', status: 'string', note_id: text, note_id_lookup: 'boolean',
@@ -44,6 +45,7 @@ const account: Shape<Account> = {
   children: [child],
   reports: [{ id: 'string', created_at: 'string', status: 'string' }],
   notices: [{ id: 'string', kind: 'string', created_at: 'string' }],
+  recovery_waiting: { maybe: recoveryWaiting },
 };
 const letter: Shape<Letter> = {
   id: 'string', kind: 'string', mine: 'boolean', other_id: 'string', body: 'string', ...style, sent_at: 'string',
@@ -67,6 +69,8 @@ export const REPLIES = {
     id: 'string', created_at: 'string', last_used_at: 'string', user_agent: text, current: 'boolean',
   }] satisfies Shape<Reply<'listSessions'>>,
   sync_letters: { letters: [letter], removed: ['string'], cursor: text, has_more: 'boolean' } satisfies Shape<Reply<'syncLetters'>>,
+  create_recovery_code: { ...recoveryWaiting, code: 'string' } satisfies Shape<Reply<'createRecoveryCode'>>,
+  recovery_code_status: { working: { maybe: { made_on: 'string' } }, waiting: { maybe: recoveryWaiting } } satisfies Shape<Reply<'recoveryCodeStatus'>>,
   send_letter: { letter, new_stamp: text } satisfies Shape<Reply<'sendLetter'>>,
   send_answer: { letter } satisfies Shape<Reply<'sendAnswer'>>,
   create_invitation: invitation satisfies Shape<Reply<'createInvitation'>>,

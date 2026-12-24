@@ -1,7 +1,9 @@
 import { LIMITS, type LetterKind } from './limits';
 
-// NUL and halves of broken emoji cannot be stored.
-const UNSTORABLE = /\u0000|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+// Old kinds of line break. A pasted text may hold them.
+const LINE_BREAKS = /[\u000b\u000c\u0085]/g;
+// Control characters, the place holder of a pasted picture, and halves of broken emoji. The database refuses them. Tab and line breaks stay.
+const NOT_TEXT = /[\u0000-\u0008\u000e-\u001f\u007f-\u009f\ufffc\ufffe\uffff]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
 
 // Characters that show nothing: joiners, marks for direction and style, fillers, tags. Same as private.invisible() in the database.
 const INVISIBLE = '\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180f\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164' +
@@ -9,16 +11,23 @@ const INVISIBLE = '\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u1
 const SHOWS_NOTHING = new RegExp(`^[\\s${INVISIBLE}]*$`, 'u');
 
 /** Same rules as the database: trim the ends, NFC, count Unicode code points. */
-export const cleanText = (text: string) => text.replace(UNSTORABLE, '').normalize('NFC').trim();
+export const cleanText = (text: string) => text.replace(LINE_BREAKS, '\n').replace(NOT_TEXT, '').normalize('NFC').trim();
 /** Zero also for text that shows nothing. */
 export const textLength = (text: string) => (SHOWS_NOTHING.test(cleanText(text)) ? 0 : [...cleanText(text)].length);
 
-export type TextProblem = 'empty_text' | 'too_long' | null;
+// A picture or other file written out as text, in the common ways. Same pattern in the database. Text that only mentions "data:" is fine.
+// Both cases are spelled out: with the flags `iu` some letters outside a-z would count too.
+const anyCase = (word: string) => word.replace(/[a-z]/g, (c) => `[${c}${c.toUpperCase()}]`);
+const FILE_KINDS = ['image', 'audio', 'video', 'font', 'model', 'application', 'text'].map(anyCase).join('|');
+const FILE_AS_TEXT = new RegExp(`(?<![A-Za-z0-9_])${anyCase('data')}:(${FILE_KINDS})/[A-Za-z0-9.+-]+(;[A-Za-z0-9=._-]+)*,\\s*[^\\s]{16}`, 'u');
+
+export type TextProblem = 'empty_text' | 'too_long' | 'text_only' | null;
 
 export function checkText(text: string, limit: number): TextProblem {
   const length = textLength(text);
   if (length === 0) return 'empty_text';
-  return length > limit ? 'too_long' : null;
+  if (length > limit) return 'too_long';
+  return FILE_AS_TEXT.test(cleanText(text)) ? 'text_only' : null;
 }
 
 // Names of people, nicknames and labels. Same as private.clean_line() in the database, where the reasons are.
@@ -35,10 +44,10 @@ const HIDDEN = new RegExp(`[\\u0001-\\u001f\\u007f-\\u009f\\u2028\\u2029${INVISI
 export const cleanName = (text: string) => cleanText(text).replace(/[ \u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]+/g, ' ');
 
 /** `invalid_input`: it holds characters that cannot be seen. */
-export function checkName(text: string, limit: number): TextProblem | 'invalid_input' {
+export function checkName(text: string, limit: number): Exclude<TextProblem, 'text_only'> | 'invalid_input' {
   const name = cleanName(text);
   const problem = checkText(name, limit);
-  if (problem) return problem;
+  if (problem) return problem === 'text_only' ? 'invalid_input' : problem;
   return HIDDEN.test(ALLOWED.reduce((rest, [pattern, by]) => rest.replace(pattern, by), name)) ? 'invalid_input' : null;
 }
 
