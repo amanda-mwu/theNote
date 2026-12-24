@@ -1,14 +1,15 @@
 == Run
-commit 02cfac9179, run 51523587004, 2026-12-24T06:38:56.318Z
+commit ac1545809a, run 51542758929, 2026-12-24T09:01:19.253Z
 
 == Steps (seconds)
-journeys	passed	499
-storage-of-ada	FAILED	2
-names-on-home	passed	55
-names-on-letter	passed	56
-names-on-write	passed	60
-other-person	passed	76
-storage-of-ben	FAILED	5
+journeys	FAILED	281
+storage-of-ada	FAILED	425
+names-on-home	FAILED	105
+names-on-letter	FAILED	163
+names-on-write	FAILED	118
+other-person	FAILED	131
+storage-of-ben	FAILED	11
+fsCachedData/reply	passed	14
 
 == Versions
 ProductName:		macOS
@@ -18,46 +19,161 @@ Xcode 26.6
 Build version 17F113
 v24.24.0
 iPhone 17 Pro iOS-26-4
-The simulator started in 144 s
+The simulator started in 502 s
 
 == Journeys
-passed  1-begin  93.234
-passed  2-write  49.88
-passed  3-read  38.893
-passed  4-question  38.247
-passed  5-offline  45.347
-passed  6-other-person  49.48
-passed  home  12.915
-passed  letter  16.461
-passed  write  19.524
+FAILED  6-other-person  77.935
+        Assertion is false: "Good (morning|afternoon|evening), Ada" is visible
+FAILED  home  19.169
+        Device became unreachable during viewHierarchy
+FAILED  letter  76.859
+        Assertion is false: "Good (morning|afternoon|evening), Ada" is visible
+FAILED  write  75.626
+        Assertion is false: "Good (morning|afternoon|evening), Ada" is visible
+
+== What was on the screen when it failed
+6-other-person, step 4: Assertion is false: "Good (morning|afternoon|evening), Ada" is visible
+    The Note (Preview) 402x874
+    Leave a little something. 195x25
+    Leave a little something. 195x25
+    Some things are worth writing down. 370x80
+    Some things are worth writing down. 370x80
+    Leave a little note for someone you care about. 335x24
+    Leave a little note for someone you care about. 335x24
+    Page 1 of 3 370x24
+    Vertical scroll bar, 1 page = 0% 30x657
+    Horizontal scroll bar, 1 page = 0% 402x30
+    Vertical scroll bar, 1 page = 0% 30x657
+    Horizontal scroll bar, 1 page = 0% 402x30
+    Next 370x54
+    Skip the introduction 68x48
+    I have an account 163x48
+    9:00 AM 38x20
+    Cellular = No signal 19x12
+    SSID, 3 of 3 Wi-Fi bars 17x12
+    100% battery power = Not charging 27x13
+letter, step 3: Assertion is false: "Good (morning|afternoon|evening), Ada" is visible
+    
+letter, step 6: Assertion is false: "Good (morning|afternoon|evening), Ada" is visible
+    The Note (Preview) 402x874
+    Leave a little something. 195x25
+    Leave a little something. 195x25
+    Some things are worth writing down. 370x80
+    Some things are worth writing down. 370x80
+    Leave a little note for someone you care about. 335x24
+    Leave a little note for someone you care about. 335x24
+    Page 1 of 3 370x24
+    Vertical scroll bar, 1 page = 0% 30x657
+    Horizontal scroll bar, 1 page = 0% 402x30
+    Vertical scroll bar, 1 page = 0% 30x657
+    Horizontal scroll bar, 1 page = 0% 402x30
+    Next 370x54
+    Skip the introduction 68x48
+    I have an account 163x48
+    8:56 AM 38x20
+    Cellular = No signal 19x12
+    SSID, 3 of 3 Wi-Fi bars 17x12
+    100% battery power = Not charging 27x13
+write, step 3: Assertion is false: "Good (morning|afternoon|evening), Ada" is visible
+    
+write, step 6: Assertion is false: "Good (morning|afternoon|evening), Ada" is visible
+    The Note (Preview) 402x874
+    Leave a little something. 195x25
+    Leave a little something. 195x25
+    Some things are worth writing down. 370x80
+    Some things are worth writing down. 370x80
+    Leave a little note for someone you care about. 335x24
+    Leave a little note for someone you care about. 335x24
+    Page 1 of 3 370x24
+    Vertical scroll bar, 1 page = 0% 30x657
+    Horizontal scroll bar, 1 page = 0% 402x30
+    Vertical scroll bar, 1 page = 0% 30x657
+    Horizontal scroll bar, 1 page = 0% 402x30
+    Next 370x54
+    Skip the introduction 68x48
+    I have an account 163x48
+    8:58 AM 38x20
+    Cellular = No signal 19x12
+    SSID, 3 of 3 Wi-Fi bars 17x12
+    100% battery power = Not charging 27x13
+
+== Last lines of journeys
+	at maestro.utils.Metrics.measured(Metrics.kt:48)
+	at xcuitest.installer.LocalXCTestInstaller.start(LocalXCTestInstaller.kt:104)
+	at xcuitest.XCTestDriverClient.restartXCTestRunner(XCTestDriverClient.kt:60)
+	at ios.xctest.XCTestIOSDevice.open(XCTestIOSDevice.kt:25)
+	at ios.LocalIOSDevice.open(LocalIOSDevice.kt:27)
+	at maestro.drivers.IOSDriver.open$lambda$3(IOSDriver.kt:96)
+	at maestro.utils.Metrics.measured(Metrics.kt:48)
+	at maestro.utils.Metrics.measured$default(Metrics.kt:42)
+	at maestro.drivers.IOSDriver.open(IOSDriver.kt:95)
+	at maestro.Maestro$Companion.ios(Maestro.kt:806)
+	at maestro.cli.session.MaestroSessionManager.createIOS(MaestroSessionManager.kt:444)
+	at maestro.cli.session.MaestroSessionManager.createMaestro(MaestroSessionManager.kt:216)
+	at maestro.cli.session.MaestroSessionManager.newSession(MaestroSessionManager.kt:105)
+	at maestro.cli.session.MaestroSessionManager.newSession$default(MaestroSessionManager.kt:63)
+	at maestro.cli.command.TestCommand.runShardSuite(TestCommand.kt:478)
+	at maestro.cli.command.TestCommand.access$runShardSuite(TestCommand.kt:81)
+	at maestro.cli.command.TestCommand$handleSessions$1$results$1$1.invokeSuspend(TestCommand.kt:439)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:100)
+	at kotlinx.coroutines.internal.LimitedDispatcher$Worker.run(LimitedDispatcher.kt:124)
+	at kotlinx.coroutines.scheduling.TaskImpl.run(Tasks.kt:89)
+	at kotlinx.coroutines.scheduling.CoroutineScheduler.runSafely(CoroutineScheduler.kt:586)
+	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.executeTask(CoroutineScheduler.kt:820)
+	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.runWorker(CoroutineScheduler.kt:717)
+	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.run(CoroutineScheduler.kt:704)
+
+== Last lines of names-on-home
+Waiting for flows to complete...
+[Failed] home (19s)
+
+1/1 Flow Failed
+
+== Last lines of names-on-letter
+Waiting for flows to complete...
+[Failed] letter (1m 17s) (Assertion is false: "Good (morning|afternoon|evening), Ada" is visible)
+
+1/1 Flow Failed
+
+== Last lines of names-on-write
+Waiting for flows to complete...
+[Failed] write (1m 16s) (Assertion is false: "Good (morning|afternoon|evening), Ada" is visible)
+
+1/1 Flow Failed
+
+== Last lines of other-person
+Waiting for flows to complete...
+[Failed] 6-other-person (1m 18s) (Assertion is false: "Good (morning|afternoon|evening), Ada" is visible)
+
+1/1 Flow Failed
+
+== storage-leftovers
+dev.thenote.app.preview: 98850
+Nothing of the older version is left.
 
 == storage-of-ada
-Documents/SQLite/note-….db: 4096 bytes, 7.958 bits per byte, begins 08abd68734651170
-its side file: 523272 bytes, 7.999 bits per byte
-sqlite3 says: Parse error in 3rd command line argument: file is not a database (26)
-17 files searched, 1592 KB
+  .com.apple.mobile_container_manager.metadata.plist
+  Library/SplashBoard/Snapshots/dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
+  Library/SplashBoard/Snapshots/dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
+  Library/SplashBoard/Snapshots/dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
+  Library/SplashBoard/Snapshots/dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
+5 files searched, 55 KB
 NOT PROTECTED:
-"on the stove" is readable in Library/Caches/dev.thenote.app.preview/Cache.db-wal
-"top shelf" is readable in Library/Caches/dev.thenote.app.preview/Cache.db-wal
-"made you smile" is readable in Library/Caches/dev.thenote.app.preview/Cache.db-wal
-"raincoat" is readable in Library/Caches/dev.thenote.app.preview/Cache.db-wal
-"nobody answered" is readable in Library/Caches/dev.thenote.app.preview/Cache.db-wal
-"[token]" is readable in Library/Caches/dev.thenote.app.preview/Cache.db-wal
-the email address is readable in Library/Caches/dev.thenote.app.preview/Cache.db-wal
+0 letter databases instead of one
 
 == storage-of-ben
-Documents/SQLite/note-….db: 4096 bytes, 7.958 bits per byte, begins fbbaa1f416fd38a2
-its side file: 135992 bytes, 7.998 bits per byte
-sqlite3 says: Parse error in 3rd command line argument: file is not a database (26)
-17 files searched, 1362 KB
+  .com.apple.mobile_container_manager.metadata.plist
+  Documents/installed
+  Library/Preferences/dev.thenote.app.preview.plist
+  Library/Saved Application State/dev.thenote.app.preview.savedState/KnownSceneSessions/data.data
+  Library/SplashBoard/Snapshots/dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
+  Library/SplashBoard/Snapshots/dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
+  Library/SplashBoard/Snapshots/dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
+  Library/SplashBoard/Snapshots/dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
+8 files searched, 56 KB
 NOT PROTECTED:
-"on the stove" is readable in Library/Caches/dev.thenote.app.preview/Cache.db-wal
-"top shelf" is readable in Library/Caches/dev.thenote.app.preview/Cache.db-wal
-"made you smile" is readable in Library/Caches/dev.thenote.app.preview/Cache.db-wal
-"raincoat" is readable in Library/Caches/dev.thenote.app.preview/Cache.db-wal
-"nobody answered" is readable in Library/Caches/dev.thenote.app.preview/Cache.db-wal
-"[token]" is readable in Library/Caches/dev.thenote.app.preview/Cache.db-wal
-the email address is readable in Library/Caches/dev.thenote.app.preview/Cache.db-wal
+0 letter databases instead of one
 
 == backend
 backend: database
@@ -66,97 +182,4 @@ backend: sign-in service
 backend: server rules
 backend: letter service
 backend: ready: postgres (PostgreSQL) 17.12 (Homebrew), PostgREST 16.1, sign-in service 2.195.0, mailbox 1.30.2
-
-== Names on the screen "home", in order
-The Note (Preview) 402x874
-Stamp book 48x48
-Settings 48x48
-Good morning, Ada 276x32
-Good morning, Ada 276x32
-Dismiss 48x48
-Letters arrive without a sound 259x24
-Letters arrive without a sound 259x24
-If you like, your phone can say this once a day: “Your mailbox is here, if you feel like a look.” 259x63
-If you like, your phone can say this once a day: “Your mailbox is here, if you feel like a look.” 259x63
-Choose a time 105x48
-Sent 85x48
-Drafts 97x48
-Vertical scroll bar, 1 page = 0% 30x48
-Vertical scroll bar, 1 page = 0% 30x48
-A question from Ben, December 24 370x122
-Vertical scroll bar, 1 page = 0% 30x653
-Horizontal scroll bar, 1 page = 0% 402x30
-Vertical scroll bar, 1 page = 0% 30x653
-Horizontal scroll bar, 1 page = 0% 402x30
-Write 68x68
-Home [selected] 80x60
-Questions 80x60
-Archive 80x60
-People 81x60
-6:35 AM 37x20
-Cellular = No signal 19x12
-SSID, 3 of 3 Wi-Fi bars 17x12
-100% battery power = Not charging 27x13
-
-== Names on the screen "letter", in order
-The Note (Preview) 402x874
-Back 48x48
-From Ben 234x27
-From Ben 234x27
-Favorite = 0 48x48
-More 48x48
-December 24 234x21
-December 24 234x21
-Ben asks 262x22
-Ben asks 262x22
-What made you smile today 320x33
-What made you smile today 320x33
-You answered 320x21
-You answered 320x21
-A dog in a raincoat 320x30
-A dog in a raincoat 320x30
-Ada 320x34
-Ada 320x34
-Write a note of your own 222x48
-Put away 135x48
-Vertical scroll bar, 2 pages = 0% 30x666
-Horizontal scroll bar, 1 page = 0% 278x30
-Vertical scroll bar, 2 pages = 0% 30x666
-Horizontal scroll bar, 1 page = 0% 278x30
-6:36 AM 38x20
-Cellular = No signal 19x12
-SSID, 3 of 3 Wi-Fi bars 17x12
-100% battery power = Not charging 27x13
-
-== Names on the screen "write", in order
-The Note (Preview) 402x874
-Close 48x48
-Write 338x27
-Write 338x27
-Who is it for?, Choose 368x58
-Note or question 370x56
-Note = radio button, checked 179x48
-Question = radio button, unchecked 180x48
-Need an idea? 150x48
-Your note Something small is enough… 320x180
-Vertical scroll bar, 1 page = 0% 30x180
-Horizontal scroll bar, 1 page = 0% 320x30
-Paper 370x27
-Paper 370x27
-Stationery 402x172
-Meadow = radio button, checked 96x164
-Sunset = radio button, unchecked 96x164
-Midnight = radio button, unchecked 96x164
-Sunday Morning = radio button, unchecked 96x164
-Vertical scroll bar, 1 page = 0% 30x172
-Vertical scroll bar, 1 page = 0% 30x172
-Vertical scroll bar, 2 pages = 0% 30x655
-Horizontal scroll bar, 1 page = 0% 402x30
-Vertical scroll bar, 2 pages = 0% 30x655
-Horizontal scroll bar, 1 page = 0% 402x30
-Choose an envelope 370x54
-6:37 AM 36x20
-Cellular = No signal 19x12
-SSID, 3 of 3 Wi-Fi bars 17x12
-100% battery power = Not charging 27x13
 
