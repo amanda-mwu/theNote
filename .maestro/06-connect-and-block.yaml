@@ -41,7 +41,7 @@ tags: [people]
 - tapOn: { text: "Block.*", index: -1 }
 - waitForAnimationToEnd: { timeout: 2000 }
 - takeScreenshot: { path: "shots/06-blocked" }
-- tapOn: "Home.*"
+- tapOn: { text: "Home.*", index: 0 } # the upper one: the button bar of older phones has a Home of its own
 - runFlow: helpers/sign-out.yaml
 - runFlow: { file: helpers/sign-in.yaml, env: { EMAIL: "${output.wren}" } }
 - tapOn: "People.*"

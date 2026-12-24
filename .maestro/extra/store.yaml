@@ -17,7 +17,7 @@ tags: [tour]
 - waitForAnimationToEnd: { timeout: 1000 }
 - takeScreenshot: { path: "shots/store-2-write" }
 - back
-- tapOn: "Home.*"
+- tapOn: { text: "Home.*", index: 0 } # the upper one: the button bar of older phones has a Home of its own
 - tapOn: "A note from.*Mina.*"
 - tapOn: "Note from Mina.*Sealed\\."
 - extendedWaitUntil: { visible: ".*first train ride.*", timeout: 8000 }

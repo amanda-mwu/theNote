@@ -10,4 +10,4 @@ appId: ${APP_ID}
 - tapOn: "Clear search"
 - tapOn: "Favorites"
 - extendedWaitUntil: { visible: "A note from Ada.*${WORD}.*Favorite", timeout: 8000 }
-- tapOn: "Home.*"
+- tapOn: { text: "Home.*", index: 0 } # the upper one: the button bar of older phones has a Home of its own

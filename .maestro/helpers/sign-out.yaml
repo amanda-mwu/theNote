@@ -1,6 +1,6 @@
 appId: ${APP_ID}
 ---
-- tapOn: "Home.*"
+- tapOn: { text: "Home.*", index: 0 } # the upper one: the button bar of older phones has a Home of its own
 - tapOn: "Settings"
 - scrollUntilVisible: { element: "Sign out" }
 - tapOn: "Sign out"
