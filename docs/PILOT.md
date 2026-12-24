@@ -1,12 +1,16 @@
 # Private pilot for two people
 
-Two people, their own phones, one computer at home. Nothing leaves your network, nothing costs money and nothing is published.
+Two invited adults, their own phones, one computer at home. Nothing leaves your network, nothing costs money and nothing is published.
+For two people on different networks there is a plan with a hosted server: [PRIVATE_BETA.md](PRIVATE_BETA.md).
 
 ## Before you start
-- A Windows computer with [Docker Desktop](https://www.docker.com/products/docker-desktop) and [Node.js 24](https://nodejs.org).
+- A Windows computer with [Docker Desktop](https://www.docker.com/products/docker-desktop), [Node.js 24](https://nodejs.org) and [Git](https://git-scm.com).
 - One or two Android phones (Android 7 or newer) in the **same Wi-Fi** as the computer. There is no iPhone version to install yet.
-- Read this together first: whoever owns the computer **can read the letters** in its database, and the connection inside your Wi-Fi is **not
-  encrypted**. It is a test: don't write anything you couldn't bear to lose or to have read. Both of you should be 13 or older.
+- The project's folder inside your own user folder (`C:\Users\<you>\…`), where other accounts of this computer can't look.
+- Read this together first: **whoever runs the computer can read the letters and the sign-in codes of both of you**, and so could sign in as the other. So can
+  anybody who uses the same Windows account, an administrator of the computer, and whoever gets hold of the disk (unless it is encrypted with BitLocker) or of
+  the backups together with their key. The connection is encrypted, but this is a test and **not a place for sensitive letters**. Don't write anything you
+  couldn't bear to lose or to have read.
 
 ## Start
 In the project folder, right-click a file and choose *Run with PowerShell*.
@@ -14,12 +18,23 @@ In the project folder, right-click a file and choose *Run with PowerShell*.
 | File | What it does | How long |
 |---|---|---|
 | `BUILD-ANDROID-TEST.ps1` | Makes the app for your phones. Needed once, and after a change of the app or of this computer's address | About 5 minutes, the first time 20 |
-| `START-THE-NOTE.ps1` | Starts Docker if needed, starts and checks the server, makes a backup, says what to do on the phones | Under a minute |
-| `STOP-THE-NOTE.ps1` | Makes a backup and stops the server. Accounts and letters stay | Seconds |
+| `START-THE-NOTE.ps1` | Starts Docker if needed, starts and checks the server, makes a backup, asks whom to invite, says what to do next | About a minute |
+| `STOP-THE-NOTE.ps1` | Makes a backup, stops the server and checks that its ports are closed. Accounts and letters stay | Seconds |
 
 1. Run `BUILD-ANDROID-TEST.ps1`, then `START-THE-NOTE.ps1`.
-2. On each phone open the address that the start script shows. The page says "This phone can reach The Note".
-3. Download the test app and install it. Android asks whether the browser may install apps: allow it, and take the permission back afterwards.
+2. The start script asks for the two email addresses. Only invited addresses can open an account, one each, and only for adults. The addresses can be made
+   up, because mail never leaves the computer. Later: `node scripts/pilot.mjs invite name@example.com`, or `withdraw` for an invitation nobody has used.
+   Of an invited address the server keeps only a keyed hash, until the invitation is used or withdrawn.
+3. Put the app on each phone **by cable:** connect the phone, choose *File transfer* on it, copy `.pilot\the-note-pilot\www\the-note.apk` into its *Download*
+   folder and open it there. Android asks whether the file app may install apps: allow it, and take that back afterwards.
+4. Once: save a copy of the key for the backups away from this computer. See "Backups" below.
+
+**Only if a cable is impossible:** `powershell -ExecutionPolicy Bypass -File START-THE-NOTE.ps1 -Install` offers the app in your Wi-Fi for 30 minutes, at the address
+it shows. This download is **not encrypted**, because a phone without the app has no way to check your server: somebody who actively attacks your Wi-Fi in that half
+hour could hand you a false app. Never do it in a Wi-Fi you share with people you don't know. Over an installed app, Android refuses one that isn't yours.
+
+**Never install an app that the information pages offer** (terms, privacy, help; the address ending in `:55422`). They aren't encrypted either, and the real ones
+never offer one.
 
 For a quick look without a phone: `powershell -ExecutionPolicy Bypass -File START-THE-NOTE.ps1 -Browser`.
 
@@ -27,51 +42,80 @@ For a quick look without a phone: `powershell -ExecutionPolicy Bypass -File STAR
 
 | Step | How | What you should see |
 |---|---|---|
-| **Two accounts** | Each on their own phone: *Create an account*. The email address can be made up; mail never leaves the computer. The code is in the mailbox the start script names, on the computer | Home, with your name |
+| **Two accounts** | Each on their own phone: *Create an account* with the invited address. The code is in the mailbox the start script names, on the computer | Home, with your name |
 | **Connect** | One: People → invite → show the code. The other: People → enter the code. The first one then accepts the request | You see each other under People |
 | **Send a note** | Write, choose paper and stamp, seal it | "Tucked away". The other phone does **not** buzz; the letter is there when they next open the app |
 | **Exchange questions** | Write a question. The other answers, or keeps it for later | The answer appears with the question. You never see whether it was opened |
-| **Archive** | On an open letter: put it away. Find it again under Archive, by a word in it, a person or a favourite | Only your own mailbox changes |
+| **Archive and search** | On an open letter: put it away. Find it again under Archive, by a word in it, a person or a favourite | Only your own mailbox changes |
 | **Stamps** | Send letters on different days. The first new stamp comes with your first day of giving; days need not follow each other | The stamp book; nothing is ever lost |
-| **Interruptions** | Turn on flight mode, write and send, close the app, turn flight mode off, open the app | "Waiting to send", then sent once |
-| **A new phone** | Settings → sign out (or a second phone), then sign in with the same address and a new code | Letters, favourites, archive, stamps and settings are back. Unsent drafts are not: they live only on the phone they were written on |
+| **Synchronisation** | Turn on flight mode, write and send, close the app, turn flight mode off, open the app | "Waiting to send", then sent once |
+| **Stop and start again** | `STOP-THE-NOTE.ps1`, write a letter on a phone, `START-THE-NOTE.ps1`, open the app | The old letters are there, the new one goes out |
 | **Blocking** | People → the person → block, later unblock | The blocked person is told nothing |
 
 Things worth telling each other afterwards: Did you miss a letter? Did the silence ever bother you? What would you be sad to lose?
 
-## What needs the same Wi-Fi
-| Needs the computer running and the same Wi-Fi | Works anywhere |
-|---|---|
-| Signing in, connecting, sending, receiving, changing name or settings, deleting the account | Reading and searching letters already on the phone, writing drafts, sealing letters (they wait and go out later) |
+## What happens when …
 
-So you can write on the train and it goes out when you are home. If you live apart, use the plan in [PRIVATE_BETA.md](PRIVATE_BETA.md).
+| | On the phones | What to do |
+|---|---|---|
+| **The computer is off or asleep** | Letters already on the phone can be read and searched. Drafts can be written, and sealed letters wait. Signing in, connecting, receiving and changes to the account need the server | Turn it on. After sleep the server goes on by itself. After a restart it stays off until you run `START-THE-NOTE.ps1`; so it never opens in another network without its checks |
+| **A phone leaves the Wi-Fi** | The same as above, for that phone only | Nothing. You can write on the train; it goes out when the app is opened at home |
+| **A phone loses its connection** while sending | The letter waits and is sent again later. The server recognises it, so it arrives once | Nothing |
+| **The computer's address changes** (new router, other Wi-Fi) | The app looks for the old address and works as if the computer were off. Nothing is lost | `START-THE-NOTE.ps1` says so and renews the server's certificate. Run `BUILD-ANDROID-TEST.ps1` and install the app over the old one. To avoid it, give the computer a fixed address in your router |
+| **A phone is replaced** or the app was deleted | Install the app, sign in with the same address and a new code: letters, favourites, archive, stamps and settings are back. Drafts and letters still waiting are not; they live only on the phone they were written on | Before you give a phone away: open the app at home so that waiting letters go out, then sign out |
+
+The address is part of the app and of what the app checks, so that no other computer can pose as yours. That is why a new address needs a new app.
+
+**An option for two places:** a private network such as Tailscale gives the computer an address from 100.64 to 100.127 that both phones reach from anywhere. The
+owner would have to open an account there and install its app on the computer and on both phones. Then run the build and the start script with it, for example
+`powershell -ExecutionPolicy Bypass -File BUILD-ANDROID-TEST.ps1 -Address 100.101.102.103`. The scripts accept such an address, but nobody has tried it yet. The
+computer still has to be on.
 
 ## If something goes wrong
 | You see | Do |
 |---|---|
-| A phone can't open the address | Same Wi-Fi? Guest networks often separate devices. Turn off a VPN and mobile data on the phone. Windows may ask whether Docker may use the network: allow it |
-| "This computer's address changed" | Run `BUILD-ANDROID-TEST.ps1` again and install the new app over the old one. Better: give the computer a fixed address in your router |
+| The app or the download can't reach the server | Same Wi-Fi? Guest networks often separate devices. Turn off a VPN and mobile data on the phone. Windows may ask whether Docker may use the network: allow it. Test: `http://`, the computer's address and `:55422` in the phone's browser shows The Note's public pages |
+| The app connected before and now doesn't | Run `START-THE-NOTE.ps1`; it says whether the app must be made again. Check the date on the phone. The server's certificate lasts 90 days and is renewed by the start script, so start it at least once a month |
 | "Another program already uses port …" | Close that program, or restart the computer |
 | "Docker Desktop did not become ready" | Open Docker Desktop and read its message |
-| No code arrives | Look at the mailbox address on the computer, not on the phone. Codes work for ten minutes |
-| "Too many tries" | Wait a few minutes. All devices in your network share this limit |
+| "Stopped for safety" | A check failed and the server was stopped again. Don't work around it; the message names the reason |
+| "The certificate the app trusts does not fit today's date" | Usually the clock of the computer is wrong: set it and start again. If the date is right, the files `ca.key` and `ca.crt` in `.pilot\the-note-pilot` are damaged, one is missing, or they are over after years. Only then move both to another folder, start again, make the app again and install it over the old one |
+| No code arrives | Run `node scripts/pilot.mjs status` first: the app can't tell you when the sign-in service is down, because it gets the same answer at once for every address. The status notices it and stops the server; then start it again. Otherwise look at the mailbox address on the computer, not on the phone. Codes work for ten minutes. If there is none: the address is not invited, its invitation is used up, or the person said they are not an adult. The app doesn't say so, because then a stranger could find out who is invited |
+| "Too many tries" | Wait a few minutes. All devices in your network share this limit. "The server is busy" from the scripts means the same; the server goes on |
 
 ## What is reachable, and what is not
-Only one address is open to your network, and it knows only what the app needs: sign-in, the app's own functions, the policy pages and the
-download. The database, the administration of accounts and the mailbox with the codes are closed; the start script checks that every time and
-stops if one of them answers. Secrets, and the key that signs the test app, are made on your computer and stay in `.pilot`, which is
-never uploaded. Backups older than 7 days are removed at the next start or stop, so a deleted letter does not live on in them.
+
+| Port | Who reaches it | What is there |
+|---|---|---|
+| 55421 | Your network and this computer, only encrypted (TLS 1.2 or newer) | Sign-in and the app's own functions |
+| 55422 | Your network, not encrypted | The terms, privacy and help pages, the same for everyone. The app opens them in the browser, which doesn't know your certificate |
+| 55423 | Your network, not encrypted, half an hour after `-Install` | The app file |
+| 55424 | This computer only, and no web page that is open on it | The mailbox with the sign-in codes |
+
+"Your network" means only the address this computer has at home: Docker opens these ports nowhere else. The database and the administration
+of accounts have no port. Each start checks all of this from outside: that plain HTTP, old encryption and a foreign certificate are refused, that nobody uninvited
+can sign up, and that no other port is open. If a check fails, the server stops.
+
+Your pilot has its own certificate authority. The app trusts this one and no other, and never speaks without encryption. All keys are made on your
+computer and stay in `.pilot`, which is never uploaded. Stop the server before you take
+the computer to another network: one there may use the same address as yours.
 
 The **development** server (`supabase start`) is different: every device in your network can reach its database, and its password is public
 knowledge. Only made-up people belong there. Stop it with `supabase stop` when you don't develop.
 
 ## Backups, updates, starting over
-- **Backups** are made at every start and stop, into `backups/the-note-pilot`. They contain your letters: don't share or upload them. How to
-  bring one back: [RECOVERY.md](RECOVERY.md).
+- **Backups** are made and encrypted at every start and stop, into `backups/the-note-pilot`; those older than 7 days are removed then, so a deleted letter does
+  not live on in them. Start and status warn you when something is wrong with them. Details, and how to bring one back: [RECOVERY.md](RECOVERY.md).
+  - Do once: `node scripts/auto-backup.mjs key save E:\the-note-key.txt` (a USB stick). Without this copy no backup can be opened when the computer is lost.
+  - Better: `node scripts/auto-backup.mjs schedule on` makes one every day the server runs, `… offsite "F:\Backups"` also copies them to another disk.
+- **A pilot from before the encryption** changes over at its next start. Accounts and letters stay; make the app again and install it over the old one.
 - **When the server rules change:** new rule files are applied by themselves at the next start, after a backup. If a file that was already
-  applied has been edited, the start stops and changes nothing. During a pilot, only add new files to `supabase/migrations`.
+  applied has been edited, or a new one belongs before one that was applied, the start stops and changes nothing. During a pilot, only add new files at
+  the end of `supabase/migrations`.
+- **Daily clean-up:** while the server runs, it removes at each start, and then once a day, what [DATABASE.md](DATABASE.md) keeps for a time only.
+- **Size:** `node scripts/pilot.mjs usage` shows how full the database is.
 - **Reports** are stored, but nobody watches them in a pilot. Talk to each other.
-- **Starting over** deletes both accounts and every letter: `node scripts/pilot.mjs erase --yes`. Backups stay until you delete them.
+- **Starting over** deletes both accounts and every letter: `node scripts/pilot.mjs erase --yes`. The backups and their key stay.
   Then build and install the app again; it installs over the old one.
-- **When the pilot is over:** erase it, then delete the folder `backups/the-note-pilot` yourself. It holds your letters, and nothing removes it once
-  the server is gone.
+- **When the pilot is over:** `node scripts/auto-backup.mjs schedule off`, erase it, then delete `backups/the-note-pilot`, `.pilot/the-note-pilot`, the copies on
+  other disks and every copy of the key yourself. Without the key, a forgotten backup can't be read by anybody.
