@@ -12,7 +12,7 @@ tags: [gallery]
 - waitForAnimationToEnd: { timeout: 1500 }
 - takeScreenshot: { path: "shots/${NAME}-recover" }
 - tapOn: "Recovery code"
-- inputText: "ABCD EFGH JKLM NPQR STUV WXYZ"
+- inputText: "ABCD 2345 EFGH 6789 ABCD 2345"
 - hideKeyboard
 - tapOn: "New email"
 - inputText: ${"nobody-" + Date.now() + "@example.com"}
