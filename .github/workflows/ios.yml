@@ -124,7 +124,7 @@ jobs:
           echo "8ec4d45b57d8fe1cabac5063fba93fe8badd1b0768a01918be2c192b28b96500  maestro.zip" | shasum -a 256 -c -
           unzip -q maestro.zip -d "$RUNNER_TEMP"
       - name: Journeys, storage and spoken names
-        timeout-minutes: 25
+        timeout-minutes: 45
         run: |
           export JAVA_HOME="${JAVA_HOME_21_arm64:-$(/usr/libexec/java_home -v 17+)}"
           bash tools/ios/journeys.sh "$ID" "$RUNNER_TEMP/maestro/bin/maestro" results

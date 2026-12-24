@@ -29,6 +29,27 @@ screen() {
     && node "$root/tools/ios/tree.mjs" "$out/screens/$1.json" > "$out/screens/$1.txt" && [ -s "$out/screens/$1.txt" ]
 }
 
+# A Mac of GitHub's can be so busy with a new simulator that Maestro does not reach it in time, and then nothing is tested. So the journeys begin
+# once it has answered quickly, or at all after a quarter of an hour. No journey is ever repeated: only this question is.
+ready() {
+  local begin answered=1 asked
+  begin=$SECONDS
+  while [ $((SECONDS - begin)) -lt 900 ]; do
+    asked=$SECONDS
+    if "$maestro" --udid "$udid" hierarchy > /dev/null; then
+      answered=0
+      echo "The simulator answered after $((SECONDS - asked)) s"
+      [ $((SECONDS - asked)) -lt 90 ] && return 0
+    else
+      echo "No answer after $((SECONDS - asked)) s"
+      sleep 5
+    fi
+  done
+  return "$answered"
+}
+step simulator-ready ready
+[ "$failed" -eq 0 ] || { echo 'Maestro never reached the simulator: the app was not tested.'; exit 1; }
+
 step journeys flow journeys "$flows/journeys"
 step storage-of-ada storage
 for name in home letter write; do step "names-on-$name" screen "$name"; done
@@ -37,7 +58,7 @@ step other-person flow other-person "$flows/other-person.yaml"
 step storage-of-ben storage
 # What an older version left in iOS's reply cache is gone after one start of this one.
 leftovers() {
-  local replies words='left by an older version'
+  local name replies words='left by an older version'
   replies="$(folder)/Library/Caches/$app"
   mkdir -p "$replies/fsCachedData" || return 1
   for name in Cache.db Cache.db-wal Cache.db-shm fsCachedData/reply; do echo "$words" > "$replies/$name" || return 1; done
