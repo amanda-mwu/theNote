@@ -1,23 +1,28 @@
 #!/usr/bin/env node
 // Proves that a backup can be restored: loads it into a throwaway server of its own and compares. docs/RECOVERY.md.
-//   node scripts/restore-check.mjs <backup folder> [--container <name>] [--ids <ids file>] [--migrations <folder>]
-//   node scripts/restore-check.mjs --exercise [--keep]     the whole drill, with synthetic people on the local server
+//   node scripts/restore-check.mjs <backup folder> [--key <file>] [--container <name>] [--ids <ids file>] [--migrations <folder>]
+//   node scripts/restore-check.mjs --exercise [--keep]     the whole drill, with synthetic people on a server of its own that is then lost
 // The server that was backed up is not needed; it may be gone. The copy uses the versions named in the backup; for an old one that names
-// none, --container is asked. It runs in containers named `the-note-restore-…`,
-// keeps its data in memory, listens on 127.0.0.1 only and is removed at the end.
+// none, --container is asked. It runs in containers named `the-note-restore-…`, keeps its data in memory, listens on 127.0.0.1 only and is
+// removed at the end.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
-import { cp, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { createWriteStream } from 'node:fs';
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { pipeline } from 'node:stream/promises';
 import { parseArgs } from 'node:util';
-import { CONTAINER, FOLDER, afterRestoreSql, asPerson, backup, checkBackup, confirmRestored, connect, differences, docker, imagesFor, leftSince, needDocker, phoneOf,
-  readManifest, restore, saveIds, sessions } from './backup.mjs';
+import { afterRestoreSql, asPerson, backup, checkBackup, confirmRestored, connect, differences, docker, imagesFor, leftSince, needDocker, openData, phoneOf,
+  readManifest, restore, saveIds, sessions, writeBackup } from './backup.mjs';
+import { KEY_FILE, homeOf, newKey, readKey } from './backup-crypto.mjs';
 
 let migrationFiles = resolve(import.meta.dirname, '../supabase/migrations');
 const COPY = `the-note-restore-${process.pid}`;
-const AUTH = `${COPY}-auth`;
+/** The server of the drill, which is lost after the backup. */
+const SOURCE = `the-note-drill-${process.pid}-db-1`;
+const authOf = (name) => (name === SOURCE ? name.replace('-db-', '-auth-') : `${name}-auth`);
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
 async function step(name, work) {
@@ -34,33 +39,33 @@ const psql = (sql, flags = []) => docker(['exec', '-i', '-e', 'PGCLIENTENCODING=
 // The throwaway server -------------------------------------------------------------------------
 
 /** An empty server like a new project: Postgres, then the auth service, which makes its own tables. */
-async function startCopy({ db: image, auth: authImage }, withPort) {
+async function startServer(name, { db: image, auth: authImage }, withPort) {
   await needDocker([image, authImage]);
   const secret = randomBytes(32).toString('hex');
   const password = randomBytes(24).toString('hex');
-  await docker(['run', '--detach', '--rm', '--name', COPY, '--memory', '1g', '--tmpfs', '/var/lib/postgresql/data:size=1g', '--env', 'POSTGRES_PASSWORD',
+  await docker(['run', '--detach', '--rm', '--name', name, '--memory', '1g', '--tmpfs', '/var/lib/postgresql/data:size=1g', '--env', 'POSTGRES_PASSWORD',
     '--publish', '127.0.0.1::9999', ...(withPort ? ['--publish', '127.0.0.1::5432'] : []), image], { env: { POSTGRES_PASSWORD: password } });
   const until = async (what, ready) => {
     for (let i = 0; i < 300; i += 1) { if (await ready().catch(() => false)) return; await wait(200); }
     throw new Error(`${what} did not start`);
   };
   // Over TCP: the first start, which only prepares the files, answers on the socket alone.
-  await until('Postgres', async () => { await docker(['exec', COPY, 'pg_isready', '-q', '-h', '127.0.0.1', '-U', 'postgres']); return true; });
+  await until('Postgres', async () => { await docker(['exec', name, 'pg_isready', '-q', '-h', '127.0.0.1', '-U', 'postgres']); return true; });
   const env = {
     GOTRUE_API_HOST: '0.0.0.0', GOTRUE_API_PORT: '9999', API_EXTERNAL_URL: 'http://127.0.0.1', GOTRUE_SITE_URL: 'thenote://', GOTRUE_DB_DRIVER: 'postgres',
     GOTRUE_DB_DATABASE_URL: 'postgres://supabase_auth_admin@127.0.0.1:5432/postgres', GOTRUE_JWT_SECRET: secret, GOTRUE_JWT_EXP: '3600',
     GOTRUE_JWT_AUD: 'authenticated', GOTRUE_JWT_DEFAULT_GROUP_NAME: 'authenticated', GOTRUE_JWT_ADMIN_ROLES: 'service_role', GOTRUE_EXTERNAL_EMAIL_ENABLED: 'true',
     GOTRUE_DISABLE_SIGNUP: 'false', GOTRUE_HOOK_BEFORE_USER_CREATED_ENABLED: 'true', GOTRUE_HOOK_BEFORE_USER_CREATED_URI: 'pg-functions://postgres/app/before_user_created',
   };
-  await docker(['run', '--detach', '--rm', '--name', AUTH, '--memory', '256m', '--network', `container:${COPY}`, ...Object.keys(env).flatMap((k) => ['--env', k]), authImage], { env });
-  const port = async (inner) => (await docker(['port', COPY, String(inner)])).trim().split(':').at(-1);
+  await docker(['run', '--detach', '--rm', '--name', authOf(name), '--memory', '256m', '--network', `container:${name}`, ...Object.keys(env).flatMap((k) => ['--env', k]), authImage], { env });
+  const port = async (inner) => (await docker(['port', name, String(inner)])).trim().split(':').at(-1);
   const auth = `http://127.0.0.1:${await port(9999)}`;
   await until('The auth service', async () => (await fetch(`${auth}/health`)).ok);
   return { auth, secret, password, port: withPort ? await port(5432) : null, images: `${image.split('/').at(-1)}, ${authImage.split('/').at(-1)}` };
 }
 
-function removeCopy() {
-  for (const name of [AUTH, COPY]) try { execFileSync('docker', ['rm', '--force', '--volumes', name], { stdio: 'ignore' }); } catch { /* never started */ }
+function removeServers(names = [COPY, SOURCE]) {
+  for (const name of names.flatMap((n) => [authOf(n), n])) try { execFileSync('docker', ['rm', '--force', '--volumes', name], { stdio: 'ignore' }); } catch { /* never started */ }
 }
 
 /** The migrations the backup was made with, from this checkout, each in one transaction. */
@@ -176,6 +181,9 @@ const BREAKS = [
   ['one letter leaves the archive', `update private.mailbox set archived = false where (owner_id, seq) = (select owner_id, seq from private.mailbox where archived order by 1, 2 limit 1)`, /private\.mailbox: contents/],
   ['a block is lost', 'delete from private.blocks where blocked_id = (select min(blocked_id::text)::uuid from private.blocks)', /private\.blocks: \d+ rows/],
   ['another hashing key', 'update private.settings set pepper = extensions.gen_random_bytes(32)', /private\.settings: contents/],
+  ['a recovery code is lost', 'delete from private.recovery_codes', /private\.recovery_codes: \d+ rows/],
+  ['an invitation is lost', 'delete from private.invited_addresses', /private\.invited_addresses: \d+ rows/],
+  ['anyone may register', `update private.settings set registration = 'open'`, /private\.settings: contents/],
   ['a missing sign-in identity', 'delete from auth.identities where id = (select min(id::text)::uuid from auth.identities)', /auth\.identities: \d+ rows/],
   ['a grant is gone', 'revoke execute on function public.sync_letters(text, integer) from authenticated', /function public\.sync_letters\(text,integer\): differs/],
   ['a grant too many', 'grant select on private.letters to anon', /table private\.letters: differs/],
@@ -213,31 +221,26 @@ async function breakIt(manifest) {
   return `${BREAKS.length} of ${BREAKS.length} noticed`;
 }
 
-async function breakFiles(path) {
-  const broken = await mkdtemp(join(FOLDER, 'broken-'));
-  try {
-    const data = await readFile(join(path, 'data.dump'));
-    const manifest = await readManifest(path);
-    const check = async (bytes, m) => {
-      await writeFile(join(broken, 'data.dump'), bytes);
-      await writeFile(join(broken, 'manifest.json'), JSON.stringify(m));
-      return checkBackup(broken);
-    };
-    const flipped = Buffer.from(data);
-    flipped[flipped.length >> 1] ^= 1;
-    assert.ok((await check(flipped, manifest)).length, 'a changed byte was not noticed');
-    assert.ok((await check(data.subarray(0, data.length >> 1), manifest)).length, 'half a file was not noticed');
-    assert.ok((await check(data, { ...manifest, tables: { ...manifest.tables, 'private.forgotten': { rows: 1 } } })).length, 'a table without data was not noticed');
-    assert.deepEqual(await check(data, manifest), []);
-  } finally { await rm(broken, { recursive: true, force: true }); }
-  return 'one changed byte, half a file, a table without data: all refused';
+/** The files themselves are broken in tests/scripts/encryption.test.mjs. Here: what only the database's own tool notices. */
+async function breakFiles(path, base, key) {
+  const manifest = await readManifest(path, key);
+  const check = async (name, tables, dump) => {
+    await writeBackup(join(base, name), key, { ...manifest, tables }, dump);
+    return checkBackup(join(base, name), COPY, key);
+  };
+  const same = async (to) => pipeline(await openData(path, key), to);
+  assert.deepEqual(await check('unchanged', manifest.tables, same), []);
+  assert.deepEqual(await check('forgotten', { ...manifest.tables, 'private.forgotten': { rows: 1 } }, same), ['no data for private.forgotten']);
+  assert.match((await check('nonsense', manifest.tables, async (to) => { to.end('no dump'); })).join(), /cannot be read by the database tools/);
+  return 'a table without data, something else than a dump: refused';
 }
 
 // Synthetic people -----------------------------------------------------------------------------
 
-/** People on the local server whose data covers every table. The test helpers remove them again when this program ends. */
+/** People on the drill's server whose data covers every table. */
 async function people() {
   const h = await import('../tests/db/helpers.mjs');
+  h.pool.on('error', () => undefined); // its server is going to be lost
   h.pool.options.idleTimeoutMillis = 100; // the program ends, and the helpers clean up, once no connection is left
   const { rpc, send, sql } = h;
   const [mina, theo, ada, noor, vic, sol] = await Promise.all(['Mina', 'Theo', 'Ada', 'Noor', 'Vic', 'Sol'].map((n) => h.adult(n)));
@@ -316,7 +319,15 @@ async function people() {
   await sql(`update private.profiles set created_at = now() - interval '13 months' where id = $1`, [kit.id]);
   await sql(`update auth.sessions set created_at = now() - interval '13 months', updated_at = now() - interval '1 day',
     refreshed_at = (now() - interval '1 day') at time zone 'UTC' where user_id = $1`, [kit.id]);
-  return { h, mina, theo, ada, noor, vic, sol, remy, kit, lea, minaTheo, code, waiting, offer, held, ids };
+  // Noor's code has waited its 7 days, Theo's has not.
+  const { code: recovery } = await rpc(h.withCode(noor), 'create_recovery_code');
+  await sql(`update private.recovery_codes set works_from = now() - interval '1 minute' where user_id = $1`, [noor.id]);
+  await rpc(h.withCode(theo), 'create_recovery_code');
+  // Last, because nobody else could join after it: the switches of a private server, and somebody who may still come.
+  const invited = `drill-${randomUUID().slice(0, 8)}@example.com`;
+  await sql('select private.invite_address($1)', [invited]);
+  await sql(`update private.settings set registration = 'invited', adults_only = true`);
+  return { h, mina, theo, ada, noor, vic, sol, remy, kit, lea, minaTheo, code, waiting, offer, held, ids, recovery, invited };
 }
 
 /** Things only the right data and the right hashing key make possible, done in the copy and taken back. */
@@ -324,7 +335,8 @@ const stillWorks = (db, p) => transaction(db, async () => {
   const call = async (who, sql, params) => {
     await db.run('savepoint call');
     await db.run(`set local role ${who === 'service_role' ? who : 'authenticated'}`);
-    await db.run(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify(who === 'service_role' ? { role: who } : { role: 'authenticated', sub: who.id, session_id: who.session })]);
+    await db.run(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify(who === 'service_role' ? { role: who } : { role: 'authenticated', sub: who.id, session_id: who.session,
+      amr: [{ method: 'otp', timestamp: Math.floor(Date.now() / 1000) }] })]);
     try {
       const { r } = await db.one(`select public.${sql} as r`, params);
       await db.run('reset role');
@@ -339,6 +351,16 @@ const stillWorks = (db, p) => transaction(db, async () => {
     return user;
   };
   const profile = (who, age, ...enrollment) => call(who, `create_profile('Someone', 'fox', $1, $2${enrollment.length ? ', $3, $4' : ''})`, [p.h.born(age), p.h.TERMS, ...enrollment]);
+
+  assert.equal(await profile(await arrive('stranger@example.com'), 30), 'not_allowed', 'a private server lets a stranger in');
+  assert.equal(await profile(await arrive(p.waiting.email), 12), 'not_allowed', 'a server for adults lets a child in');
+  assert.equal((await profile(await arrive(p.invited), 30)).profile?.age_band, 'adult', 'an invited address');
+  assert.deepEqual(await call(await arrive('found@example.com'), 'finish_recovery($1)', [p.recovery]), { ok: true }, 'a recovery code from before the backup');
+  assert.equal((await db.one('select email from auth.users where id = $1', [p.noor.id])).email, 'found@example.com');
+  assert.equal(await call(await arrive('late@example.com'), 'finish_recovery($1)', [p.recovery]), 'invalid_code', 'the code works twice');
+  await db.run('insert into auth.sessions (id, user_id, created_at, updated_at) values ($1, $2, now(), now())', [p.noor.session, p.noor.id]);
+  await db.run('delete from auth.users where email = $1', [p.waiting.email]);
+  await db.run(`update private.settings set registration = 'open', adults_only = false`);
 
   assert.equal((await call(p.noor, 'redeem_invitation($1, true)', [p.code])).ok, true, 'an invitation from before the backup');
   assert.equal(await call(p.noor, 'redeem_invitation($1, true)', ['2222222222']), 'invalid_code');
@@ -357,7 +379,7 @@ const stillWorks = (db, p) => transaction(db, async () => {
   const sent = await call(p.mina, `send_letter($1, 'note', $2, 'After the restore', 'meadow', 'classic', 'teacup', 'leaf')`, [id, p.minaTheo]);
   assert.equal(sent.letter?.id, id, `a new letter with an earned stamp: ${JSON.stringify(sent)}`);
   assert.deepEqual((await call(p.theo, 'sync_letters($1)', [cursor])).letters.map((l) => l.id), [id], 'only the new letter arrives');
-  return 'old invitation, pairing code, refused and locked addresses, legal hold, earned stamp, new letter';
+  return 'the private server\'s rules, recovery code, old invitation, pairing code, refused and locked addresses, legal hold, earned stamp, new letter';
 });
 
 /** A migration that fails half way, the corrected one, and one that reverses it. */
@@ -393,6 +415,8 @@ insert into private.newer values (1);
 insert into private.rate_limits (action, per, max) values ('newer', '1 day', 5);
 create table private.newer_link (stamp private.stamp primary key references private.stamps (stamp));
 insert into private.newer_link values ('heart');
+alter table private.settings add column door text not null default 'open', add column bell integer;
+update private.settings set door = 'closed', bell = 2;
 `);
     assert.equal(push(copy, dir), null);
     const target = { container: COPY, path };
@@ -405,6 +429,8 @@ insert into private.newer_link values ('heart');
       && /Rather not here: private\.rate_limits already holds[^]*fill these new columns: private\.age_locked_addresses\.mood/.test(e.message));
     assert.equal((await db.one('select count(*) as n from auth.users')).n, 0);
     assert.deepEqual(await restore({ ...target, newer: true }), { rows: ['private.rate_limits (1)'], columns: ['private.age_locked_addresses.mood'] });
+    assert.deepEqual(await db.one('select door, bell, registration, adults_only from private.settings'), { door: 'closed', bell: 2, registration: 'invited', adults_only: true },
+      'a switch that the backup does not know went back to open');
     assert.match(await confirmRestored({ ...target, newer: true }), /All data of the backup is here and the same[^]*private\.age_locked_addresses\.mood/);
     assert.equal((await db.one('select count(*) as n from private.newer')).n, 1, 'what the new migration put there is gone');
     // Accepting new objects accepts no changed data, and without accepting the comparison stays strict.
@@ -418,8 +444,14 @@ insert into private.newer_link values ('heart');
   return 'refused with advice; on request loaded and compared, and what the newer files lost is named';
 }
 
+/** What a deletion touches: letters, mailboxes, connections and profiles of these people. */
+const STATE = `select (select jsonb_agg(l order by l) from (select id::text || body as l from private.letters where sender_id = any ($1::uuid[])) x) as letters,
+    (select jsonb_agg(m order by m) from (select concat_ws(' ', owner_id, letter_id, removed, archived, favorite, later) as m from private.mailbox where owner_id = any ($1::uuid[])) x) as mailbox,
+    (select jsonb_agg(c order by c) from (select concat_ws(' ', id, ended_at is null) as c from private.connections where user_a = any ($1::uuid[]) or user_b = any ($1::uuid[])) x) as connections,
+    (select jsonb_agg(id order by id) from private.profiles where id = any ($1::uuid[])) as profiles`;
+
 /** Ada left after the backup. Restoring brings her back; the deletion is repeated and has to end like the original. */
-async function replay(db, p, manifest, idsFile) {
+async function replay(db, p, manifest, idsFile, original) {
   const ids = JSON.parse(await readFile(idsFile, 'utf8'));
   assert.throws(() => leftSince(manifest, { ...ids, key_id: 'x' }), /another database/);
   assert.throws(() => leftSince(manifest, { ...ids, made_at: '2000-01-01T00:00:00.000Z' }), /older/);
@@ -428,9 +460,12 @@ async function replay(db, p, manifest, idsFile) {
   // Accounts that vanished in an accident are not mistaken for people who left.
   const accident = leftSince(manifest, { ...ids, users: [] });
   assert.ok(accident.lost.includes(p.mina.id) && !accident.left.includes(p.mina.id));
-  const { left } = leftSince(manifest, ids);
+  const { left, moved } = leftSince(manifest, ids);
   assert.ok(left.includes(p.ada.id) && !left.includes(p.mina.id));
   assert.equal((await db.one('select count(*) as n from auth.users where id = $1', [p.ada.id])).n, 1, 'the restore did not bring Ada back');
+  assert.deepEqual(moved, [p.noor.id]);
+  const address = async () => (await db.one(`select email, (select identity_data ->> 'email' from auth.identities where user_id = u.id) as identity from auth.users u where id = $1`, [p.noor.id]));
+  assert.deepEqual(await address(), { email: p.noor.email, identity: p.noor.email }, 'the restore did not bring the old address back');
 
   // Without noting when people were last here, the clean-up would take Kit's account.
   const lost = await transaction(db, async () => {
@@ -439,29 +474,33 @@ async function replay(db, p, manifest, idsFile) {
   });
   assert.equal(lost, true, 'the case this guards against does not happen any more; simplify after-restore');
 
-  await psql(afterRestoreSql(left));
-  const state = `select (select jsonb_agg(l order by l) from (select id::text || body as l from private.letters where sender_id = any ($1::uuid[])) x) as letters,
-    (select jsonb_agg(m order by m) from (select concat_ws(' ', owner_id, letter_id, removed, archived, favorite, later) as m from private.mailbox where owner_id = any ($1::uuid[])) x) as mailbox,
-    (select jsonb_agg(c order by c) from (select concat_ws(' ', id, ended_at is null) as c from private.connections where user_a = any ($1::uuid[]) or user_b = any ($1::uuid[])) x) as connections,
-    (select jsonb_agg(id order by id) from private.profiles where id = any ($1::uuid[])) as profiles`;
-  const copy = await db.one(state, [p.ids]);
-  assert.deepEqual(copy, (await p.h.sql(state, [p.ids]))[0], 'the copy and the server Ada left disagree');
+  // Theo's code waited at the time of the backup. By now its days are over, and he may have ended it since, because a thief had made it.
+  await db.run(`update private.recovery_codes set works_from = $1::timestamptz + interval '1 second' where user_id = $2`, [manifest.made_at, p.theo.id]);
+  await psql(afterRestoreSql(manifest, { left, moved }));
+  assert.deepEqual(await db.rows(`select user_id as id, works_from > now() + interval '6 days' as waits from private.recovery_codes order by 2`),
+    [{ id: p.noor.id, waits: false }, { id: p.theo.id, waits: true }]);
+  const copy = await db.one(STATE, [p.ids]);
+  assert.deepEqual(copy, original, 'the copy and the server Ada left disagree');
   assert.ok(!copy.profiles.includes(p.ada.id) && copy.profiles.includes(p.kit.id));
   const traces = await db.one(`select (select count(*) from auth.users where id = $1) + (select count(*) from auth.identities where user_id = $1)
     + (select count(*) from private.letters where sender_id = $1) + (select count(*) from private.answers where author_id = $1)
     + (select count(*) from private.mailbox where owner_id = $1) as n, (select count(*) from auth.sessions) as sessions`, [p.ada.id]);
   assert.deepEqual(traces, { n: 0, sessions: 0 });
-  return `${left.length} deletion(s) repeated, everyone signed out, the child in use kept`;
+  // The old address, whose mailbox Noor had lost, opens nothing; the code on her paper does.
+  const closed = `moved-${p.noor.id}@the-note.invalid`;
+  assert.deepEqual(await address(), { email: closed, identity: closed });
+  assert.equal((await db.one('select private.recovery_owner(private.recovery_hash($1)) as id', [p.recovery])).id, p.noor.id);
+  return `${left.length} deletion(s) repeated, ${moved.length} old address closed, everyone signed out, the child in use kept`;
 }
 
 // ----------------------------------------------------------------------------------------------
 
 async function main() {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: { exercise: { type: 'boolean' }, keep: { type: 'boolean' },
-    container: { type: 'string' }, ids: { type: 'string' }, migrations: { type: 'string' } } });
+    container: { type: 'string' }, ids: { type: 'string' }, migrations: { type: 'string' }, key: { type: 'string' } } });
   const { exercise, keep, container } = values;
   if (exercise ? positionals.length || container || values.ids : positionals.length !== 1) {
-    console.error('Usage: node scripts/restore-check.mjs <backup folder> [--container <name>] [--ids <ids file>] [--migrations <folder>]\n       node scripts/restore-check.mjs --exercise [--keep]');
+    console.error('Usage: node scripts/restore-check.mjs <backup folder> [--key <file>] [--container <name>] [--ids <ids file>] [--migrations <folder>]\n       node scripts/restore-check.mjs --exercise [--keep]');
     process.exitCode = 2;
     return;
   }
@@ -469,31 +508,56 @@ async function main() {
   const start = Date.now();
   let path = exercise ? null : resolve(positionals[0]);
   let ids = values.ids && resolve(values.ids);
-  let copy; let db; let p; let dir; let starting;
-  // In the drill, losing the copy makes the next step fail, and the usual clean-up of the synthetic people follows.
-  process.on('SIGINT', () => { removeCopy(); if (!exercise) process.exit(130); });
+  let key = values.key && resolve(values.key);
+  let copy; let db; let p; let dir; let starting; let base; let original;
+  // In the drill, losing the servers makes the next step fail, and the usual clean-up follows.
+  process.on('SIGINT', () => { removeServers(); if (!exercise) process.exit(130); });
   try {
     if (!exercise) {
-      const manifest = await readManifest(path).catch(() => { throw new Error(`${path} is not a backup: it has no readable manifest.json.`); });
-      starting = startCopy(await imagesFor(manifest, container));
-    } else starting = startCopy(await imagesFor({}, CONTAINER), true);
-    starting.catch(() => undefined);
-    if (exercise) {
-      await step('synthetic people', async () => { p = await people(); });
-      await step('backup, taken while the server runs', async () => { path = await backup(); });
-      await step('afterwards Ada deletes her account', async () => {
-        await p.h.rpc(p.h.withCode(p.ada), 'delete_my_account');
-        ids = await saveIds();
-      });
-      await step('damaged backup files', () => breakFiles(path));
-    } else {
+      const manifest = await readManifest(path, key).catch((e) => { throw e.code === 'ENOENT' ? new Error(`${path} is not a backup: it has no readable manifest.`) : e; });
+      starting = startServer(COPY, await imagesFor(manifest, container));
+      starting.catch(() => undefined);
       await step('the files', async () => {
         await starting; // its tools read the file
-        const problems = await checkBackup(path, COPY);
+        const problems = await checkBackup(path, COPY, key);
         if (problems.length) throw new Error(problems.join('\n'));
       });
+    } else {
+      base = await mkdtemp(join(tmpdir(), 'the-note-drill-'));
+      process.env.PILOT_SECRETS = join(base, 'secrets');
+      const images = await imagesFor({});
+      starting = startServer(COPY, images, true);
+      starting.catch(() => undefined);
+      dir = await project();
+      await step('a server with synthetic people', async () => {
+        const source = await startServer(SOURCE, images, true);
+        assert.equal(push(source, dir), null);
+        await docker(['exec', SOURCE, 'psql', '-U', 'postgres', '-Xqc', `update private.settings set environment = 'development'`]);
+        process.env.TEST_DATABASE_URL = `postgresql://postgres:${source.password}@127.0.0.1:${source.port}/postgres`;
+        p = await people();
+      });
+      const out = join(base, 'backups');
+      await step('encrypted backup, taken while the server runs', async () => { path = await backup({ container: SOURCE, out, warn: () => undefined }); });
+      await step('afterwards Ada deletes her account, and Noor moves to another address', async () => {
+        await p.h.rpc(p.h.withCode(p.ada), 'delete_my_account');
+        assert.deepEqual(await p.h.rpc(p.h.withCode(await p.h.signUp('new')),'finish_recovery', { p_code: p.recovery }), { ok: true });
+        ids = await saveIds({ container: SOURCE, out });
+        [original] = await p.h.sql(STATE, [p.ids]);
+      });
+      await starting;
+      await step('damaged backup files', () => breakFiles(path, base, readKey(join(homeOf(SOURCE), KEY_FILE))));
+      await step('the computer is lost', async () => {
+        // The server and every secret. What is left: the backup, the id list and the copy of the key.
+        key = join(base, 'kept.txt');
+        await cp(join(homeOf(SOURCE), KEY_FILE), key);
+        p.h.pool.query = async () => ({ rows: [] }); // nothing is left for the helpers to clean up
+        removeServers([SOURCE]);
+        await rm(process.env.PILOT_SECRETS, { recursive: true });
+        await assert.rejects(checkBackup(path), /not on this computer/);
+        await assert.rejects(restore({ container: COPY, path, key: newKey() }), /wrong key/);
+      });
     }
-    const manifest = await readManifest(path);
+    const manifest = await readManifest(path, key);
     if (exercise) {
       const empty = Object.keys(manifest.tables).filter((t) => t.startsWith('private.') && !manifest.tables[t].rows);
       assert.deepEqual(empty, [], 'the synthetic people leave tables empty');
@@ -501,12 +565,12 @@ async function main() {
     await step('empty server', async () => { copy = await starting; return copy.images; });
     await step('migrations from zero', async () => {
       if (!exercise) return migrate(manifest.migrations);
-      dir = await project();
       assert.equal(push(copy, dir), null);
       return 'supabase db push';
     });
-    await step('restore', () => restore({ container: COPY, path }));
-    await step('a second restore is refused', () => assert.rejects(restore({ container: COPY, path }), /already has accounts/));
+    await step('restore', () => restore({ container: COPY, path, key }));
+    // One without accounts leaves nothing to refuse for.
+    if (manifest.users.length) await step('a second restore is refused', () => assert.rejects(restore({ container: COPY, path, key }), /already has accounts/));
     db = await connect(COPY);
     await step('comparison', async () => {
       same(await differences(db, manifest));
@@ -523,13 +587,22 @@ async function main() {
         return breakIt(manifest);
       });
       await step('bad migration', () => badMigration(db, copy, dir, manifest));
-      await step('people who left since', () => replay(db, p, manifest, ids));
+      await step('people who left since', () => replay(db, p, manifest, ids, original));
     } else {
-      const left = ids ? leftSince(manifest, JSON.parse(await readFile(ids, 'utf8'))).left : [];
-      await step('the steps after a restore', async () => { await psql(afterRestoreSql(left)); return ids ? `${left.length} deletion(s) repeated` : 'without an id list, so no deletions repeated'; });
+      const { left, moved } = ids ? leftSince(manifest, JSON.parse(await readFile(ids, 'utf8'))) : { left: [] };
+      await step('the steps after a restore', async () => { await psql(afterRestoreSql(manifest, { left, moved })); return ids ? `${left.length} deletion(s) repeated` : 'without an id list, so no deletions repeated'; });
     }
     await step('sign-in', () => signIn(db, copy, p?.mina.id ?? null));
-    if (exercise) await step('a server newer than the backup', () => newerServer(copy, dir, path));
+    if (exercise) {
+      // In the form from before the encryption, which must stay restorable. These people are made up; real letters are never written like this.
+      const plain = join(base, 'plain');
+      await step('a server newer than the backup, and an old backup that is not encrypted', async () => {
+        await mkdir(plain);
+        await pipeline(await openData(path, key), createWriteStream(join(plain, 'data.dump')));
+        await writeFile(join(plain, 'manifest.json'), JSON.stringify(manifest));
+        return newerServer(copy, dir, plain);
+      });
+    }
     if (exercise) {
       const kinds = Object.entries(manifest.tables).filter(([, t]) => t.rows).map(([name, t]) => `${name.replace('private.', '')} ${t.rows}`);
       console.log(`\nRows restored and compared: ${kinds.join(', ')}`);
@@ -538,12 +611,10 @@ async function main() {
   } finally {
     await db?.end();
     await starting?.catch(() => undefined);
-    removeCopy();
+    removeServers();
     if (dir) await rm(dir, { recursive: true, force: true });
-    if (exercise && !keep) {
-      if (path) await rm(path, { recursive: true, force: true });
-      if (ids) await rm(ids, { force: true });
-    }
+    if (base && keep) console.log(`Kept: ${base}`);
+    else if (base) await rm(base, { recursive: true, force: true, maxRetries: 5 });
   }
 }
 

@@ -1,12 +1,16 @@
-// What scripts/backup.mjs removes, and what happens when it cannot. Needs no server: the new backup is written by hand.
+// What scripts/backup.mjs removes, and what happens when it cannot. Needs no server: the new backup is written by hand,
+// in the form from before the encryption, which must stay removable. The encrypted form: encryption.test.mjs
 //   node --test "tests/scripts/*.test.mjs"
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import { backup } from '../../scripts/backup.mjs';
+
+process.env.PILOT_SECRETS = mkdtempSync(join(tmpdir(), 'the-note-secrets-'));
+after(() => rmSync(process.env.PILOT_SECRETS, { recursive: true, force: true }));
 
 const nameAt = (days) => new Date(Date.now() - days * 86_400_000).toISOString().replace(/[:.]/g, '-');
 function write(path, days, key = 'ours') {
@@ -22,7 +26,7 @@ function folder(t, ages) {
   t.after(() => rmSync(out, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
   const names = ages.map((days) => { const name = nameAt(days); write(join(out, name), days); return name; });
   const warnings = [];
-  const next = async (options) => basename(await backup({ out, make: async (_, path) => write(path, 0), warn: (text) => warnings.push(text), ...options }));
+  const next = async (options) => basename(await backup({ out, make: async (_, path) => write(path, 0), warn: (text) => { if (!/not encrypted|Without the key/.test(text)) warnings.push(text); }, ...options }));
   const list = () => readdirSync(out).sort();
   return { out, names, warnings, next, list };
 }
