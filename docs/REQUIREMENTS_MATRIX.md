@@ -408,7 +408,7 @@ work that needs nobody else. Pilot: two invited adults with Android phones and a
 | External keyboard | Built, not verified | Focus ring in `Tap.tsx`; [run] looked at pictures: Tab marks "Questions" in the bar clearly, Enter opens it; [project] person, idea, envelope and dialogs by keys alone, Escape repaired (`plugins/escape-closes-dialogs.js`) | A letter typed, sent and opened by keys alone |
 | Slow connection | Verified | [record] journey 02 at EDGE speed; [run] `data/runtime.test.ts:135` | |
 | Long names, long notes | Verified | [record] looked at: a name of 40, a note of 1,500 characters, also at 200% text | |
-| iPhone | Built, not verified | `.github/workflows/ios.yml`, `.maestro/ios`; [project] nine journeys with a server and the check of the files passed in the simulator on `8c8aa07` | A real iPhone |
+| iPhone | Built, not verified | `.github/workflows/ios.yml`, `.maestro/ios`; [project] nine journeys with a server and the check of the files passed in the simulator on `5cef534` | A real iPhone |
 
 ## 26. Visual review
 
@@ -450,7 +450,7 @@ work that needs nobody else. Pilot: two invited adults with Android phones and a
 |---|---|---|---|
 | Independent code clean-up | Verified | [record] `AGENT_REVIEWS.md`, typecheck, lint; [run] app tests pass after it | |
 | One source for limits, colours, errors, routes | Verified | [record] `db/parity.test.mjs`; `domain/`, `ui/theme/`, `ui/routes.ts` | |
-| CI: install, types, lint, tests, config, bundles, database, secret scan | Verified | `.github/workflows/ci.yml`; since the first audit also script tests, the pilot server, known weaknesses, and live tests that may not skip | [project] green on `8c8aa07`: [CI](https://github.com/amanda-mwu/theNote/actions/runs/51562459248), [secrets](https://github.com/amanda-mwu/theNote/actions/runs/51562459325) |
+| CI: install, types, lint, tests, config, bundles, database, secret scan | Verified | `.github/workflows/ci.yml`; since the first audit also script tests, the pilot server, known weaknesses, and live tests that may not skip | [project] green on `5cef534`: [CI](https://github.com/amanda-mwu/theNote/actions/runs/51578906285), [secrets](https://github.com/amanda-mwu/theNote/actions/runs/51578906053) |
 
 ## 30. Release
 

@@ -3,7 +3,7 @@
 Checkpoint for resuming work. Update it with every milestone.
 
 **State:** the app is built, reviewed and tested on a local server, a virtual Android phone and Apple's iPhone simulator. A pilot for two
-people in one home is ready ([PILOT.md](PILOT.md)). It is not hosted and not published. The app code this describes is `8c8aa07`; later commits change documents only.
+people in one home is ready ([PILOT.md](PILOT.md)). It is not hosted and not published. The app code this describes is `5cef534`; later commits change documents only.
 **Next action:** the owner's steps below. Results of every check are in [QA_RESULTS.md](QA_RESULTS.md).
 
 | Phase | State |

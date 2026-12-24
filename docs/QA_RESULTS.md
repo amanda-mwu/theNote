@@ -1,6 +1,6 @@
 # Test results
 
-2026-12-24, on the app and server code of `8c8aa07`, unless a row names another commit; later commits only change documents. Local server only, no real people.
+2026-12-24, on the app and server code of `5cef534`, unless a row names another commit; later commits only change documents. Local server only, no real people.
 How to repeat each check: [TESTING.md](TESTING.md). GitHub repeats the automated ones, also the live tests, when code is pushed:
 <https://github.com/amanda-mwu/theNote/actions>.
 
@@ -8,9 +8,9 @@ How to repeat each check: [TESTING.md](TESTING.md). GitHub repeats the automated
 
 | Check | Passed | Failed | Skipped |
 |---|---|---|---|
-| App tests: rules, storage, sync, outbox, search, screens | 823 | 0 | 0 |
-| App against the real local server (locally on `d4e930d`, one small step earlier; at GitHub on `8c8aa07`) | 17 | 0 | 0 |
-| Database: access, functions, concurrency, retention, attacks (locally on `221092b`, no server change since; at GitHub on `8c8aa07`) | 271, three full runs | 0 | 0 |
+| App tests: rules, storage, sync, outbox, search, screens | 832 | 0 | 0 |
+| App against the real local server | 18 | 0 | 0 |
+| Database: access, functions, concurrency, retention, attacks (locally on `221092b`, no server change since; at GitHub on `5cef534`) | 271, three full runs | 0 | 0 |
 | Scripts: backup, restore, pilot, workflows | 39 | 0 | 0 |
 | Types, lint, database lint | clean | – | – |
 | Expo configuration check | 20 | 0 | 0 |
@@ -20,7 +20,7 @@ One full run of the app tests on 2026-12-23 had a single failure whose name was 
 One database test failed once on 2026-12-24: it counted rows that other tests were writing at the same time. It now counts only its own, and still notices a deliberate trace.
 
 ## On a phone
-Virtual Pixel 7, Android 16 (API 36), release build of `d4e930d` (SHA-256 `5fe13d84…26565b`), one small step before the final code. GitHub played all ten on the final code, see below. **No physical phone has been used.**
+Virtual Pixel 7, Android 16 (API 36), release build of `d4e930d` (SHA-256 `5fe13d84…26565b`), before the last two changes to signing in and out. GitHub played all ten on the final code, see below. **No physical phone has been used.**
 
 | Journey | Result |
 |---|---|
@@ -49,9 +49,9 @@ Virtual Pixel 7, Android 16 (API 36), release build of `d4e930d` (SHA-256 `5fe13
 
 | Other Android versions | Result |
 |---|---|
-| Android 7 (API 24) | 02 passed on `d4e930d`, 09 on `221092b`; the pilot app of the final code: account made and deleted. The six main journeys on an older build |
+| Android 7 (API 24) | 02 passed on `d4e930d`, 09 on `221092b`; the pilot app of `8c8aa07`: account made and deleted. The six main journeys on an older build |
 | Android 11 (API 30) | The six main journeys passed on an older build (`c95c63d`) |
-| Android 14 (API 34), at GitHub | All 10 journeys passed on `8c8aa07` ([run 51562459089](https://github.com/amanda-mwu/theNote/actions/runs/51562459089)) |
+| Android 14 (API 34), at GitHub | All 10 journeys passed on `5cef534` ([run 51578906132](https://github.com/amanda-mwu/theNote/actions/runs/51578906132)) |
 
 ## Archive speed on the phone
 The real app with its **encrypted** database on the virtual Pixel 7 (Android 16, 3 GB of memory, drawing without a graphics card), the server on the same computer.
@@ -80,7 +80,7 @@ On this computer (Intel i5-14400F, Windows 11, Node 24, SQLite without encryptio
 | Check | Result |
 |---|---|
 | Unsigned release build for the simulator, on GitHub's Macs | Builds; app has its privacy manifest and code |
-| Nine journeys with a server and a second person, on `8c8aa07` ([run 51562459058](https://github.com/amanda-mwu/theNote/actions/runs/51562459058)): account, invitation code, note, reading, question and answer, archive and search, stamp book, writing offline, another person on the same phone | Passed on a virtual iPhone 17 Pro, iOS 26.4, Mac with an Apple chip |
+| Nine journeys with a server and a second person, on `5cef534` ([run 51578906229](https://github.com/amanda-mwu/theNote/actions/runs/51578906229)): account, invitation code, note, reading, question and answer, archive and search, stamp book, writing offline, another person on the same phone | Passed on a virtual iPhone 17 Pro, iOS 26.4, Mac with an Apple chip |
 | Files on the phone, after the first person and after the second | The database cannot be opened without its key; no reply, address, token or cookie in any file |
 | Four old cache files planted, app started | Deleted. Nobody has shown that they would stay without our code; without it, though, new replies did stay (`02cfac9`) |
 | Names of the controls for a screen reader on three pages | Present, in a sensible order. Nobody has listened to VoiceOver |
@@ -91,8 +91,9 @@ On this computer (Intel i5-14400F, Windows 11, Node 24, SQLite without encryptio
 |---|---|
 | Pilot server: start, safety checks, two made-up people write to each other, stop | Passed |
 | Pilot app: built for the address in the Wi-Fi, signed with its own key; key survives `erase` | Passed |
-| Terms, guidelines and privacy page, tapped before joining in the pilot app of the final code (Android 16) | Each opens; what only the owner can fill in is marked |
-| The pilot app on a virtual phone, over the encrypted Wi-Fi address: invitation, code, account, deletion | Passed on Android 7 (final code) and 16 (`99ffc25`) |
+| Terms, guidelines and privacy page, tapped before joining in the pilot app of `8c8aa07` (Android 16) | Each opens; what only the owner can fill in is marked |
+| The pilot app on a virtual phone, over the encrypted Wi-Fi address: invitation, code, account, deletion | Passed on Android 16 (final code) and 7 (`8c8aa07`) |
+| The same app with the phone's clock set forward by an hour and by two, so that the sign-in is renewed again and again; closed and opened in between | 40 renewals in a row accepted, still signed in |
 | An app made for another server, led to this one | Refused the certificate and sent nothing (Android 16) |
 | Backup, server erased, restored from the folder alone, everything compared | Passed; 17 of 17 deliberate faults noticed |
 | Android App Bundle, the format Google Play takes, test variant | Builds (earlier commit) |
