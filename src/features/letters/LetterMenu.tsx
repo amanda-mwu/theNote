@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { actions, type LocalLetter } from '@/data';
 import { ConfirmDialog, IconButton, ListRow, Sheet, useToast } from '@/ui/components';
 import { routes } from '@/ui/routes';
-import { useBack } from '@/ui/useBack';
+import { useBack } from '@/features/start/useBack';
 import { useRun } from '@/ui/useRun';
 
 import { PUT_AWAY_HINT } from './format';

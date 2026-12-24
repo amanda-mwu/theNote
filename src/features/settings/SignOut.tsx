@@ -17,6 +17,9 @@ export function lostWords(unsent: number, drafts: number): string | null {
   return parts.length === 0 ? null : `On this device you have ${parts.join(' and ')}. Signing out deletes them for good.`;
 }
 
+/** Signing out takes this page away at once. The second half of a double tap has to end before that: see usePresence. */
+const TAP_ENDS_AFTER = 300;
+
 export function SignOutRow() {
   const [asking, setAsking] = useState(false);
   const outbox = useOutbox();
@@ -38,7 +41,10 @@ export function SignOutRow() {
         tone={lost ? 'danger' : 'default'}
         loading={busy}
         onCancel={() => setAsking(false)}
-        onConfirm={() => run(() => actions.signOut())}
+        onConfirm={() => run(async () => {
+          await new Promise((done) => { setTimeout(done, TAP_ENDS_AFTER); });
+          await actions.signOut();
+        })}
       >
         <Problem message={error} />
       </ConfirmDialog>

@@ -6,7 +6,7 @@ import { SyncNotice } from '@/features/letters/status';
 import { isUnsent, UnsentItem } from '@/features/letters/UnsentItem';
 import { EmptyState, Header, Screen, SectionHeader } from '@/ui/components';
 import { routes } from '@/ui/routes';
-import { useBack } from '@/ui/useBack';
+import { useBack } from '@/features/start/useBack';
 
 /** What this person wrote. First what still has to go out, then the letters the server has. */
 export default function Sent() {

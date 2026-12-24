@@ -6,7 +6,7 @@ import { Points } from '@/features/settings/parts';
 import { setStartFlow } from '@/features/start/flow';
 import { Button, Header, Screen, Text } from '@/ui/components';
 import { routes } from '@/ui/routes';
-import { useBack } from '@/ui/useBack';
+import { useBack } from '@/features/start/useBack';
 
 export default function AskParent() {
   const router = useRouter();

@@ -7,7 +7,7 @@ import { Page, Points, Problem } from '@/features/settings/parts';
 import { ResendButton, useResendWait } from '@/features/settings/ResendButton';
 import { useTask } from '@/features/settings/useTask';
 import { Button, CodeInput, Text, TextField, useToast } from '@/ui/components';
-import { useBack } from '@/ui/useBack';
+import { useBack } from '@/features/start/useBack';
 
 /** Both mailboxes answer, so nobody can move the account with only one of them. */
 export default function EmailScreen() {

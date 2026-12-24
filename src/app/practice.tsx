@@ -15,7 +15,7 @@ import { EnvelopeChoices } from '@/features/write/EnvelopeChoices';
 import { KindSwitch, WritingPaper } from '@/features/write/WritingPaper';
 import { Banner, Button, EnvelopeOpening, EnvelopeSealing, Header, Screen, StationeryPicker, Text } from '@/ui/components';
 import { routes } from '@/ui/routes';
-import { useBack } from '@/ui/useBack';
+import { useBack } from '@/features/start/useBack';
 import { useHardwareBack } from '@/ui/useHardwareBack';
 import { useHaptic } from '@/ui/useRun';
 

@@ -113,6 +113,21 @@ describe('blocked people', () => {
   });
 });
 
+it('signing out waits until the second half of a double tap is over, then takes the page away', async () => {
+  const t = await show(<SettingsScreen />);
+  await press('Sign out');
+  let left = 0;
+  const leave = t.runtime.leave.bind(t.runtime);
+  jest.spyOn(t.runtime, 'leave').mockImplementation(() => {
+    left = performance.now();
+    return leave();
+  });
+  const tapped = performance.now();
+  await fireEvent.press(screen.getAllByRole('button', { name: 'Sign out' }).at(-1)!); // the one in the dialog
+  await waitFor(() => expect(t.runtime.store.getState().session.state).toBe('signedOut'));
+  expect(left - tapped).toBeGreaterThan(290);
+});
+
 describe('every row leads to a page that exists', () => {
   const APP = join(__dirname, '../../../src/app');
   const exists = (href: string) => ['', '(tabs)', '(start)'].some((group) =>

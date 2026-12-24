@@ -9,7 +9,7 @@ import { Page, Points, Problem, WaitingPage } from '@/features/settings/parts';
 import { useTask } from '@/features/settings/useTask';
 import { Banner, Button, EmptyState, ErrorState, Text } from '@/ui/components';
 import { routes } from '@/ui/routes';
-import { useBack } from '@/ui/useBack';
+import { useBack } from '@/features/start/useBack';
 
 const TITLE = 'Invitation';
 /** Plain on purpose: this page doesn't know who the invitation is from. */

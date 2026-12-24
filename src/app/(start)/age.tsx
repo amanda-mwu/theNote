@@ -7,7 +7,7 @@ import { BirthMonth, birthMonthText, NO_BIRTH_MONTH } from '@/features/start/Bir
 import { setStartFlow } from '@/features/start/flow';
 import { Button, Header, Screen, Text } from '@/ui/components';
 import { routes } from '@/ui/routes';
-import { useBack } from '@/ui/useBack';
+import { useBack } from '@/features/start/useBack';
 
 /** Asked before anything else, also before the email address. */
 export default function Age() {

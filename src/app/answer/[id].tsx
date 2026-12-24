@@ -16,7 +16,7 @@ import { Sending, type SendingProps } from '@/features/write/Sending';
 import { WritingPaper } from '@/features/write/WritingPaper';
 import { Button, ConfirmDialog, Header, Screen, Skeleton, StationeryPicker, useToast } from '@/ui/components';
 import { routes } from '@/ui/routes';
-import { useBack } from '@/ui/useBack';
+import { useBack } from '@/features/start/useBack';
 import { useHardwareBack } from '@/ui/useHardwareBack';
 
 export default function Answer() {

@@ -8,7 +8,7 @@ import {
 } from '@/ui/components';
 import { openSite, type SitePage } from '@/ui/site';
 import { TOUCH, useTheme } from '@/ui/theme';
-import { useBack } from '@/ui/useBack';
+import { useBack } from '@/features/start/useBack';
 
 export interface PageProps {
   title: string;

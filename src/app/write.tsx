@@ -24,7 +24,7 @@ import {
 } from '@/ui/components';
 import { routes } from '@/ui/routes';
 import { useTheme } from '@/ui/theme';
-import { useBack } from '@/ui/useBack';
+import { useBack } from '@/features/start/useBack';
 import { useHardwareBack } from '@/ui/useHardwareBack';
 
 type Params = { to?: string; kind?: string; prompt?: string; draft?: string };

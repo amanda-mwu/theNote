@@ -10,7 +10,7 @@ import { LetterText } from '@/features/letters/LetterText';
 import { nameOf } from '@/features/letters/people';
 import { Banner, Button, EmptyState, EnvelopeOpening, FavoriteButton, Header, PutAway, Screen, Skeleton, Text, useToast } from '@/ui/components';
 import { routes } from '@/ui/routes';
-import { useBack } from '@/ui/useBack';
+import { useBack } from '@/features/start/useBack';
 import { useHardwareBack } from '@/ui/useHardwareBack';
 import { useTheme } from '@/ui/theme';
 import { useHaptic, useRun } from '@/ui/useRun';

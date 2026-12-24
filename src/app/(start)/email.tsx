@@ -6,7 +6,7 @@ import { useTask } from '@/features/settings/useTask';
 import { setStartFlow, useStartFlow } from '@/features/start/flow';
 import { Button, Header, Screen, Text, TextField } from '@/ui/components';
 import { routes } from '@/ui/routes';
-import { useBack } from '@/ui/useBack';
+import { useBack } from '@/features/start/useBack';
 
 /** For a new account (after the age question) and for signing in. */
 export default function Email() {

@@ -11,7 +11,7 @@ import { useTask } from '@/features/settings/useTask';
 import { useStartFlow } from '@/features/start/flow';
 import { Button, CodeInput, Header, Screen, Text, TextField, useToast } from '@/ui/components';
 import { routes } from '@/ui/routes';
-import { useBack } from '@/ui/useBack';
+import { useBack } from '@/features/start/useBack';
 
 export default function Code() {
   const email = useStartFlow((s) => s.email);

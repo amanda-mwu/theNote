@@ -7,7 +7,7 @@ import { Page, Problem } from '@/features/settings/parts';
 import { removeSharedFiles, shareRecoveryCode } from '@/features/settings/shareExport';
 import { useTask } from '@/features/settings/useTask';
 import { Banner, Button, Card, ConfirmDialog, Text } from '@/ui/components';
-import { useBack } from '@/ui/useBack';
+import { useBack } from '@/features/start/useBack';
 
 import { asLines, asSpoken, asWord, recoveryFile } from './code';
 

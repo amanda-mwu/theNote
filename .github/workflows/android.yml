@@ -44,6 +44,8 @@ jobs:
       MAESTRO_CLI_NO_ANALYTICS: 1
       MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: true
       MAESTRO_DRIVER_STARTUP_TIMEOUT: 120000
+    outputs:
+      report: ${{ steps.sent.outcome }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { persist-credentials: false }
@@ -139,14 +141,16 @@ jobs:
         if: always()
         run: node tools/ios/report.mjs results report
       # Only the cleaned report. The raw results hold sign-in codes.
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - id: sent
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: report, path: report, retention-days: 7 }
 
   # Apart from the build: no package of the build ever runs with a token that may write.
   publish:
     needs: emulator
-    if: ${{ !github.event.repository.private && !cancelled() }}
+    # Only when there is a report: GitHub sometimes has no machine to give.
+    if: ${{ !github.event.repository.private && !cancelled() && needs.emulator.outputs.report == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

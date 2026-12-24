@@ -15,7 +15,7 @@ import { Page, Points, Problem, Rows, SiteRow, WaitingPage } from '@/features/se
 import { useTask } from '@/features/settings/useTask';
 import { Banner, Button, Card, EmptyState, Text, TextField } from '@/ui/components';
 import { routes } from '@/ui/routes';
-import { useBack } from '@/ui/useBack';
+import { useBack } from '@/features/start/useBack';
 
 const TITLE = 'Set up for a child';
 /** `code` is null when this child had joined before: then nothing has to be typed. */

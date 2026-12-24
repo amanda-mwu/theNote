@@ -33,7 +33,7 @@ jobs:
   simulator:
     if: ${{ !github.event.repository.private }}
     runs-on: macos-26
-    timeout-minutes: 90
+    timeout-minutes: 125
     env:
       APP_VARIANT: preview
       EXPO_PUBLIC_VARIANT: preview
@@ -44,6 +44,8 @@ jobs:
       MAESTRO_CLI_NO_ANALYTICS: 1
       MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: true
       MAESTRO_DRIVER_STARTUP_TIMEOUT: 240000
+    outputs:
+      report: ${{ steps.sent.outcome }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { persist-credentials: false }
@@ -131,15 +133,16 @@ jobs:
         if: always()
         run: bash tools/ios/backend.sh stop
       # Only the cleaned report. The raw results hold sign-in codes.
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - id: sent
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: report, path: report, retention-days: 7 }
 
   # Apart from the build, on a Linux machine: no package of the build ever runs with a token that may write.
   publish:
     needs: simulator
-    # `cancelled` also when GitHub had no Mac to give: then there is no report.
-    if: ${{ !github.event.repository.private && !cancelled() && needs.simulator.result != 'cancelled' }}
+    # Only when there is a report: GitHub sometimes has no machine to give.
+    if: ${{ !github.event.repository.private && !cancelled() && needs.simulator.outputs.report == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

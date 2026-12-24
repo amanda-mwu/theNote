@@ -13,7 +13,7 @@ import { Page, Points, Problem, Rows, Section, WaitingPage } from '@/features/se
 import { useTask } from '@/features/settings/useTask';
 import { Banner, Button, Chip, EmptyState, SwitchRow, Text, TextArea, useAnnounce } from '@/ui/components';
 import { routes } from '@/ui/routes';
-import { useBack } from '@/ui/useBack';
+import { useBack } from '@/features/start/useBack';
 
 const TITLE = 'Report';
 const THANKS = 'Thank you for telling us';

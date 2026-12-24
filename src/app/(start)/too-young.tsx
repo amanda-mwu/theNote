@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 
 import { EmptyState, Header, Screen } from '@/ui/components';
 import { routes } from '@/ui/routes';
-import { useBack } from '@/ui/useBack';
+import { useBack } from '@/features/start/useBack';
 
 export default function TooYoung() {
   const router = useRouter();

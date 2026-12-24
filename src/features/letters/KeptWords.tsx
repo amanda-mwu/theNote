@@ -7,7 +7,7 @@ import type { StationeryId } from '@/domain/catalog';
 import { newDraftId } from '@/features/write/compose';
 import { Banner, Button, ConfirmDialog, Header, Screen, Text, useToast } from '@/ui/components';
 import { routes } from '@/ui/routes';
-import { useBack } from '@/ui/useBack';
+import { useBack } from '@/features/start/useBack';
 import { useRun } from '@/ui/useRun';
 
 import { LetterText } from './LetterText';

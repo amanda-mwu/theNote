@@ -5,19 +5,21 @@ import { join } from 'node:path';
  * Up to Android 10 a scroll area without this setting uses the first tap to put away the keyboard, even one that is
  * already gone, for as long as a text field has the focus. The button under the finger never hears of it.
  */
-const SCROLLING = /<(?:Animated\.)?(?:ScrollView|FlatList|SectionList)\s/g;
+const SCROLLING = /<(?:Animated\.)?(?:ScrollView|FlatList|SectionList)[\s>]/g;
 const src = join(__dirname, '..', '..', '..', 'src');
 const files = (readdirSync(src, { recursive: true }) as string[]).filter((f) => f.endsWith('.tsx'));
 
-/** The opening tag: up to the first `>` outside braces. */
+/** The attributes of a tag. Not what stands in braces: a list can hold another one there, which says nothing about the list itself. */
 function tagAt(text: string, start: number) {
   let depth = 0;
+  let own = '';
   for (let i = start; i < text.length; i++) {
     if (text[i] === '{') depth++;
     else if (text[i] === '}') depth--;
-    else if (text[i] === '>' && depth === 0) return text.slice(start, i + 1);
+    else if (depth === 0) own += text[i];
+    if (text[i] === '>' && depth === 0) break;
   }
-  return text.slice(start);
+  return own;
 }
 
 test('every scroll area leaves the first tap to the button under it', () => {

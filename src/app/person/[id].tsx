@@ -11,7 +11,7 @@ import { Page, Rows, Section, WaitingPage } from '@/features/settings/parts';
 import { Avatar, Banner, Button, EmptyState, ListRow, Text, useToast } from '@/ui/components';
 import { routes } from '@/ui/routes';
 import { useTheme } from '@/ui/theme';
-import { useBack } from '@/ui/useBack';
+import { useBack } from '@/features/start/useBack';
 import { useRun } from '@/ui/useRun';
 
 /** `id` is the other person's user id. */
