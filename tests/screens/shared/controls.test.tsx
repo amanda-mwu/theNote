@@ -16,6 +16,8 @@ import {
 } from '@/ui/components';
 import { ThemeProvider } from '@/ui/theme';
 
+import { show as showInApp } from '../people/render';
+
 const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, right: 0, bottom: 0, left: 0 } };
 const show = (element: ReactElement) => render(
   <SafeAreaProvider initialMetrics={metrics}>
@@ -224,6 +226,6 @@ describe('iPhones are told what Android reads out by itself', () => {
 });
 
 it.each([['a list', <EnvelopeListSkeleton key="l" />], ['a page', <WaitingPage key="w" title="Account" />]])('the placeholder of %s says "Loading" once', async (_name, element) => {
-  await show(element);
+  await showInApp(element); // the page's way back asks for the account
   expect(screen.getAllByRole('progressbar', { name: 'Loading' })).toHaveLength(1);
 });
