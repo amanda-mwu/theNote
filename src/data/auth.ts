@@ -332,8 +332,10 @@ export function createAuth(client: AppClient, storage: KeyValue, { reviewEmail =
       // Not with the library's own sign-out: it may renew the token first, for half a minute, and then ends whatever session is there by then.
       const ended = await stored.run(async () => {
         const raw = await storage.get(SESSION_KEY).catch(() => null);
-        // Also when nothing can be read: parts of it may be left. The second try is for a storage that was busy.
-        await storage.remove(SESSION_KEY).catch(() => storage.remove(SESSION_KEY));
+        // Also when nothing can be read: parts of it may be left. Twice, for a storage that was busy, and for a renewed token that the
+        // library was just about to store: its write comes between the two.
+        await storage.remove(SESSION_KEY).catch(() => undefined);
+        await storage.remove(SESSION_KEY);
         return raw;
       });
       if (ended !== null) void revoke(ended).catch(() => undefined);

@@ -37,6 +37,8 @@ function phone() {
   const network: { answer: Answer } = { answer: () => null };
   /** The write that ends the app, or fails. */
   const at = { writes: 0, end: Infinity, fail: Infinity };
+  /** Milliseconds that every access to the key store takes. */
+  const slow = { ms: 0 };
   let serial = 0;
 
   const issue = (id: string, seconds = 3600) => {
@@ -77,10 +79,14 @@ function phone() {
         return never();
       }
       if (at.writes === at.fail) throw new Error('key store busy');
+      if (slow.ms) await tick(slow.ms);
       return write(...values);
     };
     const keys: KeyValue = {
-      get: (key) => (dead ? never() : t.keys.get(key)),
+      get: async (key) => {
+        if (slow.ms) await tick(slow.ms);
+        return dead ? never() : t.keys.get(key);
+      },
       set: written((key: string, value: string) => t.keys.set(key, value)), remove: written((key: string) => t.keys.remove(key)),
     };
     const files: DatabaseFiles = { open: (name, key) => t.files.open(name, key), remove: written((name: string) => t.files.remove(name)) };
@@ -110,7 +116,7 @@ function phone() {
     if (expired) await store.set(SESSION, JSON.stringify(issue(ANA, -100)));
     return app;
   };
-  return { ...t, at, network, ended, launch, begin, signedInAs };
+  return { ...t, at, slow, network, ended, launch, begin, signedInAs };
 }
 
 describe.each([['a fresh', false], ['an expired', true]])('with %s token', (_, expired) => {
@@ -175,6 +181,25 @@ describe.each(['ana', 'ben'])('%s signs in while the server is still being told'
     expect(again.shows()).toBe(`ready ${name}`);
   });
 });
+
+it('a token renewed at the very moment of signing out brings nobody back', async () => {
+  const back: number[] = [];
+  let renewed = 0;
+  for (let ms = 0; ms <= 60; ms += 4) {
+    const t = phone();
+    const app = await t.begin();
+    t.slow.ms = 2;
+    const renewal = app.auth.refresh().then((done) => { if (done) renewed++; }, () => undefined);
+    await tick(ms);
+    await app.runtime.leave();
+    await renewal;
+    await tick(20);
+    if (await t.signedInAs()) back.push(ms);
+    app.end();
+  }
+  expect(back).toEqual([]);
+  expect(renewed).toBeGreaterThan(0); // some were in time, so the moment in between was among them
+}, 60_000);
 
 describe('a change of address whose answer comes late', () => {
   const change = { newEmail: 'new@example.test', oldCode: '11111111', newCode: '22222222' };
