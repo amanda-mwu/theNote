@@ -9,6 +9,7 @@ import { useTask } from '@/features/settings/useTask';
 import { Appeal } from '@/features/start/Appeal';
 import { Guardians } from '@/features/start/Guardians';
 import { UpdateNotice } from '@/features/start/UpdateNeeded';
+import { signOut } from '@/features/start/signOut';
 import { Button, EmptyState, Header, ListRow, Screen, SectionHeader, Text, useAnnounce } from '@/ui/components';
 import { useHardwareBack } from '@/ui/useHardwareBack';
 import { useRun } from '@/ui/useRun';
@@ -35,7 +36,7 @@ export default function Permission() {
     return inside;
   });
   const offered = enrollments.length > 0;
-  const signOut = () => void run(actions.signOut);
+  const leave = () => void run(signOut);
   const notYet = checked && !offered ? 'Permission isn’t there yet.' : undefined;
   useAnnounce(notYet);
   const check = () =>
@@ -52,7 +53,7 @@ export default function Permission() {
       <Screen header={<Header title="Is it really them?" onBack={back} />}>
         <GuardianCode
           key={wrong} guardian={guardian} wrong={wrong} busy={busy || accepting.busy} error={accepting.error} confirmLabel="Open my account"
-          onStop={signOut}
+          onStop={leave}
           onSubmit={(code) =>
             void accepting.run(
               () => actions.acceptGuardian(guardian.enrollment_id, code),
@@ -74,7 +75,7 @@ export default function Permission() {
         <>
           <Text tone="muted">Your account opens again once you’ve said who your parent or guardian is.</Text>
           <Guardians
-            offers={enrollments} busy={busy} onStop={signOut}
+            offers={enrollments} busy={busy} onStop={leave}
             onAccept={(offer) => {
               setWrong(0);
               setChosen(offer.enrollment_id);
@@ -87,7 +88,7 @@ export default function Permission() {
           title="A parent or guardian needs to say yes"
           message="Your account is resting until they do. They can give permission under “Family” in their own settings. If they changed their mind, please talk with them."
           action={{ label: 'Check again', onPress: () => void check(), loading: busy }}
-          secondaryAction={{ label: 'Sign out', onPress: signOut }}
+          secondaryAction={{ label: 'Sign out', onPress: leave }}
         />
       )}
       {notYet ? <Text tone="muted" align="center" accessibilityLiveRegion="polite">{notYet}</Text> : null}

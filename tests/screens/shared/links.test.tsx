@@ -31,8 +31,8 @@ const pages = {
   _layout: RootLayout, '(start)/_layout': StartLayout, '(tabs)/_layout': () => <Slot />,
   ...Object.fromEntries(names.map((name) => [name, page(name)])),
 };
-/** Open to everyone: the way in, help and an invitation. */
-const own = names.filter((name) => !name.startsWith('(start)/') && name !== 'help' && name !== 'invite/[code]');
+/** Open to everyone: the way in, help, an invitation and the page for a link that leads nowhere. */
+const own = names.filter((name) => !name.startsWith('(start)/') && !['help', 'invite/[code]', '+not-found'].includes(name));
 const link = (name: string) =>
   `/${name.replace(/\([a-z]+\)\//, '').replace(/(^|\/)index$/, '').replace('[id]', '11111111-1111-4111-8111-111111111111')}` as Href;
 const open = () => screen.queryAllByText(/^page /, { includeHiddenElements: true })

@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { actions, useDrafts, useOutbox } from '@/data';
+import { useDrafts, useOutbox } from '@/data';
 import { isUnsent } from '@/features/letters/UnsentItem';
 import { ConfirmDialog, ListRow } from '@/ui/components';
 
 import { Problem } from './parts';
 import { useTask } from './useTask';
+import { signOut } from '@/features/start/signOut';
 
 /** What only exists on this device, in words; null when nothing would be lost. */
 export function lostWords(unsent: number, drafts: number): string | null {
@@ -16,9 +17,6 @@ export function lostWords(unsent: number, drafts: number): string | null {
   ].filter(Boolean);
   return parts.length === 0 ? null : `On this device you have ${parts.join(' and ')}. Signing out deletes them for good.`;
 }
-
-/** Signing out takes this page away at once. The second half of a double tap has to end before that: see usePresence. */
-const TAP_ENDS_AFTER = 300;
 
 export function SignOutRow() {
   const [asking, setAsking] = useState(false);
@@ -41,10 +39,7 @@ export function SignOutRow() {
         tone={lost ? 'danger' : 'default'}
         loading={busy}
         onCancel={() => setAsking(false)}
-        onConfirm={() => run(async () => {
-          await new Promise((done) => { setTimeout(done, TAP_ENDS_AFTER); });
-          await actions.signOut();
-        })}
+        onConfirm={() => run(signOut)}
       >
         <Problem message={error} />
       </ConfirmDialog>

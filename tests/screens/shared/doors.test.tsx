@@ -5,6 +5,7 @@ import { Text } from 'react-native';
 import { create } from 'zustand';
 
 import StartLayout from '@/app/(start)/_layout';
+import NotFound from '@/app/+not-found';
 import RootLayout from '@/app/_layout';
 import { setStartFlow } from '@/features/start/flow';
 import { useBack } from '@/features/start/useBack';
@@ -38,7 +39,7 @@ const pages = {
     ['(tabs)/index', 'help', 'invite/[code]', 'settings/index', 'add-person', '(start)/welcome', '(start)/code', '(start)/profile', '(start)/permission',
       '(start)/paused', '(start)/first-steps', '(start)/terms'].map((name) => [name, page(name)]),
   ),
-  help: pageWithBack('help'), 'invite/[code]': pageWithBack('invite/[code]'),
+  help: pageWithBack('help'), 'invite/[code]': pageWithBack('invite/[code]'), '+not-found': NotFound,
 };
 const become = (next: Partial<Shown>) => act(async () => mockSession.setState(next));
 const only = (name: string) => expect(screen.getByText(/^page /).props.children).toBe(`page ${name}`);
@@ -111,4 +112,15 @@ describe.each([['help', '/help'], ['invite/[code]', '/invite/abc']])('back from 
     if (screen.queryByText(`page ${name}`)) await fireEvent.press(screen.getByText(`page ${name}`));
     only('(start)/terms');
   });
+});
+
+it('a link that leads nowhere says so in our words and leads back', async () => {
+  for (const [state, page] of [['signedOut', '(start)/welcome'], ['ready', '(tabs)/index']] as const) {
+    mockSession.setState({ state });
+    const { unmount } = await renderRouter(pages, { initialUrl: '/from/an/older/version' });
+    expect(screen.getByText('This link doesn’t lead anywhere in the app.')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Go back' }));
+    only(page);
+    await unmount();
+  }
 });

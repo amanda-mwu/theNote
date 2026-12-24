@@ -2,6 +2,7 @@ import { View } from 'react-native';
 
 import { BrandMark } from '@/art';
 import { actions, useSession } from '@/data';
+import { signOut } from './signOut';
 import { ERROR_TEXT } from '@/domain/errors';
 import { Button, ErrorState, Screen } from '@/ui/components';
 import { useRun } from '@/ui/useRun';
@@ -27,7 +28,7 @@ export function Opening() {
         message={offline ? 'The Note needs a connection the first time it opens on this device.' : ERROR_TEXT[error]}
         offline={offline} retrying={busy} onRetry={() => void run(actions.refreshSession)}
       />
-      {userId ? <Button variant="quiet" label="Sign out" disabled={busy} onPress={() => void run(actions.signOut)} /> : null}
+      {userId ? <Button variant="quiet" label="Sign out" disabled={busy} onPress={() => void run(signOut)} /> : null}
     </Screen>
   );
 }

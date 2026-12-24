@@ -14,6 +14,7 @@ import { useTask } from '@/features/settings/useTask';
 import { BirthMonth, birthMonthText, NO_BIRTH_MONTH } from '@/features/start/BirthMonth';
 import { setStartFlow } from '@/features/start/flow';
 import { Guardians, type Offer } from '@/features/start/Guardians';
+import { signOut } from '@/features/start/signOut';
 import { AvatarPicker, Button, Header, IconButton, Screen, StationeryPicker, Text, TextField } from '@/ui/components';
 import { routes } from '@/ui/routes';
 import { useRun } from '@/ui/useRun';
@@ -28,7 +29,7 @@ export default function Profile() {
   if (enrollments.length > 0 && !agreed) {
     return (
       <Screen header={<Header title="Who looks after you?" />}>
-        <Guardians offers={enrollments} busy={busy} onAccept={setGuardian} onStop={() => void run(actions.signOut)} />
+        <Guardians offers={enrollments} busy={busy} onAccept={setGuardian} onStop={() => void run(signOut)} />
       </Screen>
     );
   }
@@ -86,7 +87,7 @@ function AboutYou({ guardian, onBack }: { guardian: Offer | undefined; onBack: (
     return (
       <Screen header={<Header title="Is it really them?" onBack={onBack} />}>
         <GuardianCode
-          key={wrong} guardian={guardian} wrong={wrong} busy={busy} confirmLabel="Continue" onStop={() => void run(actions.signOut)}
+          key={wrong} guardian={guardian} wrong={wrong} busy={busy} confirmLabel="Continue" onStop={() => void run(signOut)}
           onSubmit={(typed) => {
             setCode(typed);
             if (checked) create(typed); // filled in before, only the code was wrong

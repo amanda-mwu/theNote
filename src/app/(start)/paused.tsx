@@ -4,6 +4,7 @@ import { Rows, Section, SiteRow } from '@/features/settings/parts';
 import { Appeal } from '@/features/start/Appeal';
 import { useOwnData } from '@/features/start/ownData';
 import { UpdateNotice } from '@/features/start/UpdateNeeded';
+import { signOut } from '@/features/start/signOut';
 import { Button, Header, ListRow, Screen, Text } from '@/ui/components';
 import { useRun } from '@/ui/useRun';
 
@@ -32,7 +33,7 @@ export default function Paused() {
         </Rows>
       </Section>
       <ReleaseSection items={children} />
-      <Button variant="quiet" label="Sign out" loading={busy} onPress={() => void run(actions.signOut)} />
+      <Button variant="quiet" label="Sign out" loading={busy} onPress={() => void run(signOut)} />
       <Text variant="caption" tone="muted" align="center">Signed in as {email}</Text>
     </Screen>
   );

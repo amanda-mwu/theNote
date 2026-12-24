@@ -2,6 +2,7 @@ import { actions } from '@/data';
 import { Problem, Rows, SiteRow } from '@/features/settings/parts';
 import { useTask } from '@/features/settings/useTask';
 import { useOwnData } from '@/features/start/ownData';
+import { signOut } from '@/features/start/signOut';
 import { Button, Header, Screen, Text } from '@/ui/components';
 
 /** The terms changed since this person agreed to them. */
@@ -27,7 +28,7 @@ export default function Terms() {
       </Rows>
       <Text tone="muted">If you’d rather not agree, you can take your data with you.</Text>
       <Rows>{rows}</Rows>
-      <Button variant="quiet" label="Sign out" disabled={busy} onPress={() => void run(actions.signOut)} />
+      <Button variant="quiet" label="Sign out" disabled={busy} onPress={() => void run(signOut)} />
       <Text variant="caption" tone="muted" align="center">
         Signing out removes drafts and unsent letters from this device.
       </Text>

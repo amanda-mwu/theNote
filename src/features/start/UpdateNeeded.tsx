@@ -1,4 +1,5 @@
 import { actions, useSession, type SessionState } from '@/data';
+import { signOut } from './signOut';
 import { Banner, Button, EmptyState, Screen } from '@/ui/components';
 import { useRun } from '@/ui/useRun';
 
@@ -32,7 +33,7 @@ export function UpdateNeeded() {
         illustration="ownTime" title={UPDATE_TITLE} message={`${UPDATE_TEXT} Your account and letters stay as they are.`}
         action={{ label: 'Check again', loading: busy, onPress: () => void run(actions.refreshSession) }}
       />
-      <Button variant="quiet" label="Sign out" disabled={busy} onPress={() => void run(actions.signOut)} />
+      <Button variant="quiet" label="Sign out" disabled={busy} onPress={() => void run(signOut)} />
     </Screen>
   );
 }

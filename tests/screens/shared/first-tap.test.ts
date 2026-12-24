@@ -30,3 +30,11 @@ test('every scroll area leaves the first tap to the button under it', () => {
   expect(tags.length).toBeGreaterThanOrEqual(9);
   expect(tags.filter(({ tag }) => !tag.includes('keyboardShouldPersistTaps="handled"'))).toEqual([]);
 });
+
+/** Signing out takes the page away at once, so every such button waits for the end of a double tap. */
+test('every "Sign out" goes through the one that waits', () => {
+  const own = join('features', 'start', 'signOut.ts');
+  const all = (readdirSync(src, { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f) && f !== own);
+  expect(all.filter((file) => readFileSync(join(src, file), 'utf8').includes('actions.signOut'))).toEqual([]);
+  expect(readFileSync(join(src, own), 'utf8')).toContain('actions.signOut');
+});

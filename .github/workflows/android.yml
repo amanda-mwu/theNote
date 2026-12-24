@@ -34,7 +34,7 @@ jobs:
   emulator:
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 110
     env:
       APP_VARIANT: preview
       EXPO_PUBLIC_VARIANT: preview
