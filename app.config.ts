@@ -150,7 +150,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   plugins: [
     './plugins/private-recents.js',
     ...(pilotCa === null ? [] : [['./plugins/pilot-ca.js', { certificate: pilotCa }] as [string, { certificate: string }]]),
-    ['expo-router', { root: './src/app' }],
+    ['expo-router', { root: './src/app', sitemap: false }],
     ['expo-sqlite', { useSQLCipher: true, enableFTS: false }],
     // Biometrics are not used, so no Face ID text is added.
     ['expo-secure-store', { configureAndroidBackup: false, faceIDPermission: false }],

@@ -1,4 +1,4 @@
-// The front door of the iPhone journeys' server, with the same rules as tools/pilot/gateway.conf: only what the app uses is there.
+// The front door of the iPhone journeys' server: like tools/pilot/gateway.conf, only what the app uses is there. It is thrown away after each run.
 // A second port is for the journeys alone: it closes and opens the door (the simulator has no flight mode) and lets the second person act.
 import { Buffer } from 'node:buffer';
 import { createHmac } from 'node:crypto';
