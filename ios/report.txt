@@ -1,16 +1,8 @@
 == Run
-commit 5cef534a39, run 51578906229, 2026-12-24T12:28:44.963Z
+commit 943182aa41, run 51588577184, 2026-12-24T13:10:47.623Z
 
 == Steps (seconds)
-simulator-ready	passed	53
-journeys	passed	538
-storage-of-ada	passed	3
-names-on-home	passed	75
-names-on-letter	passed	81
-names-on-write	passed	78
-other-person	passed	95
-storage-of-ben	passed	2
-storage-leftovers	passed	12
+store-pictures	passed	943
 
 == Versions
 ProductName:		macOS
@@ -19,65 +11,11 @@ BuildVersion:		25G342
 Xcode 26.6
 Build version 17F113
 v24.24.0
-iPhone 17 Pro iOS-26-4
-The simulator started in 340 s
+iPhone 17 Pro Max iOS-26-4
+The simulator started in 117 s
 
 == Journeys
-passed  1-begin  170.989
-passed  2-write  81.547
-passed  3-read  43.248
-passed  4-question  72.305
-passed  5-offline  134.033
-passed  6-other-person  71.307
-passed  home  18.448
-passed  letter  25.47
-passed  write  26.173
-
-== storage-leftovers
-dev.thenote.app.preview: 88156
-Nothing of the older version is left.
-
-== storage-of-ada
-Documents/SQLite/note-….db: 4096 bytes, 7.958 bits per byte, begins 715cb2702cd485d9
-its side file: 531512 bytes, 7.999 bits per byte
-sqlite3 says: Parse error in 3rd command line argument: file is not a database (26)
-  .com.apple.mobile_container_manager.metadata.plist
-  Documents/installed
-  Documents/SQLite/note-….db
-  Documents/SQLite/note-….db-shm
-  Documents/SQLite/note-….db-wal
-  Library/Preferences/dev.thenote.app.preview.plist
-  Library/HTTPStorages/dev.thenote.app.preview/httpstorages.sqlite
-  Library/HTTPStorages/dev.thenote.app.preview/httpstorages.sqlite-shm
-  Library/HTTPStorages/dev.thenote.app.preview/httpstorages.sqlite-wal
-  Library/Saved Application State/dev.thenote.app.preview.savedState/KnownSceneSessions/data.data
-  Library/SplashBoard/Snapshots/dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
-  Library/SplashBoard/Snapshots/dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
-  Library/SplashBoard/Snapshots/dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
-  Library/SplashBoard/Snapshots/dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
-14 files searched, 692 KB
-The letters on this phone cannot be read without its key.
-
-== storage-of-ben
-Documents/SQLite/note-….db: 4096 bytes, 7.948 bits per byte, begins 0e35e2882eab4c9d
-its side file: 135992 bytes, 7.998 bits per byte
-sqlite3 says: Parse error in 3rd command line argument: file is not a database (26)
-  .com.apple.mobile_container_manager.metadata.plist
-  Documents/installed
-  Documents/SQLite/note-….db
-  Documents/SQLite/note-….db-shm
-  Documents/SQLite/note-….db-wal
-  Library/Preferences/dev.thenote.app.preview.plist
-  Library/HTTPStorages/dev.thenote.app.preview/httpstorages.sqlite
-  Library/HTTPStorages/dev.thenote.app.preview/httpstorages.sqlite-shm
-  Library/HTTPStorages/dev.thenote.app.preview/httpstorages.sqlite-wal
-  Library/Saved Application State/dev.thenote.app.preview.savedState/KnownSceneSessions/data.data
-  Library/SplashBoard/Snapshots/dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
-  Library/SplashBoard/Snapshots/dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
-  Library/SplashBoard/Snapshots/dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
-  Library/SplashBoard/Snapshots/dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
-14 files searched, 321 KB
-The letters on this phone cannot be read without its key.
+passed  store  481.012
 
 == backend
 backend: database
@@ -86,97 +24,4 @@ backend: sign-in service
 backend: server rules
 backend: letter service
 backend: ready: postgres (PostgreSQL) 17.12 (Homebrew), PostgREST 16.1, sign-in service 2.195.0, mailbox 1.30.2
-
-== Names on the screen "home", in order
-The Note (Preview) 402x874
-Stamp book 48x48
-Settings 48x48
-Good afternoon, Ada 276x32
-Good afternoon, Ada 276x32
-Dismiss 48x48
-Letters arrive without a sound 259x24
-Letters arrive without a sound 259x24
-If you like, your phone can say this once a day: “Your mailbox is here, if you feel like a look.” 259x63
-If you like, your phone can say this once a day: “Your mailbox is here, if you feel like a look.” 259x63
-Choose a time 105x48
-Sent 85x48
-Drafts 97x48
-Vertical scroll bar, 1 page = 0% 30x48
-Vertical scroll bar, 1 page = 0% 30x48
-A question from Ben, December 24 370x122
-Vertical scroll bar, 1 page = 0% 30x653
-Horizontal scroll bar, 1 page = 0% 402x30
-Vertical scroll bar, 1 page = 0% 30x653
-Horizontal scroll bar, 1 page = 0% 402x30
-Write 68x68
-Home [selected] 80x60
-Questions 80x60
-Archive 80x60
-People 81x60
-12:24 PM 45x20
-Cellular = No signal 19x12
-SSID, 3 of 3 Wi-Fi bars 17x12
-100% battery power = Not charging 27x13
-
-== Names on the screen "letter", in order
-The Note (Preview) 402x874
-Back 48x48
-From Ben 234x27
-From Ben 234x27
-Favorite = 0 48x48
-More 48x48
-December 24 234x21
-December 24 234x21
-Ben asks 262x22
-Ben asks 262x22
-What made you smile today 320x33
-What made you smile today 320x33
-You answered 320x21
-You answered 320x21
-A dog in a raincoat 320x30
-A dog in a raincoat 320x30
-Ada 320x34
-Ada 320x34
-Write a note of your own 222x48
-Put away 135x48
-Vertical scroll bar, 2 pages = 0% 30x666
-Horizontal scroll bar, 1 page = 0% 278x30
-Vertical scroll bar, 2 pages = 0% 30x666
-Horizontal scroll bar, 1 page = 0% 278x30
-12:25 PM 44x20
-Cellular = No signal 19x12
-SSID, 3 of 3 Wi-Fi bars 17x12
-100% battery power = Not charging 27x13
-
-== Names on the screen "write", in order
-The Note (Preview) 402x874
-Close 48x48
-Write 338x27
-Write 338x27
-Who is it for?, Choose 368x58
-Note or question 370x56
-Note = radio button, checked 179x48
-Question = radio button, unchecked 180x48
-Need an idea? 150x48
-Your note Something small is enough… 320x180
-Vertical scroll bar, 1 page = 0% 30x180
-Horizontal scroll bar, 1 page = 0% 320x30
-Paper 370x27
-Paper 370x27
-Stationery 402x172
-Meadow = radio button, checked 96x164
-Sunset = radio button, unchecked 96x164
-Midnight = radio button, unchecked 96x164
-Sunday Morning = radio button, unchecked 96x164
-Vertical scroll bar, 1 page = 0% 30x172
-Vertical scroll bar, 1 page = 0% 30x172
-Vertical scroll bar, 2 pages = 0% 30x655
-Horizontal scroll bar, 1 page = 0% 402x30
-Vertical scroll bar, 2 pages = 0% 30x655
-Horizontal scroll bar, 1 page = 0% 402x30
-Choose an envelope 370x54
-12:26 PM 45x20
-Cellular = No signal 19x12
-SSID, 3 of 3 Wi-Fi bars 17x12
-100% battery power = Not charging 27x13
 
