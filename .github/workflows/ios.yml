@@ -95,8 +95,9 @@ jobs:
           test -f "$app/PrivacyInfo.xcprivacy"
           test -f "$app/main.jsbundle"
           du -sh "$app"
+      # The first start of a new simulator moves its data for minutes, and how long depends on the Mac.
       - name: Simulator
-        timeout-minutes: 6
+        timeout-minutes: 18
         run: |
           read -r id name < <(xcrun simctl list devices available -j | node -e '
             const { devices } = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
@@ -104,7 +105,9 @@ jobs:
             console.log(phone.udid, phone.name, phone.system);')
           echo "ID=$id" >> "$GITHUB_ENV"
           echo "$name" | tee -a results/versions.txt
+          start=$SECONDS
           xcrun simctl boot "$id" && xcrun simctl bootstatus "$id" -b
+          echo "The simulator started in $((SECONDS - start)) s" | tee -a results/versions.txt
           # Without these a new simulator covers its keyboard with an introduction and changes words that are typed.
           xcrun simctl spawn "$id" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
           for name in KeyboardAutocorrection KeyboardPrediction KeyboardShowPredictionBar; do
