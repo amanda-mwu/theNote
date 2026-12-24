@@ -1,8 +1,8 @@
 == Run
-commit 943182aa41, run 51588577184, 2026-12-24T13:10:47.623Z
+commit 7db85a12c2, run 51621244339, 2026-12-24T17:29:39.527Z
 
 == Steps (seconds)
-store-pictures	passed	943
+store-pictures	passed	517
 
 == Versions
 ProductName:		macOS
@@ -12,10 +12,10 @@ Xcode 26.6
 Build version 17F113
 v24.24.0
 iPhone 17 Pro Max iOS-26-4
-The simulator started in 117 s
+The simulator started in 134 s
 
 == Journeys
-passed  store  481.012
+passed  store  304.775
 
 == backend
 backend: database
