@@ -5,5 +5,7 @@ appId: ${APP_ID}
 - tapOn: "Settings"
 - scrollUntilVisible: { element: "Sign out" }
 - tapOn: "Sign out"
+- extendedWaitUntil: { visible: "Stay signed in", timeout: 8000 } # the dialog is there
+- waitForAnimationToEnd: { timeout: 1500 }
 - tapOn: { text: "Sign out", index: 0 }
 - extendedWaitUntil: { visible: "I have an account", timeout: 15000 }

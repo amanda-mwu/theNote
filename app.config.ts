@@ -149,6 +149,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   web: { bundler: 'metro', output: 'single', favicon: image('favicon') },
   plugins: [
     './plugins/private-recents.js',
+    './plugins/no-reply-cache.js',
     ...(pilotCa === null ? [] : [['./plugins/pilot-ca.js', { certificate: pilotCa }] as [string, { certificate: string }]]),
     ['expo-router', { root: './src/app', sitemap: false }],
     ['expo-sqlite', { useSQLCipher: true, enableFTS: false }],
