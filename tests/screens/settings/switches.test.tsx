@@ -4,7 +4,7 @@ import { params } from '../letters/natives';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
 import { useState, type ReactElement } from 'react';
-import { AppState, Pressable, Text } from 'react-native';
+import { Appearance, AppState, Platform, Pressable, Text } from 'react-native';
 
 import Paused from '@/app/(start)/paused';
 import Permission from '@/app/(start)/permission';
@@ -47,8 +47,9 @@ jest.mock('@/data/platform/keychain', () => ({
 
 /** Stands where the navigator would show a screen. */
 let mockScreen: ReactElement;
+const mockStack = jest.fn((_: { screenOptions: { statusBarStyle?: string } }) => mockScreen);
 Object.assign(jest.requireMock<object>('expo-router'), {
-  Stack: Object.assign(() => mockScreen, { Screen: () => null, Protected: () => null }),
+  Stack: Object.assign((props: Parameters<typeof mockStack>[0]) => mockStack(props), { Screen: () => null, Protected: () => null }),
   ThemeProvider: ({ children }: { children: ReactElement }) => children,
   DarkTheme: { colors: {} }, DefaultTheme: { colors: {} },
 });
@@ -109,6 +110,24 @@ it('Theme changes the colors of the app', async () => {
   await fireEvent.press(screen.getByRole('radio', { name: 'Dark' }));
   await settle();
   expect(screen.getByTestId('look')).toHaveTextContent(darkColors.background, { exact: false });
+});
+
+it('An iPhone is told of the chosen theme, for its keyboard and its clock', async () => {
+  const platform = jest.replaceProperty(Platform, 'OS', 'ios');
+  const told = jest.spyOn(Appearance, 'setColorScheme').mockImplementation(() => undefined);
+  const clock = () => mockStack.mock.lastCall?.[0].screenOptions.statusBarStyle;
+  try {
+    await open(<AppearanceScreen />);
+    expect([told.mock.lastCall, clock()]).toEqual([['auto'], 'dark']);
+    for (const [name, scheme, style] of [['Dark', 'dark', 'light'], ['Light', 'light', 'dark']] as const) {
+      await fireEvent.press(screen.getByRole('radio', { name }));
+      await settle();
+      expect([told.mock.lastCall, clock()]).toEqual([[scheme], style]);
+    }
+  } finally {
+    platform.restore();
+    told.mockRestore();
+  }
 });
 
 it.each([

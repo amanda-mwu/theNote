@@ -6,6 +6,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { useEffect, useMemo } from 'react';
+import { Appearance, Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { CaptchaGate, useAppStart, usePreferences, useSession } from '@/data';
@@ -25,6 +26,11 @@ export default function RootLayout() {
   useKeepInvite();
   useEffect(removeSharedFiles, []);
   const preferences = usePreferences();
+  const mode = preferences?.theme ?? 'system';
+  // An iPhone draws the keyboard and the clock above the app in the phone's own look unless it is told of another one.
+  useEffect(() => {
+    if (Platform.OS === 'ios') Appearance.setColorScheme(mode === 'system' ? 'auto' : mode);
+  }, [mode]);
   // If the fonts cannot be read the system font is used; the app must open anyway.
   const [loaded, fontError] = useFonts(fontMap);
   const ready = loaded || fontError !== null;
@@ -34,7 +40,7 @@ export default function RootLayout() {
   if (!ready) return null;
   return (
     <SafeAreaProvider>
-      <ThemeProvider mode={preferences?.theme ?? 'system'} reducedMotion={preferences?.animations === false}>
+      <ThemeProvider mode={mode} reducedMotion={preferences?.animations === false}>
         <ToastProvider bottomOffset={64}>
           <CaptchaGate>
             <Navigation />
@@ -85,6 +91,8 @@ function Navigation() {
           headerShown: false,
           contentStyle: { backgroundColor: colors.background },
           animation: reducedMotion ? 'fade' : 'default',
+          // On an iPhone the screens decide about the clock and pass over <StatusBar>.
+          ...(Platform.OS === 'ios' && { statusBarStyle: isDark ? 'light' : 'dark' }),
         }}
       >
         <Stack.Protected guard={open}>

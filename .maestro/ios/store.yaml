@@ -1,4 +1,4 @@
-# The six pictures of docs/STORE_LISTING.md on an iPhone, and the icon on the home screen. Played by tools/ios/store.sh with freshly seeded people.
+# The six pictures of docs/STORE_LISTING.md on an iPhone, the dark keyboard, and the icon on the home screen. Played by tools/ios/store.sh with freshly seeded people.
 appId: ${APP_ID}
 name: store
 ---
@@ -65,9 +65,14 @@ name: store
 - extendedWaitUntil: { visible: "\\d+ giving days? so far", timeout: 10000 }
 - waitForAnimationToEnd: { timeout: 2000 }
 - takeScreenshot: { path: "shots/store-5-stamps" }
+- tapOn: "Back"
+- tapOn: "Write"
+- tapOn: "Who is it for\\?, Choose"
+- tapOn: "Theo"
+- extendedWaitUntil: { visible: "For Theo, Change", timeout: 10000 }
+- tapOn: "Your note.*"
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: { path: "shots/store-7-dark-keyboard" }
 - pressKey: Home
-- waitForAnimationToEnd: { timeout: 3000 }
-- takeScreenshot: { path: "shots/store-7-home" }
-- swipe: { direction: LEFT }
 - waitForAnimationToEnd: { timeout: 3000 }
 - takeScreenshot: { path: "shots/store-8-home" }
