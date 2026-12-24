@@ -61,6 +61,11 @@ export interface AuthPort {
   finishRecovery(recovery: Recovery): Promise<Recovered>;
   /** Asks for a new access token; false when the server refuses the session. */
   refresh(): Promise<boolean>;
+  /**
+   * Call before anything else when an account is left. From then on `current` answers null, even if the app is ended before `signOut`
+   * is done. The next launch then finds nobody signed in and calls `signOut` again.
+   */
+  markLeaving(userId: string): Promise<void>;
   /** Ends the session on this device even without a connection, and on the server when possible. */
   signOut(): Promise<void>;
   /** Keeps the token fresh only while the app is in use. */
@@ -70,6 +75,8 @@ export interface AuthPort {
 }
 
 export const SESSION_KEY = 'thenote.session';
+/** The account that is being signed out. */
+const LEAVING_KEY = 'thenote.leaving';
 
 /** Seconds to wait before offering "send a new code". The server enforces a similar pause. */
 export const RESEND_SECONDS = 60;
@@ -167,7 +174,8 @@ export function createAuth(client: AppClient, storage: KeyValue, { reviewEmail =
     return { user, othersSignedOut: (await signOutOthers()) || (await signOutOthers()) };
   }
 
-  async function current(): Promise<AuthUser | null> {
+  /** Whose session is on this device, also while it is being signed out. */
+  async function stored(): Promise<AuthUser | null> {
     // Read directly: `getSession` reports "no session" when an expired token cannot be refreshed
     // offline, which must not look like being signed out.
     const raw = await storage.get(SESSION_KEY);
@@ -178,6 +186,11 @@ export function createAuth(client: AppClient, storage: KeyValue, { reviewEmail =
     } catch {
       return null;
     }
+  }
+
+  async function current(): Promise<AuthUser | null> {
+    const user = await stored();
+    return user && (await storage.get(LEAVING_KEY)) === user.id ? null : user;
   }
 
   return {
@@ -215,6 +228,8 @@ export function createAuth(client: AppClient, storage: KeyValue, { reviewEmail =
       }
       if (result.error) throw new AppError(codeVerifyError(result.error));
       if (!result.data.user) throw new AppError('unknown');
+      // A sign-out that is still going on, or was interrupted, does not concern this new session.
+      await storage.remove(LEAVING_KEY);
       return { id: result.data.user.id, email: result.data.user.email ?? '' };
     },
 
@@ -296,12 +311,18 @@ export function createAuth(client: AppClient, storage: KeyValue, { reviewEmail =
       throw new AppError('unknown');
     },
 
+    markLeaving: (userId) => storage.set(LEAVING_KEY, userId),
+
     async signOut() {
       const before = await storage.get(SESSION_KEY).catch(() => null);
-      // Removes the session here first and then tells the server, which may take a while.
+      // Removes the session here and then tells the server. Either may take a while: a token that is over is renewed first.
       await auth.signOut({ scope: 'local' }).catch(() => undefined);
-      // In case that failed. Someone else may have signed in meanwhile; leave their session alone.
-      if (before !== null && (await storage.get(SESSION_KEY)) === before) await storage.remove(SESSION_KEY);
+      // In case that failed, or the token was renewed just then. Somebody may have signed in meanwhile, which takes the mark away; leave
+      // their session alone.
+      const left = await storage.get(SESSION_KEY);
+      const leaving = await storage.get(LEAVING_KEY);
+      if (left !== null && (left === before || (await stored())?.id === leaving)) await storage.remove(SESSION_KEY);
+      if (leaving !== null) await storage.remove(LEAVING_KEY);
     },
 
     setActive(active) {

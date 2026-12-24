@@ -5,7 +5,7 @@ appId: ${APP_ID}
 - tapOn: "Settings"
 - scrollUntilVisible: { element: "Sign out" }
 # A message of up to nine seconds can lie over the button. Tapping it away would hit what is below if it goes by itself just then.
-- extendedWaitUntil: { notVisible: "Dismiss", timeout: 12000 }
+- extendedWaitUntil: { notVisible: "Dismiss|Undo", timeout: 12000 }
 - tapOn: "Sign out"
 - extendedWaitUntil: { visible: "Stay signed in", timeout: 8000 } # the dialog is there
 - waitForAnimationToEnd: { timeout: 1500 }

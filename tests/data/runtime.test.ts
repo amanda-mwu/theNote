@@ -61,6 +61,26 @@ describe('launch', () => {
     expect(again.store.getState().session.state).toBe('ready');
   });
 
+  it.each([['while letters are being deleted', 'vault'], ['while the session is being ended', 'auth']])(
+    'finishes a sign-out that was cut off %s', async (_, where) => {
+      const t = await signedIn();
+      const end = t.auth.signOut;
+      const remove = t.files.remove;
+      const never = () => new Promise<never>(() => undefined);
+      if (where === 'vault') t.files.remove = never;
+      else t.auth.signOut = never;
+      void t.runtime.leave();
+      await tick(20);
+      expect(t.auth.user).toEqual(ana); // the app is ended here
+      t.auth.signOut = end;
+      t.files.remove = remove;
+      const asked = t.server.calls.length;
+      const again = t.restart();
+      await again.start();
+      expect(again.store.getState().session).toMatchObject({ state: 'signedOut', userId: null });
+      expect([t.auth.user, t.files.files.size, t.server.calls.length]).toEqual([null, 0, asked]);
+    });
+
   it('after reinstalling forgets sessions and keys the system had kept', async () => {
     const t = await signedIn();
     t.first.launch = true;

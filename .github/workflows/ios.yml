@@ -35,7 +35,7 @@ jobs:
   simulator:
     if: ${{ !github.event.repository.private }}
     runs-on: macos-26
-    timeout-minutes: 125
+    timeout-minutes: 145
     env:
       APP_VARIANT: preview
       EXPO_PUBLIC_VARIANT: preview

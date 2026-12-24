@@ -108,7 +108,9 @@ knowledge. Only made-up people belong there. Stop it with `supabase stop` when y
   not live on in them. Start and status warn you when something is wrong with them. Details, and how to bring one back: [RECOVERY.md](RECOVERY.md).
   - Do once: `node scripts/auto-backup.mjs key save E:\the-note-key.txt` (a USB stick). Without this copy no backup can be opened when the computer is lost.
   - Better: `node scripts/auto-backup.mjs schedule on` makes one every day the server runs, `… offsite "F:\Backups"` also copies them to another disk.
-- **A pilot from before the encryption** changes over at its next start. Accounts and letters stay; make the app again and install it over the old one.
+- **A pilot from before the encryption** changes over at its next start. Accounts and letters stay; make the app again.
+  On a phone that had a test app from before 24 December 2026: open it once at home so that waiting letters go out, delete it, then install the new one. Android may
+  have kept a copy of your email address outside the encrypted database of the old app; only deleting it removes that for certain.
 - **When the server rules change:** new rule files are applied by themselves at the next start, after a backup. If a file that was already
   applied has been edited, or a new one belongs before one that was applied, the start stops and changes nothing. During a pilot, only add new files at
   the end of `supabase/migrations`.

@@ -277,19 +277,22 @@ export class FakeAuth implements AuthPort {
   readonly requests: { email: string; request: unknown }[] = [];
   private readonly listeners = new Set<(user: AuthUser | null) => void>();
   constructor(private readonly server: FakeServer) {}
-  current = async () => this.user;
+  leaving: string | null = null;
+  current = async () => (this.user?.id === this.leaving ? null : this.user);
   subscribe(listener: (user: AuthUser | null) => void) {
     this.listeners.add(listener);
     return () => void this.listeners.delete(listener);
   }
   signIn(user: AuthUser) {
     this.user = user;
+    this.leaving = null;
     this.sessionValid = true;
     for (const listener of this.listeners) listener(user);
   }
   requestCode = async (email: string, request: unknown) => void this.requests.push({ email, request });
   verifyCode = async (email: string): Promise<AuthUser> => {
     this.user = { id: email.startsWith('ben') ? BEN : ANA, email };
+    this.leaving = null;
     return this.user;
   };
   requestEmailChange = async (newEmail: string) => void this.requests.push({ email: newEmail, request: 'change' });
@@ -307,7 +310,8 @@ export class FakeAuth implements AuthPort {
     return { moved: true, codeSent: true };
   };
   refresh = async () => this.sessionValid;
-  signOut = async () => void (this.user = null);
+  markLeaving = async (userId: string) => void (this.leaving = userId);
+  signOut = async () => void (this.user = this.leaving = null);
   setActive = () => undefined;
   rpcFor(userId: string): Rpc {
     const rpc = this.server.rpcFor(userId);
@@ -335,9 +339,10 @@ export function makeRuntime(server = new FakeServer()) {
   const signal = { applies: null as boolean | null, shared: true, maxAge: null as number | null, reads: 0 };
   const first = { launch: false };
   let keyNumber = 0;
+  const vault = () => new Vault(keys, files, () => String(++keyNumber).padStart(64, '0'));
   const deps: RuntimeDeps = {
     auth,
-    vault: new Vault(keys, files, () => String(++keyNumber).padStart(64, '0')),
+    vault: vault(),
     deviceStore: keys,
     reminders,
     version: '1.4.0',
@@ -355,8 +360,9 @@ export function makeRuntime(server = new FakeServer()) {
     uuid,
     setTimer: () => () => undefined,
   };
-  const start = () => new Runtime(deps);
-  const runtime = start();
+  const runtime = new Runtime(deps);
+  /** Only what is stored survives, not what the ended app was in the middle of. */
+  const restart = () => new Runtime({ ...deps, vault: vault() });
   const state = () => runtime.store.getState();
-  return { server, auth, keys, files, reminders, signal, first, deps, runtime, state, restart: start };
+  return { server, auth, keys, files, reminders, signal, first, deps, runtime, state, restart };
 }

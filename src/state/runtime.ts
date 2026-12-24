@@ -277,7 +277,8 @@ export class Runtime {
       age: { band: s.age.band === 'too_young' || s.age.band === 'child' ? s.age.band : null, birthMonth: null },
     }));
     const steps = [
-      () => this.closeScope(),
+      // First of all, so that a sign-out interrupted from here on is finished at the next launch.
+      async () => void (await Promise.allSettled([user && this.deps.auth.markLeaving(user.id), this.closeScope()])),
       // By name first: this works even when the list of accounts cannot be read.
       async () => void (user && (await this.deps.vault.wipe(user.id))),
       () => this.deps.vault.wipeAllExcept(null),
