@@ -1,0 +1,23 @@
+== Run
+commit 0220d16080, run 51503134473, 2026-12-24T04:11:39.134Z
+
+== Steps (seconds)
+The run ended before the journeys began.
+
+== Versions
+ProductName:		macOS
+ProductVersion:		26.7.3
+BuildVersion:		25G342
+Xcode 26.6
+Build version 17F113
+v24.24.0
+iPhone 17 Pro iOS-26-4
+
+== backend
+backend: database
+backend: mailbox and front door
+backend: sign-in service
+backend: server rules
+backend: letter service
+backend: ready: postgres (PostgreSQL) 17.12 (Homebrew), PostgREST 16.1, sign-in service 2.195.0, mailbox 1.30.2
+
