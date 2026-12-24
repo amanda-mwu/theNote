@@ -61,6 +61,15 @@ describe('after the code from the email', () => {
     await become({ needsTerms: false });
     only('(tabs)/index');
   });
+  it('a new person gets the first steps, then the app', async () => {
+    setStartFlow({ welcoming: true });
+    await renderRouter(pages, { initialUrl: '/code' });
+    await become({ state: 'loading' });
+    await become({ state: 'ready' });
+    only('(start)/first-steps');
+    await act(async () => setStartFlow({ welcoming: false }));
+    only('(tabs)/index');
+  });
 });
 
 it('new terms also come first when the app is opened again, or changes under an open page', async () => {

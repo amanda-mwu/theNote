@@ -106,7 +106,6 @@ tags: [family]
 - extendedWaitUntil: { visible: "Do you know this person in real life\\?", timeout: 5000 }
 - tapOn: "Yes.*"
 - waitForAnimationToEnd: { timeout: 3000 }
-- tapOn: { text: "Home.*", index: 0 } # the upper one: the button bar of older phones has a Home of its own
 - runFlow: helpers/sign-out.yaml
 - runFlow: { file: helpers/sign-in.yaml, env: { EMAIL: "${output.parent}" } }
 - openLink: "thenote://family"
@@ -141,7 +140,6 @@ tags: [family]
 - extendedWaitUntil: { visible: "Put away\\. You’ll find it in the Archive\\.", timeout: 8000 }
 - tapOn: "Archive.*"
 - extendedWaitUntil: { visible: "A note from.*Imani.*${output.words}.*", timeout: 8000 }
-- tapOn: { text: "Home.*", index: 0 } # the upper one: the button bar of older phones has a Home of its own
 - runFlow: helpers/sign-out.yaml
 - runFlow: { file: helpers/sign-in.yaml, env: { EMAIL: "${output.parent}" } }
 - openLink: "thenote://family"

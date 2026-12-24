@@ -176,19 +176,19 @@ work that needs nobody else. Pilot: two invited adults with Android phones and a
 | Choose the person | Verified | [record] journey 02 | |
 | Choose paper, envelope, stamp, seal | Verified | [run] all four chosen and sent, `screens/letters/choices.test.tsx:25`; [record] `db/letters.test.mjs:15` | |
 | Preview | Verified | [run] `screens/letters/choices.test.tsx:25` | |
-| Save and edit a draft | Verified | [run] `data/hooks.test.tsx:261`, `screens/letters/write.test.tsx:76` | Saves by itself; there is no "Save draft" button |
-| Confirm person and content | Verified | [run] `screens/letters/write.test.tsx:41`; `write.tsx:173` | |
+| Save and edit a draft | Verified | [run] `data/hooks.test.tsx:261`, `screens/letters/write.test.tsx:90` | Saves by itself; there is no "Save draft" button |
+| Confirm person and content | Verified | [run] `screens/letters/write.test.tsx:41`; `write.tsx:144` | |
 | 1,500 characters | Verified | [run] `domain/domain.test.ts:36`; [record] `db/parity.test.mjs:89`; DECISIONS 23 | Counts code points: a family emoji counts as up to seven |
 | Emoji, several lines, other scripts | Verified | [run] `domain/domain.test.ts:41`, `data/search.test.ts:49,54` | |
 | Count only near the limit | Verified | [run] `domain/domain.test.ts:50` | |
-| An idea never replaces typed words | Verified | [run] `screens/letters/write.test.tsx:92` | |
+| An idea never replaces typed words | Verified | [run] `screens/letters/write.test.tsx:106` | |
 | Fold, put in envelope, seal, stamp | Verified | [run] every step in its order, `screens/letters/sealing.test.tsx:86` | |
 | "Tucked away for …" only after the server accepted | Verified | [run] `write.test.tsx:41-57`, `data/outbox.test.ts:23` | |
 | Shows an earned stamp | Verified | [run] `screens/settings/switches.test.tsx:135`; [record] `data/live.test.ts:184` | |
 | No double sending | Verified | [run] `write.test.tsx:41`, `data/outbox.test.ts:34-81`; [record] `db/concurrency.test.mjs:15` | |
-| Envelope opens, paper and text appear | Verified | [run] `screens/letters/letter.test.tsx:46`, `opening.test.tsx:63-131`; [record] journey 02 | |
+| Envelope opens, paper and text appear | Verified | [run] `screens/letters/letter.test.tsx:50`, `opening.test.tsx:63-131`; [record] journey 02 | |
 | Favourite | Verified | [record] journey 08; saving: [run] `data/outbox.test.ts:389-429` | |
-| Archive ("Put away") | Verified | [run] `screens/letters/letter.test.tsx:67-85`; [record] journey 08 | |
+| Archive ("Put away") | Verified | [run] `screens/letters/letter.test.tsx:71-89`; [record] journey 08 | |
 | Report the letter | Verified | [record] `db/safety.test.mjs:19`; `app/report.tsx` | |
 | No reply field; a separate "Write a note of your own" | Verified | [run] read: `app/letter/[id].tsx:180` is the only way on | |
 | Sender learns nothing | Verified | [run] `letter.test.tsx:33`; [record] `db/letters.test.mjs:102`, `promise.test.mjs:67` | |
@@ -197,14 +197,14 @@ work that needs nobody else. Pilot: two invited adults with Android phones and a
 
 | Requirement | Status | Evidence | What is missing |
 |---|---|---|---|
-| Person, paper, stamp, preview, draft, send | Verified | [record] journey 03; [run] `write.test.tsx:84` | |
+| Person, paper, stamp, preview, draft, send | Verified | [record] journey 03; [run] `write.test.tsx:98` | |
 | 400 characters | Verified | [run] `domain/domain.test.ts:45`; [record] `db/letters.test.mjs:28` | |
 | Received, sent, answered lists | Verified | [run] `screens/letters/finding.test.tsx:99`; [record] journey 09 | |
 | Kept for later | Verified | [record] journey 09, `db/letters.test.mjs:134`; `app/letter/[id].tsx:173` | The filter for it on Questions is not tapped |
 | Drafts | Verified | [run] only drafts of questions, `screens/letters/gentle.test.tsx:92` | |
 | Unfinished answer saved privately, continued later | Verified | [record] journey 03; [run] `kept-words.test.tsx:102` | |
 | Draft survives a lost question or another phone's answer | Verified | [run] `lost-words.test.tsx:69-82`, `outbox.test.ts:339-356` | |
-| Send the answer once | Verified | [run] `letter.test.tsx:121`, `outbox.test.ts:328`; [record] `db/letters.test.mjs:79` | |
+| Send the answer once | Verified | [run] `letter.test.tsx:125`, `outbox.test.ts:328`; [record] `db/letters.test.mjs:79` | |
 | Archive a question | Verified | [run] with "Undo", `screens/letters/finding.test.tsx:172` | |
 | "Take all the time you need." | Verified | [run] read: `app/letter/[id].tsx:167` | |
 | No waiting time, reminder, or hint for the sender | Verified | [record] `db/promise.test.mjs:67`; [run] `letter.test.tsx:33` | |
@@ -232,9 +232,9 @@ work that needs nobody else. Pilot: two invited adults with Android phones and a
 | Clear empty result | Verified | [run] `screens/letters/finding.test.tsx:126` | |
 | No search history | Verified | [run] read: the words live only in the screen's state, `archive.tsx:24` | |
 | Reopen | Verified | [run] `screens/letters/finding.test.tsx:140` | |
-| Restore | Verified | [run] `screens/letters/finding.test.tsx:164`; Undo, `letter.test.tsx:85` | |
+| Restore | Verified | [run] `screens/letters/finding.test.tsx:164`; Undo, `letter.test.tsx:89` | |
 | Add and remove favourite | Verified | [run] `outbox.test.ts:389-429` | |
-| Delete one's own copy, explained | Verified | [run] `letter.test.tsx:96`, `sync.test.ts:69` | |
+| Delete one's own copy, explained | Verified | [run] `letter.test.tsx:100`, `sync.test.ts:69` | |
 | Back to the same results | Verified | [run] `screens/letters/finding.test.tsx:140` | |
 | Archiving or deleting never changes the other side | Verified | [record] `db/letters.test.mjs:102,125` | |
 
@@ -267,7 +267,7 @@ work that needs nobody else. Pilot: two invited adults with Android phones and a
 | Folding, seal, stamp | Verified | [run] `screens/letters/sealing.test.tsx:86-126`; 3 s in all | How smooth it is was not measured |
 | Favourite | Built, not verified | `Celebrate.tsx:85`; [run] outline or solid, `screens/shared/controls.test.tsx:86` | The movement has no test and no record |
 | Collectible | Verified | [run] `screens/settings/switches.test.tsx:134-141`; `Celebrate.tsx` | |
-| Archive transition | Verified | [run] `screens/letters/letter.test.tsx:85`; [record] journey 08; `ui/components/PutAway.tsx` | The movement itself was read, not looked at |
+| Archive transition | Verified | [run] `screens/letters/letter.test.tsx:89`; [record] journey 08; `ui/components/PutAway.tsx` | The movement itself was read, not looked at |
 | Button feedback | Built, not verified | Colour change in `Button.tsx:52`, slight shrink of cards in `LetterCard.tsx` | No test, no record |
 | Loading | Built, not verified | `States.tsx:67`; [run] says "Loading" once, `screens/shared/controls.test.tsx:125` | The movement has no test and no record |
 | 200 to 550 ms, skippable | Verified | As decided (DECISIONS 32): the opening takes 2.4 s, the sealing 3. [run] one tap ends them within 550 ms: `opening.test.tsx:110`, `sealing.test.tsx:103` | Petals drift for 1.1 s |
@@ -344,7 +344,7 @@ work that needs nobody else. Pilot: two invited adults with Android phones and a
 | 12: test consent refused in production | Verified | [record] `db/family.test.mjs:157` | |
 | 12: parent approves each person | Verified | [record] `db/family.test.mjs:64,105` | |
 | 12: not findable, no invitations of their own | Verified | [run] `people.test.tsx:35`; [record] `db/account.test.mjs:64` | |
-| 12: parent pauses sending | Verified | [run] `write.test.tsx:103`; [record] `db/family.test.mjs:116` | |
+| 12: parent pauses sending | Verified | [run] `write.test.tsx:117`; [record] `db/family.test.mjs:116` | |
 | 12: take back permission, export, delete, release | Verified | [run] `screens/settings/release.test.tsx`; [record] `data/live.test.ts:356`, `db/family.test.mjs:130-268` | |
 | 12: safety lessons | Verified | [record] journey 10; [run] again before the first letter, `screens/letters/choices.test.tsx:80-102` | |
 | 12: child reports without the parent | Verified | [record] `db/family.test.mjs:130` | |
@@ -436,7 +436,7 @@ work that needs nobody else. Pilot: two invited adults with Android phones and a
 | Same account twice | Verified | [record] `db/account.test.mjs:39`; `0300:210` | |
 | Bad or old invitations | Verified | [record] `db/people.test.mjs:83` | |
 | Two devices, two answers | Verified | [run] `two-devices.test.ts:22-48`; [record] `db/concurrency.test.mjs:34` | |
-| Double tap | Verified | [run] `write.test.tsx:41`, `letter.test.tsx:121` | |
+| Double tap | Verified | [run] `write.test.tsx:41`, `letter.test.tsx:125` | |
 | Broken transactions, migration recovery | Verified | [run] `sync.test.ts:130-141` | |
 | Midnight | Verified | [record] `db/letters.test.mjs:179` | |
 | Direct calls, policies, isolation | Verified | [record] `db/access.test.mjs` | |
