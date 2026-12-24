@@ -1,0 +1,72 @@
+# Pictures for docs/gallery, 4 of 4: what most people never see. First `node .maestro/extra/rare.mjs`. NAME is light or dark.
+appId: ${APP_ID}
+tags: [gallery]
+---
+- launchApp: { clearState: true, clearKeychain: true }
+- extendedWaitUntil: { visible: "I have an account", timeout: 20000 }
+# The mailbox is gone
+- tapOn: "I have an account"
+- extendedWaitUntil: { visible: "Welcome back", timeout: 8000 }
+- tapOn: "I can’t reach my old email"
+- extendedWaitUntil: { visible: "Use your recovery code", timeout: 8000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: { path: "shots/${NAME}-recover" }
+- tapOn: "Recovery code"
+- inputText: "ABCD EFGH JKLM NPQR STUV WXYZ"
+- hideKeyboard
+- tapOn: "New email"
+- inputText: ${"nobody-" + Date.now() + "@example.com"}
+- hideKeyboard
+- tapOn: "Email me a code"
+- extendedWaitUntil: { visible: "Check your new mailbox", timeout: 15000 }
+- hideKeyboard
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: { path: "shots/${NAME}-recover-code" }
+- launchApp: { clearState: true, clearKeychain: true }
+- extendedWaitUntil: { visible: "I have an account", timeout: 20000 }
+- runFlow: { file: ../helpers/sign-in.yaml, env: { EMAIL: "theo@example.com" } }
+# A letter only for practice
+- runFlow: { file: gallery-page.yaml, env: { PAGE: "practice", SEEN: "Practice", SHOT: "practice-write" } }
+- openLink: "thenote:///"
+# A letter the server refuses
+- tapOn: "Write.*"
+- tapOn: "Who is it for\\?.*"
+- tapOn: "Mina.*"
+- tapOn: "Your note"
+- inputText: "The purple umbrella is by the door."
+- hideKeyboard
+- tapOn: "Choose an envelope"
+- tapOn: "Seal and send"
+- tapOn: "Send to Mina"
+- extendedWaitUntil: { notVisible: "Send to Mina", timeout: 15000 }
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: { path: "shots/${NAME}-refused" }
+- runFlow: { file: gallery-page.yaml, env: { PAGE: "sent", SEEN: "Sent", SHOT: "refused-list" } }
+# A recovery code
+- runFlow: { file: gallery-page.yaml, env: { PAGE: "settings/recovery-code", SEEN: "Recovery code", SHOT: "recovery" } }
+- scrollUntilVisible: { element: "Email me a code" }
+- tapOn: "Email me a code"
+- extendedWaitUntil: { visible: "Code from the email.*", timeout: 15000 }
+- runScript: { file: ../helpers/code.js, env: { EMAIL: "theo@example.com" } }
+- tapOn: "Code from the email.*"
+- inputText: ${output.code}
+- runFlow: { when: { visible: "Make my recovery code" }, commands: [{ hideKeyboard: {} }, { tapOn: "Make my recovery code" }] }
+- extendedWaitUntil: { visible: "Your recovery code", timeout: 15000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: { path: "shots/${NAME}-recovery-shown" }
+- tapOn: "I’ve put it somewhere safe"
+# New terms
+- launchApp: { clearState: true, clearKeychain: true }
+- extendedWaitUntil: { visible: "I have an account", timeout: 20000 }
+- runFlow: { file: rare-sign-in.yaml, env: { EMAIL: "sam@example.com", SEEN: "We updated our terms" } }
+- takeScreenshot: { path: "shots/${NAME}-terms" }
+# Paused
+- launchApp: { clearState: true, clearKeychain: true }
+- extendedWaitUntil: { visible: "I have an account", timeout: 20000 }
+- runFlow: { file: rare-sign-in.yaml, env: { EMAIL: "remy@example.com", SEEN: "Your account is paused" } }
+- takeScreenshot: { path: "shots/${NAME}-paused" }
+# A child whose parent took the permission back
+- launchApp: { clearState: true, clearKeychain: true }
+- extendedWaitUntil: { visible: "I have an account", timeout: 20000 }
+- runFlow: { file: rare-sign-in.yaml, env: { EMAIL: "kit@example.com", SEEN: "A parent or guardian needs to say yes" } }
+- takeScreenshot: { path: "shots/${NAME}-permission-gone" }

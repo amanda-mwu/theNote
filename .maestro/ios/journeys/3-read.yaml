@@ -1,0 +1,35 @@
+# Ben's note is sealed until Ada opens it. She loves it, puts it away and finds it by a word. Her first giving day brought a stamp.
+appId: ${APP_ID}
+name: 3-read
+---
+- runScript: { file: ../ben.js, env: { DO: send, KIND: note, BODY: "Marmalade is on the top shelf" } }
+- launchApp
+- extendedWaitUntil: { visible: "A note from Ben.*Sealed", timeout: 60000 }
+- assertNotVisible: ".*Marmalade.*"
+- tapOn: "A note from Ben.*Sealed"
+- extendedWaitUntil: { visible: "Note from Ben\\. Sealed\\.", timeout: 10000 }
+- assertNotVisible: ".*Marmalade.*"
+- tapOn: "Note from Ben\\. Sealed\\."
+- extendedWaitUntil: { visible: "Marmalade is on the top shelf", timeout: 15000 }
+- tapOn: "Favorite"
+- takeScreenshot: { path: "shots/3-letter" }
+- scrollUntilVisible: { element: "Put away" }
+- tapOn: "Put away"
+- extendedWaitUntil: { visible: "Put away\\. You’ll find it in the Archive\\.", timeout: 10000 }
+- tapOn: "Archive"
+- extendedWaitUntil: { visible: "Every letter you have.*", timeout: 10000 }
+- tapOn: "Search"
+- inputText: "marmalade"
+- pressKey: Enter
+- extendedWaitUntil: { visible: "A note from Ben.*Marmalade.*Put away, Favorite", timeout: 15000 }
+- assertNotVisible: "A note to Ben.*"
+- takeScreenshot: { path: "shots/3-found" }
+- tapOn: "Clear search"
+- extendedWaitUntil: { visible: "A note to Ben.*Soup.*", timeout: 10000 }
+- tapOn: "Home"
+- tapOn: "Stamp book"
+- extendedWaitUntil: { visible: "1 giving day so far", timeout: 10000 }
+# A stamp that is still locked says how to earn it as part of its name.
+- scrollUntilVisible: { element: "Paper Crane" }
+- assertNotVisible: "Paper Crane\\. Unlocks.*"
+- takeScreenshot: { path: "shots/3-stamps" }

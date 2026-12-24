@@ -1,4 +1,4 @@
-# Pictures for docs/gallery, 2 of 3: Mina, who has people, letters and a child. Needs freshly seeded people. NAME is light or dark.
+# Pictures for docs/gallery, 2 of 4: Mina, who has people, letters and a child. Needs freshly seeded people. NAME is light or dark.
 appId: ${APP_ID}
 tags: [gallery]
 ---
@@ -75,7 +75,7 @@ tags: [gallery]
 - waitForAnimationToEnd: { timeout: 1500 }
 - takeScreenshot: { path: "shots/${NAME}-envelope" }
 - tapOn: "Seal and send"
-- extendedWaitUntil: { visible: "Send this to Theo\\?", timeout: 5000 }
+- extendedWaitUntil: { visible: "Send this note to Theo\\?", timeout: 5000 }
 - waitForAnimationToEnd: { timeout: 1500 }
 - takeScreenshot: { path: "shots/${NAME}-confirm" }
 - tapOn: "Send to Theo"

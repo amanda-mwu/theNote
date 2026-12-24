@@ -45,6 +45,13 @@ const SECTIONS = [
     ['blocked', 'Blocked people'], ['report', 'Report'], ['reports', 'Reports'], ['export', 'Download your letters'],
     ['delete', 'Delete the account'], ['help', 'Help'],
   ]],
+  ['If the mailbox is ever lost', [
+    ['recovery', 'About the recovery code'], ['recovery-shown', 'Shown once'], ['recover', 'Using it'], ['recover-code', 'The new mailbox'],
+  ]],
+  ['Rarely seen', [
+    ['practice-write', 'Writing for practice'], ['refused', 'A letter that can’t be sent'], ['refused-list', 'Its words are kept'],
+    ['terms', 'New terms'], ['paused', 'A paused account'], ['permission-gone', 'A child without permission'],
+  ]],
 ];
 
 /** The newest copy of every picture below `folder`. */
@@ -103,7 +110,7 @@ writeFileSync(join(out, 'index.html'), `<!doctype html>
   figcaption, p { color: var(--quiet) } figcaption { margin-top: 8px }
 </style>
 <h1>The Note, screen by screen</h1>
-<p>Taken on a virtual Android phone, light and dark. Rare pages, such as a paused account, are left out. All people and letters are made up. Select a picture to see it larger.</p>
+<p>Taken on a virtual Android phone, light and dark. The recovery code belongs to nobody. All people and letters are made up. Select a picture to see it larger.</p>
 <nav aria-label="Sections">${SECTIONS.map(([title]) => `<a href="#${slug(title)}">${text(title)}</a>`).join('')}</nav>
 ${SECTIONS.map(([title, screens]) => `<h2 id="${slug(title)}">${text(title)}</h2>
 <div class="screens">

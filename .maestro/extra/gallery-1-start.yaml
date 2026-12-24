@@ -1,4 +1,4 @@
-# Pictures for docs/gallery, 1 of 3: a new person. NAME is light or dark; set the phone to it first. See scripts/gallery.mjs.
+# Pictures for docs/gallery, 1 of 4: a new person. NAME is light or dark; set the phone to it first. See scripts/gallery.mjs.
 appId: ${APP_ID}
 tags: [gallery]
 ---

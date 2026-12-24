@@ -1,0 +1,4 @@
+# The journeys build on each other. One that fails does not keep the next from being tried: a run on a Mac costs money.
+executionOrder:
+  continueOnFailure: true
+  flowsOrder: [1-begin, 2-write, 3-read, 4-question, 5-offline]

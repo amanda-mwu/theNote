@@ -1,0 +1,5 @@
+# Not a test: opens a screen, so that its spoken names can be written down. Ada is signed in.
+appId: ${APP_ID}
+---
+- launchApp
+- extendedWaitUntil: { visible: "Good (morning|afternoon|evening), Ada", timeout: 60000 }

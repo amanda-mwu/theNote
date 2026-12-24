@@ -1,0 +1,14 @@
+# Signs in somebody who does not reach Home. Needs EMAIL and SEEN, a text on the page they get.
+appId: ${APP_ID}
+tags: [part]
+---
+- tapOn: "I have an account"
+- tapOn: "Email"
+- inputText: ${EMAIL}
+- hideKeyboard
+- tapOn: "Email me a code"
+- extendedWaitUntil: { visible: "Code from the email.*", timeout: 15000 }
+- runScript: { file: ../helpers/code.js, env: { EMAIL: "${EMAIL}" } }
+- inputText: ${output.code}
+- extendedWaitUntil: { visible: "${SEEN}", timeout: 20000 }
+- waitForAnimationToEnd: { timeout: 1500 }

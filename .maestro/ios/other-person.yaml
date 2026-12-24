@@ -1,0 +1,29 @@
+# After the journeys: Ada signs out, Ben signs in on the same phone and opens her answer. Nothing of hers is left; see storage.mjs.
+appId: ${APP_ID}
+name: 6-other-person
+---
+- launchApp
+- extendedWaitUntil: { visible: "Good (morning|afternoon|evening), Ada", timeout: 60000 }
+- tapOn: "Settings"
+- scrollUntilVisible: { element: "Sign out" }
+- tapOn: "Sign out"
+- extendedWaitUntil: { visible: "Sign out\\?", timeout: 10000 }
+# The row behind the question has the same name and lies further down.
+- tapOn: { text: "Sign out", index: 0 }
+- extendedWaitUntil: { visible: "I have an account", timeout: 30000 }
+- tapOn: "I have an account"
+- tapOn: { text: "Email", index: 1 }
+- inputText: "ben@example.com"
+- tapOn: "Email me a code"
+- extendedWaitUntil: { visible: "Check your email", timeout: 20000 }
+- runScript: { file: ../helpers/code.js, env: { EMAIL: "ben@example.com" } }
+- tapOn: "Code from the email, 8 digits"
+- inputText: ${output.code}
+- extendedWaitUntil: { visible: "Good (morning|afternoon|evening), Ben", timeout: 30000 }
+- extendedWaitUntil: { visible: "An answer from Ada.*Sealed", timeout: 30000 }
+- assertNotVisible: ".*raincoat.*"
+- takeScreenshot: { path: "shots/6-ben" }
+- tapOn: "An answer from Ada.*Sealed"
+- scrollUntilVisible: { element: "Answer from Ada\\. Sealed\\." }
+- tapOn: "Answer from Ada\\. Sealed\\."
+- extendedWaitUntil: { visible: "A dog in a raincoat", timeout: 15000 }

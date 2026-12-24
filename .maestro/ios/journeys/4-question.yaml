@@ -1,0 +1,26 @@
+# Ada starts an answer, leaves, continues and sends it.
+appId: ${APP_ID}
+name: 4-question
+---
+- runScript: { file: ../ben.js, env: { DO: send, KIND: question, BODY: "What made you smile today" } }
+- launchApp
+- extendedWaitUntil: { visible: "A question from Ben.*Sealed", timeout: 60000 }
+- tapOn: "A question from Ben.*Sealed"
+- tapOn: "Question from Ben\\. Sealed\\."
+- extendedWaitUntil: { visible: "What made you smile today", timeout: 15000 }
+- scrollUntilVisible: { element: "Answer" }
+- tapOn: "Answer"
+- tapOn: "Your answer.*"
+- inputText: "A dog in a raincoat"
+- tapOn: "Close"
+- extendedWaitUntil: { visible: "Continue my answer", timeout: 10000 }
+- tapOn: "Continue my answer"
+- extendedWaitUntil: { visible: "A dog in a raincoat", timeout: 10000 }
+- tapOn: "Send my answer"
+- extendedWaitUntil: { visible: "Send your answer to Ben\\?", timeout: 10000 }
+- tapOn: "Send to Ben"
+- extendedWaitUntil: { visible: "Tucked away for Ben\\.", timeout: 30000 }
+- tapOn: "Done"
+- extendedWaitUntil: { visible: "A dog in a raincoat", timeout: 10000 }
+- takeScreenshot: { path: "shots/4-answered" }
+- runScript: { file: ../ben.js, env: { DO: answered, QUESTION: "What made you smile today", BODY: "A dog in a raincoat" } }

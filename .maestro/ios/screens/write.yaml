@@ -1,0 +1,5 @@
+appId: ${APP_ID}
+---
+- runFlow: home.yaml
+- tapOn: "Write"
+- extendedWaitUntil: { visible: "Your note.*", timeout: 10000 }

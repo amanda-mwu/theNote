@@ -1,0 +1,29 @@
+# The simulator has no flight mode, so the server's front door closes. A note written now survives closing the app and goes out by
+# itself, once, when the door is open again. The app sees a network without an answer, not a phone without a network.
+appId: ${APP_ID}
+name: 5-offline
+onFlowComplete:
+  - runScript: { file: ../ben.js, env: { DO: open } }
+---
+- launchApp
+- extendedWaitUntil: { visible: "Good (morning|afternoon|evening), Ada", timeout: 60000 }
+- runScript: { file: ../ben.js, env: { DO: close } }
+- tapOn: "Write"
+- tapOn: "Who is it for\\?, Choose"
+- tapOn: "Ben"
+- tapOn: "Your note.*"
+- inputText: "Written while nobody answered"
+- tapOn: "Choose an envelope"
+- tapOn: "Seal and send"
+- tapOn: "Send to Ben"
+- extendedWaitUntil: { visible: "Sealed, not sent yet\\.", timeout: 40000 }
+- takeScreenshot: { path: "shots/5-waiting" }
+- killApp
+- launchApp
+- extendedWaitUntil: { visible: "Good (morning|afternoon|evening), Ada", timeout: 60000 }
+- tapOn: "Sent"
+- extendedWaitUntil: { visible: "Not sent yet", timeout: 10000 }
+- assertVisible: "Written while nobody answered"
+- runScript: { file: ../ben.js, env: { DO: open } }
+- extendedWaitUntil: { notVisible: "Not sent yet", timeout: 90000 }
+- runScript: { file: ../ben.js, env: { DO: received, BODY: "Written while nobody answered" } }

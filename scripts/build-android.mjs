@@ -36,12 +36,18 @@ const hidden = readdirSync(root, { withFileTypes: true }).flatMap(({ name }) => 
   return name.startsWith('.env') && name !== '.env.example' ? ['-v', `/dev/null:/src/${name}:ro`] : [];
 });
 
+// The certificate of a home pilot (docs/PILOT.md). The native project with it is never used again, not even after an interrupted build, so that
+// no other app can end up trusting it: the mark stays until the next build has thrown that project away.
+const ca = process.env.PILOT_CA_FILE;
+const pilot = ca ? ['-v', `${resolve(ca)}:/pilot-ca.crt:ro`, '-e', 'PILOT_CA_FILE=/pilot-ca.crt'] : [];
+const fresh = ca ? 'touch /work/pilot && rm -f /work/native.sum' : 'if [ -e /work/pilot ]; then rm -f /work/native.sum && rm /work/pilot; fi';
+
 mkdirSync(resolve(root, 'dist'), { recursive: true });
 docker('build', '-t', 'the-note-android', resolve(root, 'tools/android-build'));
 docker(
-  'run', '--rm',
+  'run', '--rm', ...pilot, '--entrypoint', 'bash',
   '-v', `${root}:/src:ro`, ...hidden, '-v', `${resolve(root, 'dist')}:/out`,
   '-v', 'the-note-android-work:/work', '-v', 'the-note-android-gradle:/root/.gradle',
   ...Object.entries(env).flatMap(([name, value]) => ['-e', `${name}=${value}`]),
-  'the-note-android',
+  'the-note-android', '-c', `set -e; ${fresh}; exec build-app`,
 );

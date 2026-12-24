@@ -1,0 +1,32 @@
+# Ada starts a note, leaves it, closes the app, finds the draft again and sends it. It arrives once.
+appId: ${APP_ID}
+name: 2-write
+---
+- launchApp
+- extendedWaitUntil: { visible: "Good (morning|afternoon|evening), Ada", timeout: 60000 }
+- tapOn: "Write"
+- tapOn: "Who is it for\\?, Choose"
+- tapOn: "Ben"
+- extendedWaitUntil: { visible: "For Ben, Change", timeout: 10000 }
+# While a large field is empty, iOS adds its grey words to its name.
+- tapOn: "Your note.*"
+- inputText: "Soup is on the stove for you"
+- takeScreenshot: { path: "shots/2-write" }
+- tapOn: "Close"
+- extendedWaitUntil: { visible: "Good (morning|afternoon|evening), Ada", timeout: 10000 }
+- killApp
+- launchApp
+- extendedWaitUntil: { visible: "Drafts \\(1\\)", timeout: 60000 }
+- tapOn: "Drafts \\(1\\)"
+- tapOn: "A note to Ben, Soup is on the stove for you.*"
+- extendedWaitUntil: { visible: "Soup is on the stove for you", timeout: 10000 }
+- tapOn: "Choose an envelope"
+- extendedWaitUntil: { visible: "Seal and send", timeout: 10000 }
+- takeScreenshot: { path: "shots/2-envelope" }
+- tapOn: "Seal and send"
+- extendedWaitUntil: { visible: "Send this note to Ben\\?", timeout: 10000 }
+- tapOn: "Send to Ben"
+- extendedWaitUntil: { visible: "Tucked away for Ben\\.", timeout: 30000 }
+- takeScreenshot: { path: "shots/2-sent" }
+- tapOn: "Done"
+- runScript: { file: ../ben.js, env: { DO: received, BODY: "Soup is on the stove for you" } }

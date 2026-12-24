@@ -1,0 +1,48 @@
+# Ada makes an account, types Ben's invitation code and is connected with him.
+# On iOS a field's visible word is found before the field itself, so the field is index 1. No journey hides the keyboard: the
+# buttons have to be within reach above it.
+appId: ${APP_ID}
+name: 1-begin
+---
+- launchApp: { clearState: true, clearKeychain: true }
+- extendedWaitUntil: { visible: "Some things are worth writing down.", timeout: 120000 }
+- tapOn: "Skip the introduction"
+- tapOn: "Create an account"
+- extendedWaitUntil: { visible: "When were you born\\?", timeout: 10000 }
+- tapOn: "March"
+- tapOn: { text: "Year", index: 1 }
+- inputText: "1994"
+- tapOn: "Continue"
+- extendedWaitUntil: { visible: "What’s your email\\?", timeout: 10000 }
+- tapOn: { text: "Email", index: 1 }
+- inputText: "ada@example.com"
+- tapOn: "Email me a code"
+- extendedWaitUntil: { visible: "Check your email", timeout: 20000 }
+- runScript: { file: ../../helpers/code.js, env: { EMAIL: "ada@example.com" } }
+- tapOn: "Code from the email, 8 digits"
+- inputText: ${output.code}
+- extendedWaitUntil: { visible: "A little about you", timeout: 30000 }
+- tapOn: { text: "Your name", index: 1 }
+- inputText: "Ada"
+- pressKey: Enter
+- tapOn: "Fox"
+- takeScreenshot: { path: "shots/1-profile" }
+- tapOn: "Agree and continue"
+- extendedWaitUntil: { visible: "Welcome, Ada", timeout: 30000 }
+- runScript: { file: ../ben.js, env: { DO: invite } }
+- tapOn: "Add someone"
+- tapOn: "I have a code"
+- tapOn: { text: "Invitation code", index: 1 }
+- inputText: ${output.ben}
+- pressKey: Enter
+- extendedWaitUntil: { visible: "Connect with the person who gave you this code\\?", timeout: 10000 }
+- tapOn: "Send request"
+- extendedWaitUntil: { visible: "Your request is on its way", timeout: 15000 }
+- runScript: { file: ../ben.js, env: { DO: accept } }
+# Still signed in after the app was closed, and Ben is there now.
+- killApp
+- launchApp
+- extendedWaitUntil: { visible: "Good (morning|afternoon|evening), Ada", timeout: 60000 }
+- tapOn: "People"
+- extendedWaitUntil: { visible: "Ben", timeout: 20000 }
+- assertVisible: "Your people"

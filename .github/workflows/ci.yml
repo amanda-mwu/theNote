@@ -1,8 +1,10 @@
+# While the repository is private, each job costs part of the included amount at GitHub. Few jobs, and none for a change of words alone.
 name: CI
 on:
   push:
     branches: [main]
-  pull_request:
+    paths-ignore: [docs/**, "*.md", assets/store/**, .maestro/**, .github/workflows/ios.yml, .github/workflows/android.yml, tools/ios/**, tools/android-ci/**]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -14,29 +16,29 @@ concurrency:
 jobs:
   app:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        check: [typecheck, lint, test, test:scripts, check:config]
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with: { node-version: 24, cache: npm }
       - run: npm ci
-      - run: npm run ${{ matrix.check }}
-
-  bundle:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with: { node-version: 24, cache: npm }
-      - run: npm ci
+      # Each check runs even if one before it failed, so that one push shows everything.
+      - run: npm run typecheck
+        if: ${{ !cancelled() }}
+      - run: npm run lint
+        if: ${{ !cancelled() }}
+      - run: npx jest --selectProjects app
+        if: ${{ !cancelled() }}
+      - run: npm run test:scripts
+        if: ${{ !cancelled() }}
+      - run: npm run check:config
+        if: ${{ !cancelled() }}
       - run: npx expo export --platform android --platform ios
-        env:
-          APP_VARIANT: development
+        if: ${{ !cancelled() }}
+        env: { APP_VARIANT: development }
+      # The known high ones sit in build tools and in an SVG feature the app does not use (docs/SECURITY.md); no fixed version exists for Expo 58.
+      - run: npm audit --omit=dev --audit-level=critical
+        if: ${{ !cancelled() }}
 
   database:
     runs-on: ubuntu-latest
@@ -48,7 +50,8 @@ jobs:
       - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3
         with: { version: 2.115.0 }
       - run: npm ci
-      - run: supabase start
+      # Its last lines show the keys of the local server. They are the same on every computer, but logs are no place for keys.
+      - run: supabase start > "$RUNNER_TEMP/start.log" 2>&1 || { grep -iE 'error|failed' "$RUNNER_TEMP/start.log"; exit 1; }
       - run: supabase db reset
       - run: supabase db lint --level error --fail-on error
       - run: npm run test:db
@@ -56,34 +59,8 @@ jobs:
         run: |
           npx jest --selectProjects live --json --outputFile=live.json
           node -e "const r = require('./live.json'); console.log(r.numPassedTests, 'passed,', r.numPendingTests, 'skipped'); process.exit(r.numPassedTests > 0 && r.numPendingTests === 0 ? 0 : 1)"
-
-  # The server as a plain installation, reached only through its network door. The Supabase CLI hides some dangerous defaults.
-  pilot:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    env: { PILOT_NAME: the-note-trial, PILOT_PORT: 55431, PILOT_MAIL_PORT: 55434 }
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with: { node-version: 24 }
-      - run: node scripts/pilot.mjs start
-      - run: node tests/pilot/two-people.mjs
-      - run: node scripts/pilot.mjs stop
-
-  dependencies:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with: { node-version: 24 }
-      # The known high ones sit in build tools and in an SVG feature the app does not use (docs/SECURITY.md); no fixed version exists for Expo 58.
-      - run: npm audit --omit=dev --audit-level=critical
-
-  secrets:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with: { fetch-depth: 0 }
-      - run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact --no-banner
+      # The server as a plain installation, reached only through its network door. The Supabase CLI hides some dangerous defaults.
+      - run: supabase stop --no-backup
+      - name: The pilot server
+        env: { PILOT_NAME: the-note-trial, PILOT_PORT: 55431, PILOT_MAIL_PORT: 55434 }
+        run: node scripts/pilot.mjs start && node tests/pilot/two-people.mjs && node tests/pilot/closed.mjs

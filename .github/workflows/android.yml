@@ -1,0 +1,158 @@
+# Builds the test app for Android and plays the journeys 01 to 10 of .maestro on a virtual phone, against the Supabase development stack on the
+# same machine. Android 14 (API 34), because 7, 11 and 16 are tried on the owner's computer.
+# Nothing runs while the repository is private. In a public one, ubuntu-24.04 is a standard runner and free. Everything a run shows can be read by
+# anybody, so keys are hidden in the log and only the cleaned report leaves the machine.
+name: Android emulator
+on:
+  push:
+    branches: [main]
+    paths:
+      - src/**
+      - assets/images/**
+      - assets/fonts/**
+      - plugins/**
+      - app.config.ts
+      - package-lock.json
+      - supabase/**
+      - .maestro/*.yaml
+      - .maestro/helpers/**
+      - tools/android-ci/**
+      - tools/ios/report.mjs
+      - tools/ios/tree.mjs
+      - tools/ios/publish.sh
+      - .github/workflows/android.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android
+  cancel-in-progress: true
+
+jobs:
+  emulator:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      APP_VARIANT: preview
+      EXPO_PUBLIC_VARIANT: preview
+      EXPO_PUBLIC_SUPABASE_URL: http://10.0.2.2:55321
+      EXPO_PUBLIC_SUPPORT_EMAIL: support@example.com
+      APP_ID: dev.thenote.app.preview
+      MAESTRO_CLI_NO_ANALYTICS: 1
+      MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: true
+      MAESTRO_DRIVER_STARTUP_TIMEOUT: 120000
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with: { node-version: 24, cache: npm }
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3
+        with: { version: 2.115.0 }
+      - name: Machine
+        run: |
+          mkdir -p results
+          { node --version; "$JAVA_HOME_17_X64/bin/java" -version 2>&1 | head -1; supabase --version; } | tee results/versions.txt
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "ANDROID_AVD_HOME=$RUNNER_TEMP/avd" >> "$GITHUB_ENV"
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules > /dev/null
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          # Libraries of the emulator, and the program that makes the pictures smaller.
+          { sudo apt-get update && sudo apt-get install -y libx11-6 libpulse0 libgl1 imagemagick; } > apt.log 2>&1 || { tail -5 apt.log; exit 1; }
+          # Room for the build and the phone.
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+          df -h / | tail -1
+      # `supabase start` prints its keys. They are the same on every computer, but a log is no place for keys.
+      - name: Server
+        timeout-minutes: 10
+        run: |
+          supabase start > "$RUNNER_TEMP/supabase.log" 2>&1 || { grep -viE "key|secret|eyJ|sb_|postgres(ql)?://" "$RUNNER_TEMP/supabase.log" | tail -20; exit 1; }
+          mkdir -p "$RUNNER_TEMP/note-backend"
+          # shellcheck disable=SC2016
+          supabase status -o json 2> /dev/null | node -e '
+            const status = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+            const secret = Object.values(status).filter((v) => typeof v === "string" && v.length > 15 && !v.startsWith("http"));
+            for (const value of secret) console.log(`::add-mask::${value}`);
+            require("node:fs").writeFileSync(process.argv[1], secret.join("\n"));
+            require("node:fs").appendFileSync(process.env.GITHUB_ENV, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${status.PUBLISHABLE_KEY}\n`);
+            if (!status.PUBLISHABLE_KEY) process.exit(1);' "$RUNNER_TEMP/note-backend/secrets"
+          echo "NOTE_BACKEND=$RUNNER_TEMP/note-backend" >> "$GITHUB_ENV"
+          echo "The server is ready."
+      # The same app is not built twice: a change of the journeys alone uses the finished one.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        id: built
+        with:
+          path: dist/app-release.apk
+          key: android-x86_64-2.115.0-${{ hashFiles('src/**', 'assets/images/**', 'assets/fonts/**', 'plugins/**', 'app.config.ts', 'package-lock.json') }}
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        id: gradle
+        if: steps.built.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: android-gradle-${{ hashFiles('package-lock.json') }}
+          restore-keys: android-gradle-
+      - name: Build
+        if: steps.built.outputs.cache-hit != 'true'
+        timeout-minutes: 45
+        run: |
+          npm ci --no-audit --no-fund
+          CI=1 npx expo prebuild --platform android --no-install --clean
+          cd android
+          ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --console=plain --no-daemon --build-cache > ../gradle.log 2>&1 \
+            || { grep -nE -A12 "What went wrong|error:|^e: |FAILED" ../gradle.log | head -60 | tee ../results/build-errors.txt; exit 1; }
+          tail -3 ../gradle.log
+          mkdir -p ../dist && cp app/build/outputs/apk/release/app-release.apk ../dist/
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        if: steps.built.outputs.cache-hit != 'true'
+        with:
+          path: dist/app-release.apk
+          key: ${{ steps.built.outputs.cache-primary-key }}
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        if: steps.built.outputs.cache-hit != 'true' && steps.gradle.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ steps.gradle.outputs.cache-primary-key }}
+      - name: Virtual phone
+        timeout-minutes: 12
+        run: |
+          rm -rf android ~/.gradle
+          set -o pipefail
+          bash tools/android-ci/emulator.sh 34 "$RUNNER_TEMP/emulator.log" | tee -a results/versions.txt
+          "$ANDROID_HOME/platform-tools/adb" -s emulator-5554 install dist/app-release.apk
+      - name: Maestro
+        run: |
+          curl -fsSLo maestro.zip https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.14.0/maestro.zip
+          echo "8ec4d45b57d8fe1cabac5063fba93fe8badd1b0768a01918be2c192b28b96500  maestro.zip" | sha256sum -c -
+          unzip -q maestro.zip -d "$RUNNER_TEMP"
+      - name: Journeys
+        timeout-minutes: 40
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          bash tools/android-ci/journeys.sh emulator-5554 "$RUNNER_TEMP/maestro/bin/maestro" results
+      - name: Report
+        if: always()
+        run: node tools/ios/report.mjs results report
+      # Only the cleaned report. The raw results hold sign-in codes.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: report, path: report, retention-days: 7 }
+
+  # Apart from the build: no package of the build ever runs with a token that may write.
+  publish:
+    needs: emulator
+    if: ${{ !github.event.repository.private && !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: report, path: "${{ runner.temp }}/report" }
+      - run: bash tools/ios/publish.sh android "$RUNNER_TEMP/report" "${{ needs.emulator.result }}"

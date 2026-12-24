@@ -17,7 +17,7 @@ tags: [letters]
 - tapOn: "Choose an envelope"
 - takeScreenshot: { path: "shots/02-envelope" }
 - tapOn: "Seal and send"
-- extendedWaitUntil: { visible: "Send this to Theo\\?", timeout: 5000 }
+- extendedWaitUntil: { visible: "Send this note to Theo\\?", timeout: 5000 }
 - takeScreenshot: { path: "shots/02-confirm" }
 - doubleTapOn: "Send to Theo"
 - extendedWaitUntil: { visible: "Tucked away for Theo.", timeout: 15000 }
