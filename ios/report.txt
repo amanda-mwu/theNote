@@ -1,15 +1,16 @@
 == Run
-commit ac1545809a, run 51542758929, 2026-12-24T09:01:19.253Z
+commit d5532fa592, run 51552179641, 2026-12-24T09:38:11.908Z
 
 == Steps (seconds)
-journeys	FAILED	281
-storage-of-ada	FAILED	425
-names-on-home	FAILED	105
-names-on-letter	FAILED	163
-names-on-write	FAILED	118
-other-person	FAILED	131
-storage-of-ben	FAILED	11
-fsCachedData/reply	passed	14
+simulator-ready	passed	484
+journeys	FAILED	344
+storage-of-ada	passed	6
+names-on-home	passed	147
+names-on-letter	FAILED	132
+names-on-write	passed	136
+other-person	FAILED	190
+storage-of-ben	passed	4
+storage-leftovers	passed	17
 
 == Versions
 ProductName:		macOS
@@ -19,161 +20,243 @@ Xcode 26.6
 Build version 17F113
 v24.24.0
 iPhone 17 Pro iOS-26-4
-The simulator started in 502 s
+The simulator started in 99 s
 
 == Journeys
-FAILED  6-other-person  77.935
-        Assertion is false: "Good (morning|afternoon|evening), Ada" is visible
-FAILED  home  19.169
-        Device became unreachable during viewHierarchy
-FAILED  letter  76.859
-        Assertion is false: "Good (morning|afternoon|evening), Ada" is visible
-FAILED  write  75.626
-        Assertion is false: "Good (morning|afternoon|evening), Ada" is visible
+FAILED  1-begin  181.433
+        Assertion is false: "Connect with the person who gave you this code\?" is visible
+FAILED  2-write  48.803
+        Element not found: Text matching regex: Ben
+FAILED  3-read  3.266
+        Unknown error
+FAILED  4-question  2.031
+        Unknown error
+FAILED  5-offline  43.319
+        Element not found: Text matching regex: Ben
+FAILED  6-other-person  130.219
+        Assertion is false: "An answer from Ada.*Sealed" is visible
+passed  home  41.259
+FAILED  letter  82.917
+        Element not found: Text matching regex: A question from Ben.*
+passed  write  46.6
 
 == What was on the screen when it failed
-6-other-person, step 4: Assertion is false: "Good (morning|afternoon|evening), Ada" is visible
+1-begin, step 34: Assertion is false: "Connect with the person who gave you this code\?" is visible
     The Note (Preview) 402x874
-    Leave a little something. 195x25
-    Leave a little something. 195x25
-    Some things are worth writing down. 370x80
-    Some things are worth writing down. 370x80
-    Leave a little note for someone you care about. 335x24
-    Leave a little note for someone you care about. 335x24
-    Page 1 of 3 370x24
-    Vertical scroll bar, 1 page = 0% 30x657
-    Horizontal scroll bar, 1 page = 0% 402x30
-    Vertical scroll bar, 1 page = 0% 30x657
-    Horizontal scroll bar, 1 page = 0% 402x30
-    Next 370x54
-    Skip the introduction 68x48
-    I have an account 163x48
-    9:00 AM 38x20
+    Back 48x48
+    Add someone 338x27
+    Add someone 338x27
+    How to add someone 370x56
+    Invite = radio button, unchecked 118x48
+    I have a code = radio button, checked 119x48
+    Note ID = radio button, unchecked 118x48
+    Someone gave you a code 370x27
+    Someone gave you a code 370x27
+    Invitation code 370x21
+    Invitation code = [code] 366x50
+    An invitation code has 10 letters and numbers. Please check it. 346x41
+    An invitation code has 10 letters and numbers. Please check it. 346x41
+    Continue 370x54
+    Vertical scroll bar, 1 page = 0% 30x666
+    Horizontal scroll bar, 1 page = 0% 278x30
+    Vertical scroll bar, 1 page = 0% 30x666
+    Horizontal scroll bar, 1 page = 0% 278x30
+    9:25 AM 37x20
     Cellular = No signal 19x12
     SSID, 3 of 3 Wi-Fi bars 17x12
     100% battery power = Not charging 27x13
-letter, step 3: Assertion is false: "Good (morning|afternoon|evening), Ada" is visible
-    
-letter, step 6: Assertion is false: "Good (morning|afternoon|evening), Ada" is visible
+2-write, step 7: Element not found: Text matching regex: Ben
     The Note (Preview) 402x874
-    Leave a little something. 195x25
-    Leave a little something. 195x25
-    Some things are worth writing down. 370x80
-    Some things are worth writing down. 370x80
-    Leave a little note for someone you care about. 335x24
-    Leave a little note for someone you care about. 335x24
-    Page 1 of 3 370x24
-    Vertical scroll bar, 1 page = 0% 30x657
+    Close 48x48
+    Who is it for? 318x27
+    Who is it for? 318x27
+    You’re not connected with anyone yet. What you write stays in your drafts until you are. 362x49
+    You’re not connected with anyone yet. What you write stays in your drafts until you are. 362x49
+    Add someone 362x54
+    Vertical scroll bar, 1 page = 0% 30x135
     Horizontal scroll bar, 1 page = 0% 402x30
-    Vertical scroll bar, 1 page = 0% 30x657
+    Vertical scroll bar, 1 page = 0% 30x135
     Horizontal scroll bar, 1 page = 0% 402x30
-    Next 370x54
-    Skip the introduction 68x48
-    I have an account 163x48
-    8:56 AM 38x20
+    9:26 AM 37x20
     Cellular = No signal 19x12
     SSID, 3 of 3 Wi-Fi bars 17x12
     100% battery power = Not charging 27x13
-write, step 3: Assertion is false: "Good (morning|afternoon|evening), Ada" is visible
-    
-write, step 6: Assertion is false: "Good (morning|afternoon|evening), Ada" is visible
+3-read, step 3: Error: send: Cannot read properties of undefined (reading 'id')
     The Note (Preview) 402x874
-    Leave a little something. 195x25
-    Leave a little something. 195x25
-    Some things are worth writing down. 370x80
-    Some things are worth writing down. 370x80
-    Leave a little note for someone you care about. 335x24
-    Leave a little note for someone you care about. 335x24
-    Page 1 of 3 370x24
-    Vertical scroll bar, 1 page = 0% 30x657
+    Close 48x48
+    Who is it for? 318x27
+    Who is it for? 318x27
+    You’re not connected with anyone yet. What you write stays in your drafts until you are. 362x49
+    You’re not connected with anyone yet. What you write stays in your drafts until you are. 362x49
+    Add someone 362x54
+    Vertical scroll bar, 1 page = 0% 30x135
     Horizontal scroll bar, 1 page = 0% 402x30
-    Vertical scroll bar, 1 page = 0% 30x657
+    Vertical scroll bar, 1 page = 0% 30x135
     Horizontal scroll bar, 1 page = 0% 402x30
-    Next 370x54
-    Skip the introduction 68x48
-    I have an account 163x48
-    8:58 AM 38x20
+    9:26 AM 37x20
+    Cellular = No signal 19x12
+    SSID, 3 of 3 Wi-Fi bars 17x12
+    100% battery power = Not charging 27x13
+4-question, step 3: Error: send: Cannot read properties of undefined (reading 'id')
+    The Note (Preview) 402x874
+    Close 48x48
+    Who is it for? 318x27
+    Who is it for? 318x27
+    You’re not connected with anyone yet. What you write stays in your drafts until you are. 362x49
+    You’re not connected with anyone yet. What you write stays in your drafts until you are. 362x49
+    Add someone 362x54
+    Vertical scroll bar, 1 page = 0% 30x135
+    Horizontal scroll bar, 1 page = 0% 402x30
+    Vertical scroll bar, 1 page = 0% 30x135
+    Horizontal scroll bar, 1 page = 0% 402x30
+    9:26 AM 37x20
+    Cellular = No signal 19x12
+    SSID, 3 of 3 Wi-Fi bars 17x12
+    100% battery power = Not charging 27x13
+5-offline, step 8: Element not found: Text matching regex: Ben
+    The Note (Preview) 402x874
+    Close 48x48
+    Who is it for? 318x27
+    Who is it for? 318x27
+    You’re not connected with anyone yet. What you write stays in your drafts until you are. 362x49
+    You’re not connected with anyone yet. What you write stays in your drafts until you are. 362x49
+    Add someone 362x54
+    Vertical scroll bar, 1 page = 0% 30x135
+    Horizontal scroll bar, 1 page = 0% 402x30
+    Vertical scroll bar, 1 page = 0% 30x135
+    Horizontal scroll bar, 1 page = 0% 402x30
+    9:27 AM 36x20
+    Cellular = No signal 19x12
+    SSID, 3 of 3 Wi-Fi bars 17x12
+    100% battery power = Not charging 27x13
+6-other-person, step 20: Assertion is false: "An answer from Ada.*Sealed" is visible
+    The Note (Preview) 402x874
+    Stamp book 48x48
+    Settings 48x48
+    Good morning, Ben 276x32
+    Good morning, Ben 276x32
+    Sent 85x48
+    Drafts 97x48
+    Vertical scroll bar, 1 page = 0% 30x48
+    Vertical scroll bar, 1 page = 0% 30x48
+    A little space for someone to surprise you. 370x64
+    A little space for someone to surprise you. 370x64
+    Add someone you know, and you can leave each other notes. 370x48
+    Add someone you know, and you can leave each other notes. 370x48
+    Add someone 370x54
+    Open a first letter 370x54
+    Vertical scroll bar, 1 page = 0% 30x653
+    Horizontal scroll bar, 1 page = 0% 402x30
+    Vertical scroll bar, 1 page = 0% 30x653
+    Horizontal scroll bar, 1 page = 0% 402x30
+    Write 68x68
+    Home [selected] 80x60
+    Questions 80x60
+    Archive 80x60
+    People 81x60
+    9:37 AM 36x20
+    Cellular = No signal 19x12
+    SSID, 3 of 3 Wi-Fi bars 17x12
+    100% battery power = Not charging 27x13
+letter, step 7: Element not found: Text matching regex: A question from Ben.*
+    The Note (Preview) 402x874
+    Stamp book 48x48
+    Settings 48x48
+    Good morning, Ada 276x32
+    Good morning, Ada 276x32
+    Sent 85x48
+    Drafts 97x48
+    Vertical scroll bar, 1 page = 0% 30x48
+    Vertical scroll bar, 1 page = 0% 30x48
+    A little space for someone to surprise you. 370x64
+    A little space for someone to surprise you. 370x64
+    Add someone you know, and you can leave each other notes. 370x48
+    Add someone you know, and you can leave each other notes. 370x48
+    Add someone 370x54
+    Open a first letter 370x54
+    Vertical scroll bar, 1 page = 0% 30x653
+    Horizontal scroll bar, 1 page = 0% 402x30
+    Vertical scroll bar, 1 page = 0% 30x653
+    Horizontal scroll bar, 1 page = 0% 402x30
+    Write 68x68
+    Home [selected] 80x60
+    Questions 80x60
+    Archive 80x60
+    People 81x60
+    9:32 AM 37x20
     Cellular = No signal 19x12
     SSID, 3 of 3 Wi-Fi bars 17x12
     100% battery power = Not charging 27x13
 
 == Last lines of journeys
-	at maestro.utils.Metrics.measured(Metrics.kt:48)
-	at xcuitest.installer.LocalXCTestInstaller.start(LocalXCTestInstaller.kt:104)
-	at xcuitest.XCTestDriverClient.restartXCTestRunner(XCTestDriverClient.kt:60)
-	at ios.xctest.XCTestIOSDevice.open(XCTestIOSDevice.kt:25)
-	at ios.LocalIOSDevice.open(LocalIOSDevice.kt:27)
-	at maestro.drivers.IOSDriver.open$lambda$3(IOSDriver.kt:96)
-	at maestro.utils.Metrics.measured(Metrics.kt:48)
-	at maestro.utils.Metrics.measured$default(Metrics.kt:42)
-	at maestro.drivers.IOSDriver.open(IOSDriver.kt:95)
-	at maestro.Maestro$Companion.ios(Maestro.kt:806)
-	at maestro.cli.session.MaestroSessionManager.createIOS(MaestroSessionManager.kt:444)
-	at maestro.cli.session.MaestroSessionManager.createMaestro(MaestroSessionManager.kt:216)
-	at maestro.cli.session.MaestroSessionManager.newSession(MaestroSessionManager.kt:105)
-	at maestro.cli.session.MaestroSessionManager.newSession$default(MaestroSessionManager.kt:63)
-	at maestro.cli.command.TestCommand.runShardSuite(TestCommand.kt:478)
-	at maestro.cli.command.TestCommand.access$runShardSuite(TestCommand.kt:81)
-	at maestro.cli.command.TestCommand$handleSessions$1$results$1$1.invokeSuspend(TestCommand.kt:439)
-	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
-	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:100)
-	at kotlinx.coroutines.internal.LimitedDispatcher$Worker.run(LimitedDispatcher.kt:124)
-	at kotlinx.coroutines.scheduling.TaskImpl.run(Tasks.kt:89)
-	at kotlinx.coroutines.scheduling.CoroutineScheduler.runSafely(CoroutineScheduler.kt:586)
-	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.executeTask(CoroutineScheduler.kt:820)
-	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.runWorker(CoroutineScheduler.kt:717)
-	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.run(CoroutineScheduler.kt:704)
+Requested 1 shards, but it cannot be higher than the number of flows (0). Will use 1 shards instead.
 
-== Last lines of names-on-home
 Waiting for flows to complete...
-[Failed] home (19s)
+[Failed] 1-begin (3m 1s) (Assertion is false: "Connect with the person who gave you this code\?" is visible)
+[Failed] 2-write (49s) (Element not found: Text matching regex: Ben)
+[Failed] 3-read (3s)
+[Failed] 4-question (2s)
+[Failed] 5-offline (43s) (Element not found: Text matching regex: Ben)
 
-1/1 Flow Failed
+5/5 Flows Failed
 
 == Last lines of names-on-letter
 Waiting for flows to complete...
-[Failed] letter (1m 17s) (Assertion is false: "Good (morning|afternoon|evening), Ada" is visible)
-
-1/1 Flow Failed
-
-== Last lines of names-on-write
-Waiting for flows to complete...
-[Failed] write (1m 16s) (Assertion is false: "Good (morning|afternoon|evening), Ada" is visible)
+[Failed] letter (1m 23s) (Element not found: Text matching regex: A question from Ben.*)
 
 1/1 Flow Failed
 
 == Last lines of other-person
 Waiting for flows to complete...
-[Failed] 6-other-person (1m 18s) (Assertion is false: "Good (morning|afternoon|evening), Ada" is visible)
+[Failed] 6-other-person (2m 10s) (Assertion is false: "An answer from Ada.*Sealed" is visible)
 
 1/1 Flow Failed
 
 == storage-leftovers
-dev.thenote.app.preview: 98850
+dev.thenote.app.preview: 57185
 Nothing of the older version is left.
 
 == storage-of-ada
-  .com.apple.mobile_container_manager.metadata.plist
-  Library/SplashBoard/Snapshots/dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
-  Library/SplashBoard/Snapshots/dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
-  Library/SplashBoard/Snapshots/dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
-  Library/SplashBoard/Snapshots/dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
-5 files searched, 55 KB
-NOT PROTECTED:
-0 letter databases instead of one
-
-== storage-of-ben
+Documents/SQLite/note-….db: 4096 bytes, 7.956 bits per byte, begins f046022051a7095e
+its side file: 74192 bytes, 7.997 bits per byte
+sqlite3 says: Parse error in 3rd command line argument: file is not a database (26)
   .com.apple.mobile_container_manager.metadata.plist
   Documents/installed
+  Documents/SQLite/note-….db
+  Documents/SQLite/note-….db-shm
+  Documents/SQLite/note-….db-wal
   Library/Preferences/dev.thenote.app.preview.plist
+  Library/HTTPStorages/dev.thenote.app.preview/httpstorages.sqlite
+  Library/HTTPStorages/dev.thenote.app.preview/httpstorages.sqlite-shm
+  Library/HTTPStorages/dev.thenote.app.preview/httpstorages.sqlite-wal
   Library/Saved Application State/dev.thenote.app.preview.savedState/KnownSceneSessions/data.data
   Library/SplashBoard/Snapshots/dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
   Library/SplashBoard/Snapshots/dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
   Library/SplashBoard/Snapshots/dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
   Library/SplashBoard/Snapshots/dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
-8 files searched, 56 KB
-NOT PROTECTED:
-0 letter databases instead of one
+14 files searched, 225 KB
+The letters on this phone cannot be read without its key.
+
+== storage-of-ben
+Documents/SQLite/note-….db: 4096 bytes, 7.950 bits per byte, begins b6893c69b2772da1
+its side file: 65952 bytes, 7.997 bits per byte
+sqlite3 says: Parse error in 3rd command line argument: file is not a database (26)
+  .com.apple.mobile_container_manager.metadata.plist
+  Documents/installed
+  Documents/SQLite/note-….db
+  Documents/SQLite/note-….db-shm
+  Documents/SQLite/note-….db-wal
+  Library/Preferences/dev.thenote.app.preview.plist
+  Library/HTTPStorages/dev.thenote.app.preview/httpstorages.sqlite
+  Library/HTTPStorages/dev.thenote.app.preview/httpstorages.sqlite-shm
+  Library/HTTPStorages/dev.thenote.app.preview/httpstorages.sqlite-wal
+  Library/Saved Application State/dev.thenote.app.preview.savedState/KnownSceneSessions/data.data
+  Library/SplashBoard/Snapshots/dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
+  Library/SplashBoard/Snapshots/dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
+  Library/SplashBoard/Snapshots/dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
+  Library/SplashBoard/Snapshots/dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
+14 files searched, 233 KB
+The letters on this phone cannot be read without its key.
 
 == backend
 backend: database
@@ -182,4 +265,66 @@ backend: sign-in service
 backend: server rules
 backend: letter service
 backend: ready: postgres (PostgreSQL) 17.12 (Homebrew), PostgREST 16.1, sign-in service 2.195.0, mailbox 1.30.2
+
+== Names on the screen "home", in order
+The Note (Preview) 402x874
+Stamp book 48x48
+Settings 48x48
+Good morning, Ada 276x32
+Good morning, Ada 276x32
+Sent 85x48
+Drafts 97x48
+Vertical scroll bar, 1 page = 0% 30x48
+Vertical scroll bar, 1 page = 0% 30x48
+A little space for someone to surprise you. 370x64
+A little space for someone to surprise you. 370x64
+Add someone you know, and you can leave each other notes. 370x48
+Add someone you know, and you can leave each other notes. 370x48
+Add someone 370x54
+Open a first letter 370x54
+Vertical scroll bar, 1 page = 0% 30x653
+Horizontal scroll bar, 1 page = 0% 402x30
+Vertical scroll bar, 1 page = 0% 30x653
+Horizontal scroll bar, 1 page = 0% 402x30
+Write 68x68
+Home [selected] 80x60
+Questions 80x60
+Archive 80x60
+People 81x60
+9:30 AM 38x20
+Cellular = No signal 19x12
+SSID, 3 of 3 Wi-Fi bars 17x12
+100% battery power = Not charging 27x13
+
+== Names on the screen "write", in order
+The Note (Preview) 402x874
+Close 48x48
+Write 338x27
+Write 338x27
+Who is it for?, Choose 368x58
+Note or question 370x56
+Note = radio button, checked 179x48
+Question = radio button, unchecked 180x48
+Need an idea? 150x48
+Your note Something small is enough… 320x180
+Vertical scroll bar, 1 page = 0% 30x180
+Horizontal scroll bar, 1 page = 0% 320x30
+Paper 370x27
+Paper 370x27
+Stationery 402x172
+Meadow = radio button, checked 96x164
+Sunset = radio button, unchecked 96x164
+Midnight = radio button, unchecked 96x164
+Sunday Morning = radio button, unchecked 96x164
+Vertical scroll bar, 1 page = 0% 30x172
+Vertical scroll bar, 1 page = 0% 30x172
+Vertical scroll bar, 2 pages = 0% 30x655
+Horizontal scroll bar, 1 page = 0% 402x30
+Vertical scroll bar, 2 pages = 0% 30x655
+Horizontal scroll bar, 1 page = 0% 402x30
+Choose an envelope 370x54
+9:34 AM 38x20
+Cellular = No signal 19x12
+SSID, 3 of 3 Wi-Fi bars 17x12
+100% battery power = Not charging 27x13
 
