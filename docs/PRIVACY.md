@@ -1,7 +1,7 @@
 # Privacy: what we hold and why
 
-Source for `site/privacy.html` and the store forms. `purge_expired()` applies the periods, but **nothing runs it until the daily job
-is scheduled** (`DEPLOYMENT.md`). It runs once a day, so data goes at the first run after its period. Checked against the code 2026-12-23.
+Source for `site/privacy.html` and the store forms. `purge_expired()` applies the periods, but on a hosted server **nothing runs it until the
+daily job is scheduled** (`DEPLOYMENT.md`); the pilot runs it by itself. It runs once a day, so data goes at the first run after its period. Checked against the code 2026-12-23.
 
 ## Encryption, stated honestly
 Content is encrypted in transit, at rest by the host, and inside the database on the phone. It is **not end-to-end
@@ -41,8 +41,12 @@ encrypted**: the service operator can technically read stored content. Never wri
 | Sign-up without a profile | Finish joining | Auth | 24 hours | Purge |
 | Drafts | Writing | Phone only | Until sent, deleted or signed out | The person |
 | Sign-in service's own log: address, times, may hold IP addresses | Security | Auth | 30 days, or until the account is deleted | Purge |
+| Used sign-in tokens, no longer valid | Notice when somebody comes back with a stolen one | Auth | 90 days, or until sign-out or deletion of the account | Purge |
+| Recovery codes (keyed hash) and the day each was made; the time of the last recovery | Get back into the account without the old mailbox | Database | Until used, replaced or removed; the time for the life of the account | The person, or account deletion |
+| Address of a person invited to a private server (keyed hash) | Let only invited people in | Database | Until the account is made or the invitation is withdrawn | Use or withdrawal |
 | Host logs | Security | Supabase | 7 days on Pro ([pricing](https://supabase.com/pricing)) | Automatic |
 | Backups | Recovery | Supabase | 7 days on Pro (same page) | Automatic |
+| Backups of a private pilot, encrypted | Recovery | The owner's computer, and a second place the owner chooses | 7 days while the server runs. Longer on a disk that is not connected, or while the pilot is stopped: old ones go with the next backup | Automatic; the owner deletes them at the end |
 
 **Not collected:** day of birth, contacts, location, photos, advertising identifiers, analytics events, push tokens.
 

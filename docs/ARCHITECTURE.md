@@ -14,6 +14,16 @@ src/data             scope.ts    one account: sync, sending, reading
 src/domain           limits, catalogues, errors, types shared with the server contract
 ```
 
+## Text only, and what is stored where
+People write plain text; there are no uploads, media or link previews, and no storage buckets. All artwork is in the app, and the database keeps only
+the identifiers of the chosen paper, envelope, stamp, seal and avatar.
+
+| On the phone only | On the server |
+|---|---|
+| Drafts, unsent letters, the search text, what is on the screen, artwork | Account, connections, sent notes, questions and answers, each person's own marks, stamps, preferences, safety records |
+
+Each letter exists once on the server, with one small private row for each of the two people. Putting a letter away or marking it never copies it.
+
 ## Local data
 - One SQLCipher database per account, `note-<user id>.db`, with a random 256-bit key in the Keychain or Android Keystore
   (this device only, never in a backup). Opening checks `PRAGMA cipher_version` and fails without SQLCipher in every native

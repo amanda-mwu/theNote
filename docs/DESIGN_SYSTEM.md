@@ -36,6 +36,8 @@ const [ready] = useFonts(fontMap);                       // from src/ui/theme
   the system: Android 14 scales font size and line height apart and cuts the tails of letters. From 140%,
   `largeText` is true: stack side-by-side layouts. Never fix the height of something that holds text.
 - **State** is never colour alone: a tick, a filled icon, a heavier weight or words go with it.
+- **Keyboard:** press targets are `Tap`, never `Text onPress`: Android gives that the focus, but Enter does nothing. What fills a card takes
+  `ring="inside"`.
 - **Touch:** 48 by 48 at least. **One primary button** per screen. Do not nest cards.
 - **Hearts and pink** are options, not the theme. Reach for paper, sage, butter and ink first.
 
@@ -59,7 +61,7 @@ around a FlatList and `insideTabs` on tab screens. `Header` takes `onBack` or `o
 ```
 
 **Letters.** `LetterPaper` shows `greeting`, `body`, `signature` or any children.
-`EnvelopeCard` is the list item: pass `caption` ("A note from"), `name`, a formatted `date`, `opened`, and `status` with
+`EnvelopeCard` is the list item: pass `caption` ("A note from") with its `icon` (`note`, `questions` or `write` for an answer), `name`, a formatted `date`, `opened`, and `status` with
 `statusIcon`. It builds its own spoken label. The status is always the reader's own state, never the other person's.
 
 **Forms.** `TextField`, `TextArea` (`label`, `helper`, `error`, `limit`; `icon` replaces the visible label, for search only), `CodeInput` (`onComplete` fires on the last digit,
@@ -84,6 +86,8 @@ affected), `Sheet`, `EmptyState`, `ErrorState`, `EnvelopeListSkeleton`, `Skeleto
 No step is longer than 550 ms, except the drifting petals (1.1 s, nothing waits for them). A tap during opening or sealing jumps to the end. Start sending when sealing starts, and do
 not make the network wait for the animation. Everything runs on the UI thread. Vibration is a callback: `onHaptic(cue)`
 with `tap`, `soft`, `seal` or `success`; screens decide whether to vibrate.
+
+The system's own progress spinner (`ActivityIndicator`, in a loading `Button`) is not affected by the app's motion switch.
 
 Put `EnvelopeOpening` at the top of its container: its height changes when the letter takes over.
 

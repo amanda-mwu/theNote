@@ -4,7 +4,32 @@ Assessment only. Nothing here is built, and no cryptography is designed. Sources
 estimates, not quotes. Legal points are our reading; a lawyer decides.
 
 **Short answer.** Not for the alpha, the beta or the first commercial release. Before a commercial release, add the middle option: letters
-encrypted with a key held by a different provider than the database. Do two small things before the beta so the door stays open.
+encrypted with a key held by a different provider than the database. The preparation it needs, a way to retire old apps, is built.
+
+## For the owner, on one page
+
+| | Today: the server keeps readable letters | Middle: key held by another provider | End-to-end |
+|---|---|---|---|
+| Who can read letters | You, as operator; whoever breaks in | You still can; a stolen database copy can't be read | Only the two people |
+| Phone lost, mailbox kept | Everything comes back with an email code | Same | Nothing comes back without a saved key or a second phone |
+| Mailbox lost | The saved recovery code, if one was made | Same | Same for the account; old letters need the saved key as well |
+| Moving to a new phone | Sign in | Sign in | Sign in **and** key, or approve on the old phone |
+| Keyword search | On the phone | On the phone | On the phone |
+| Moderation | A report copies the letter on the server | Same | Only what the reporter's phone sends; the word check can be bypassed |
+| Accounts with a guardian (age 12) | Works | Works | Unsolved: a guardian's right to look needs a key of its own |
+| Storage | 1 | About 1.1 (a few dozen bytes a letter) | About 1.1 to 1.3, plus keys and an encrypted archive copy |
+| Running cost | $0 to start | About $5 to 50 a month | Servers little; design and review very expensive |
+| Changing to it later | – | One conversion of the database, 4 to 8 weeks | 5 to 9 months; old letters stay "from before" or are encrypted again by the phones |
+
+The storage factors are estimates; everything else is explained below.
+
+**Decide before real people join, because it is hard to take back:**
+1. **What you promise.** Never say "nobody can read your letters", nor that an email code will always bring everything back.
+2. **No server feature may read text**: no search, summary, preview or statistics on the server. Then both later designs stay possible.
+3. **Old apps can be retired.** Built: the server names the oldest app it accepts.
+4. **Age 12.** Opening it makes end-to-end encryption much harder. Decide on that together with the lawyer, not on the side.
+
+Nothing else has to be built now. If the middle or the end-to-end design is ever wanted, it is cheapest to change over while there are few letters.
 
 ## What it would and wouldn't change
 Today the server can read every letter ([PRIVACY.md](PRIVACY.md)). With end-to-end encryption only the two people's phones can. That protects
@@ -98,7 +123,7 @@ can't be bypassed, and some simplicity (a key to save, codes to compare). Search
 
 - **Private alpha (two people): A.** Tell both plainly that the operator can read letters. Two-step sign-in on the host; nobody opens the letters
   table. *Changes our mind:* they would only write honestly with C. Then wait; don't rush it.
-- **Closed beta: A**, with the two preparations below. Ask testers whether they would keep a recovery key, and whether "the operator can read this" stops
+- **Closed beta: A**. Ask testers whether they would keep a recovery key, and whether "the operator can read this" stops
   them. *Changes our mind:* more than one person with database access, or copies of it handled by others (your own encrypted backups are fine). Then do B at once.
 - **Commercial release: B**, key at another provider, every use logged. Keep saying "not end-to-end encrypted". *Changes our mind:*
   - Go to C when all of this holds: people want it more than easy recovery; a specialist designs it and an outside firm reviews it; a lawyer
@@ -110,11 +135,10 @@ The 5–9 months assume adults and teens only, no hardware vault, and an existin
 12 months would not surprise us. B's estimate assumes the present functions and tests are kept.
 
 ## Do now, cheaply
-1. **Before the first beta build: a way to retire old apps** (about 2–4 days). There is no minimum app version and letters carry no format mark, so an old
-   app would show an encrypted letter as gibberish. Let the server name the oldest supported version, and let the app show "Update The Note to read
-   this letter" for a format it doesn't know. Once old apps are out there, this can't be added to them.
-2. **Give answers their own id** (about 1–2 days). `send_answer` and the outbox recognise a repeated answer by comparing its text. Encrypted text
-   differs each time, and B has the same problem if the comparison runs in the database. Letters already have an id.
+1. **Done: a way to retire old apps.** The server names the oldest app version it accepts, and older ones ask for an update. So a new kind of letter can
+   be introduced without old apps showing gibberish.
+2. **Later, together with B or C: an id for answers.** `send_answer` recognises a repeated answer by comparing its text, which encrypted text would break.
+   An optional id can be added at that time; the version limit above then retires apps without it.
 3. **Free habits.** Don't promise that an email code will always bring everything back. No server feature may depend on reading text (search, previews,
    summaries, statistics). Keep every text rule in `src/domain` as well as in the database.
 4. **Not yet:** key tables, device lists or unused encryption code. They are easy to add later and would only be guesses today.

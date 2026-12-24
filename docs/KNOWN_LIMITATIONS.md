@@ -33,7 +33,7 @@ This is the only list. Other documents point here.
 - **A child may stay locked for up to a year after turning 13** if the phone's store keeps reporting the old age range. An appeal lifts it.
 - **The app switcher can show an open letter** when someone goes there straight from it: Android 13 and later hide it only once the app has been left,
   older versions may not at all. iPhones cover it.
-- **Changing the email address needs both mailboxes.** Whoever has lost the old one needs a person's help.
+- **Changing the email address needs both mailboxes**, or a recovery code made at least 7 days before. Whoever has neither needs a person's help.
 - **An app that is too old** still shows its letters, but sends and fetches nothing until it is updated.
 - **Unsent drafts are lost** when the account is signed out from another device, because the phone's copy is erased.
 - **The word filter for names knows English only.**

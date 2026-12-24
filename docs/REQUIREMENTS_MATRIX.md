@@ -1,19 +1,19 @@
 # Requirements matrix
 
 An independent comparison of the app with the owner's original brief, made 2026-12-23 on commit `8c54e57`
-and brought up to date the same day, last on `d642cc3` (later: only the lines named below). Section numbers are those of the brief.
+and brought up to date the same day, last on `d642cc3` (later: only the rows named below). Section numbers are those of the brief.
 
 | Status | Means |
 |---|---|
-| Verified | A check that can fail covers it, or reading or looking is enough to settle it; then the row says "read", "counted" or "looked at". **[run]**: I ran it, read it or looked at it on this commit. **[record]**: the check exists, but I didn't run it. Its result comes from the project's own run of the same code that day, or from [QA_RESULTS.md](QA_RESULTS.md), which describes an older build |
+| Verified | A check that can fail covers it, or reading or looking is enough to settle it; then the row says "read", "counted" or "looked at". **[run]**: I ran it, read it or looked at it on this commit. **[record]**: the check exists, but I didn't run it. Its result comes from the project's own run of the same code that day, or from [QA_RESULTS.md](QA_RESULTS.md) |
 | Built, not verified | In the code, which I read. No check covers it, or nobody has looked at it on a phone since |
 | Partial | Some of it is missing or was simplified |
 | Missing | Not there |
 | Blocked externally | Needs the named account, money, lawyer or hardware |
 | Deferred by decision | Left out on purpose; the place that says so is named |
 
-Seven rows were updated once more after the audit, not by the auditor, from looks at the final build: splash, app switcher, external keyboard, friends and
-a stamp, primary screens, PROGRESS, iPhone. Journeys 01 to 10 passed on that build.
+Seven rows were changed after that by the project itself. I checked them on `1a858ce` against their pictures and logs: five stand, "app switcher" and
+"external keyboard" went back to open. No tests were run again for this.
 
 What I ran: the app tests (576 passed, 0 skipped, no server); `npm audit` on `a97e699`, the libraries are the same. "Pictures of the running app"
 are those of the gallery, taken shortly before this commit; I looked at 32 of 118.
@@ -23,6 +23,46 @@ passed later. "journey 03" means `.maestro/03-…yaml`. Of the rows that were Ve
 and all line numbers.
 Paths without a folder are in `src/`; `db/`, `data/`, `screens/`, `domain/` followed by `.test` are in `tests/`. `0500:54` means
 `supabase/migrations/20261223000500_…sql`, line 54.
+
+## Open items
+
+All 32 rows that are not Verified; 4 of them are left out on purpose. The number is the section below, where the evidence stands. "Us" means engineering
+work that needs nobody else. Pilot: two invited adults with Android phones and a computer at home.
+
+| Requirement | Status | Depends on | Private pilot | Public release | Owner decides |
+|---|---|---|---|---|---|
+| Android adaptive and one-colour icon (7) | Built, not verified | Us: a picture with themed icons on | Small | Looks only | – |
+| Brand mark (7) | Built, not verified | Us: a picture of the opening page | None | Looks only | – |
+| Privacy policy before joining (10) | Built, not verified | Us: tap the links in a pilot build | Two adults should be able to read it | Blocks: needs hosted pages | – |
+| Privacy policy, terms, guidelines (24) | Built, not verified | Us: the same check | As above | Blocks: needs hosted pages | – |
+| Invitation link (11) | Partial | Us: the web page, tested locally. Then a domain | None: the code is enough | Harder to invite people | Domain, later |
+| Favourite (17) | Built, not verified | Us: a check with motion on | None | Feel only | – |
+| Button feedback (17) | Built, not verified | Us: a check with motion on | None | Feel only | – |
+| Loading (17) | Built, not verified | Us: a check with motion on | None | Feel only | – |
+| External keyboard (25) | Built, not verified | Us: one letter written and opened by keys | None | Accessibility | – |
+| Letter hidden in the app switcher (21) | Partial | Us: older Android and iPhone tried. Then a choice | Someone holding the unlocked phone can see the open letter | The same | Accept, or block it and screenshots too? |
+| Every primary screen (26) | Partial | Us: pictures of the rare pages | None | Faults there may go unseen | – |
+| CI: install, types, lint, tests, config, bundles, database, secret scan (28) | Built, not verified | Us: look at a finished run | None | Faults could slip in | – |
+| Costs for 100 to 100,000 people, all items (31) | Built, not verified | Us: prices checked at the source | None: $0 at home | Budget | Any paid plan |
+| Recovery when the mailbox is lost (10) | Partial | Us: what is safe without a person. Then a rule for support | None at home: the codes stay on the computer | People could lose their letters | How support checks who is asking |
+| iPhone (25) | Built, not verified | Us: a simulator with a test server. Then a real iPhone | iPhones can't take part | Blocks iPhone | Mac minutes on GitHub; Apple account |
+| iPhone pictures (30) | Partial | Us, once the simulator has letters | None | Blocks the App Store | – |
+| iPhone icons (7) | Built, not verified | Us: the simulator's home screen | None | Looks only | – |
+| Order of focus, listening to it (25) | Built, not verified | A person who listens to TalkBack; VoiceOver needs an iPhone | Only for people who use one | Accessibility | Who listens |
+| Slower phones (17) | Built, not verified | A real, older phone | The two phones will show it | Feel on cheap phones | – |
+| Encryption on the way (21) | Blocked externally | Us for the pilot. For the release a hosted server | Letters cross the Wi-Fi readable until it is done | Blocks | When to open a hosted server |
+| Signed bundle (30) | Blocked externally | Expo and Google accounts | None: the pilot app has its own key | Blocks Google Play | Accounts, final app id |
+| Signed iPhone build, TestFlight (30) | Blocked externally | Apple developer account, paid | No iPhone in the pilot | Blocks iPhone | Account, yearly fee |
+| Official rules checked (22) | Built, not verified | A lawyer | None: invited adults only | Blocks | Lawyer |
+| Guidelines, terms (23) | Built, not verified | A lawyer | None: two people who know each other | Blocks | Lawyer |
+| Six public pages (30) | Partial | Owner's facts, a lawyer, a host | Small: gaps are marked | Blocks | Name, address, contacts |
+| Texts, keywords, release notes, walkthrough, privacy and rating drafts (30) | Built, not verified | Owner's and a lawyer's reading | None | Blocks the stores | Approve the texts |
+| Duties before launch (23) | Blocked externally | People; registration with NCMEC | None: nobody watches reports, the guide says so | Blocks | Moderator, second person, contact |
+| 12: real consent provider (22) | Blocked externally | Contract with a provider, a lawyer | None: age 12 is closed | Blocks age 12 only | Whether and when to open age 12 |
+| Full-text search (6) | Deferred by decision | Nothing: another way was chosen (DECISIONS 12) | None | None at the sizes measured | – |
+| Ready for paid collections without rebuilding (16) | Deferred by decision | Nothing: DECISIONS 25 | None | Work when something is sold | Whether to sell anything |
+| Generated database types (20) | Deferred by decision | Nothing: DECISIONS 21 | None | None | – |
+| 13 to 17: guardian limits "when appropriate" (22) | Deferred by decision | Nothing: DECISIONS 20 | None: adults only | A lawyer may ask for them | – |
 
 ## 6. Architecture
 
@@ -50,7 +90,7 @@ Paths without a folder are in `src/`; `db/`, `data/`, `screens/`, `domain/` foll
 | App icon: folded envelope, diagonal fold, flower seal | Verified | [run] looked at `assets/images/icon.png`: envelope, diagonal fold, flower | Looked at as a file, not on a home screen |
 | Android adaptive and one-colour icon | Built, not verified | `assets/images/adaptive-*.png`; [run] looked at the coloured one | The one-colour version is white on nothing; it has to be seen on a phone with themed icons |
 | iPhone icons | Built, not verified | `assets/images/icon*.png` | Never seen on an iPhone |
-| Splash, light and dark | Verified | `assets/images/splash*.png`; [run] looked at both files; [record] looked at while the app starts, both |  |
+| Splash, light and dark | Verified | [run] looked at both files, and at pictures of the app starting on a virtual phone, light and dark | iPhone not checked |
 | Brand mark | Built, not verified | `art/BrandMark.tsx`, while the app opens and on the cover | In none of the pictures |
 | Empty-state illustrations | Verified | [run] looked at pictures of the running app: mailbox, owl, cat, fox, parent and child; `art/Illustration.tsx` | |
 | Envelopes, stamps, seals, paper details, navigation icons | Verified | [run] looked at pictures of the running app, light and dark; `art/EnvelopeParts.tsx`, `StampArt.tsx`, `SealArt.tsx`, `StationeryArt.tsx`, `Icon.tsx` | |
@@ -82,7 +122,7 @@ Paths without a folder are in `src/`; `db/`, `data/`, `screens/`, `domain/` foll
 | Recovery when the mailbox is lost | Partial | The address can be changed in time, with a code from both mailboxes: `app/settings/email.tsx`; [run] `screens/settings/email.test.tsx:29-69`, `data/device.test.ts:322`; [record] `data/live.test.ts:436` | Once the mailbox is lost, only a person can help. How that person checks who is asking is for the owner to decide |
 | Sign out | Verified | [run] `data/runtime.test.ts:121-156` | |
 | Terms, also after a change | Verified | [record] `data/live.test.ts:321`; `app/terms.tsx` | |
-| Privacy policy before joining | Built, not verified | `app/(start)/profile.tsx:137-145`: the links are always there | They open only when the build has a website address. The pilot serves the pages itself |
+| Privacy policy before joining | Built, not verified | `app/(start)/profile.tsx:137-145`: the links are always there | They open only when the build has a website address. The pilot serves the pages itself. A tap in Help opened the browser, but the picture shows the browser's own welcome page, not the policy |
 | Neutral age question before the address | Verified | [run] `screens/start/age.test.tsx:19-39`; [record] journey 01 | |
 | No notification or contacts request | Verified | [record] journeys 01, 07; permission list in QA_RESULTS | |
 | Name, avatar, favourite paper | Verified | [record] journey 01; `profile.tsx:118-134` | |
@@ -291,7 +331,7 @@ Paths without a folder are in `src/`; `db/`, `data/`, `screens/`, `domain/` foll
 | No trackers, no claim of end-to-end encryption | Verified | [run] read: `package.json`; `app/settings/privacy.tsx`, `site/index.html` say it plainly | |
 | Block, report, disconnect, manage privacy | Verified | [record] `db/people.test.mjs`, `safety.test.mjs`; journey 06 | |
 | Contact support | Verified | [run] with and without an address, and without an email app: `screens/settings/pages.test.tsx:168` | The build still needs the owner's address |
-| Letter hidden in the app switcher | Verified | [run] the cover, `screens/settings/switches.test.tsx:233`; `plugins/private-recents.js` for Android 13 and newer; [record] looked at on Android 16: blank once the app was left | Going there straight from an open letter still shows it, see SECURITY. Not asked for in the brief |
+| Letter hidden in the app switcher | Partial | [run] the cover, `screens/settings/switches.test.tsx:233`; pictures on Android 16: blank once the app was left; `plugins/private-recents.js` for Android 13 and newer | Going there straight from an open letter shows its text, on the same pictures. Accepted in SECURITY. Older Android and iPhone not tried. Not asked for in the brief |
 
 ## 22. Age and child safety
 
@@ -366,17 +406,17 @@ Paths without a folder are in `src/`; `db/`, `data/`, `screens/`, `domain/` foll
 | Strong contrast on every paper | Verified | [run] `domain/contrast.test.ts:27-66` | |
 | Not by colour alone | Verified | [run] `screens/shared/controls.test.tsx:82` | |
 | Errors read out | Verified | [run] `screens/shared/controls.test.tsx:103`, `screens/letters/sending.test.tsx:48` | Nobody has listened to it |
-| External keyboard | Verified | Focus ring in `Tap.tsx`; [record] Tab and Enter on Home, the place is clearly marked | One screen tried |
+| External keyboard | Built, not verified | Focus ring in `Tap.tsx`; [run] looked at pictures: Tab marks "Questions" in the bar clearly, Enter opens it | Only the bar was tried. Nobody has opened a letter, written, sent or closed a dialog with keys alone |
 | Slow connection | Verified | [record] journey 02 at EDGE speed; [run] `data/runtime.test.ts:135` | |
 | Long names, long notes | Verified | [record] looked at: a name of 40, a note of 1,500 characters, also at 200% text | |
-| iPhone | Built, not verified | `.github/workflows/ios.yml`; [record] on `23e6289` it compiled, opened in the simulator and was tapped through to the email page | Nothing behind the sign-in was ever used on iOS |
+| iPhone | Built, not verified | `.github/workflows/ios.yml`, `.maestro/ios/first-pages.yaml`; [record] on `23e6289` it compiled, opened in the simulator, was tapped through to the email page and opened again after closing | Nothing behind the sign-in was ever used on iOS |
 
 ## 26. Visual review
 
 | Requirement | Status | Evidence | What is missing |
 |---|---|---|---|
 | Running app looked at, one refinement round | Verified | [record] `AGENT_REVIEWS.md`, "Visual refinement" | |
-| Every primary screen | Partial | `.maestro/extra/gallery-*.yaml`, `scripts/gallery.mjs`: 59 screens, light and dark. [run] looked at 32 pictures; [record] all 118 retaken on the final build | Left out on purpose, being rare: a paused account, missing permission, terms, writing in practice, a refused letter |
+| Every primary screen | Partial | [record] `docs/gallery`: 59 screens, light and dark, taken on the final build; [run] looked at 32 of the 118 pictures, in the set before | Not in it: a paused account, missing permission, terms, writing in practice, a refused letter |
 | Dead links, idle controls | Verified | [run] read: every row in settings and help leads somewhere or says why not | |
 
 ## 27. Required tests
@@ -386,7 +426,7 @@ Paths without a folder are in `src/`; `db/`, `data/`, `screens/`, `domain/` foll
 | 1 Partners | Verified | [record] journeys 02, 06 and 08 | |
 | 2 Question | Verified | [record] journey 09, `data/live.test.ts:184` | |
 | 3 Parent and child | Verified | [record] journey 10: permission, joining, the parent's letter, opened and put away by the child, permission taken back; `data/live.test.ts:356`, `db/family.test.mjs:64,130` | |
-| 4 Friends and a stamp | Verified | [record] the server gives the Paper Crane, `data/live.test.ts:184`; journey 08 opens the book; [run] an earned one can be used there, `screens/settings/switches.test.tsx:135,180`; [record] journey 08 also checks that the words under a locked crane are gone; a new person does see them |  |
+| 4 Friends and a stamp | Verified | [record] journey 08: the Paper Crane is in the book and the words of a locked one are gone (I read its log; the log of a new person shows that those words do appear); the server gives the stamp, `data/live.test.ts:184`; [run] it can be used, `screens/settings/switches.test.tsx:135,180` | |
 | 5 New device | Verified | [record] journey 08 (letters and search), `data/live.test.ts:212` (letters, stamps, settings); [run] `data/integrity.test.ts:550` | |
 | 6 Offline and once | Verified | [run] `outbox.test.ts:50-88`; [record] journey 04, `db/concurrency.test.mjs:15` | |
 | 7 Blocking | Verified | [record] journey 06, `db/people.test.mjs:181`; [run] `outbox.test.ts:138` | |
@@ -421,7 +461,7 @@ Paths without a folder are in `src/`; `db/`, `data/`, `screens/`, `domain/` foll
 | Installable Android build | Verified | [record] QA_RESULTS, `npm run build:android:test` | |
 | Android App Bundle | Verified | [record] test variant builds | |
 | Signed bundle | Blocked externally | `RELEASE.md` | Expo and Google accounts |
-| iPhone simulator build | Verified | [record] GitHub's run on `8c54e57`: compiled unsigned, opened in the simulator | Not repeated since: newer runs got no Mac |
+| iPhone simulator build | Verified | [record] GitHub's run on `23e6289`: compiled unsigned, opened in the simulator of a Mac with an Apple chip | Failed on the Intel Mac while installing libraries |
 | Signed iPhone build, TestFlight | Blocked externally | `RELEASE.md:24-31` | Apple developer account |
 | iPhone pictures | Partial | `STORE_LISTING.md` | The simulator could take them, but the one on GitHub has no server with letters. Needs a Mac or the hosted server |
 | Texts, keywords, release notes, walkthrough, privacy and rating drafts | Built, not verified | `STORE_LISTING.md` | |
@@ -435,7 +475,7 @@ Paths without a folder are in `src/`; `db/`, `data/`, `screens/`, `domain/` foll
 | Costs for 100 to 100,000 people, all items | Built, not verified | `OPERATING_COSTS.md`, recalculated from two reviews | I didn't check the prices |
 | All 20 documents | Verified | [run] all exist | |
 | README topics | Verified | [run] read: `README.md`, "Go on with the work" | |
-| PROGRESS topics | Verified | `PROGRESS.md`; read: state, phases, open work and who has it |  |
+| PROGRESS topics | Verified | [run] read at `1a858ce`: state, phases, open work and who has it | It says that no engineering is under way; to be rewritten at the end of the present round |
 | Decisions | Verified | [run] read: `DECISIONS.md`, 32 entries | |
 
 ## Changed from the brief

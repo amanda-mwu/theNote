@@ -11,23 +11,26 @@ people in one home is ready ([PILOT.md](PILOT.md)). It is not hosted and not pub
 | Setup, architecture, contract | done |
 | Database, security rules, server functions | done on the local server |
 | Design system, artwork, screens, offline storage and sync | done |
-| Security reviews, independent behaviour review, code cleanup, visual refinement | done twice, see [AGENT_REVIEWS.md](AGENT_REVIEWS.md) |
-| Android test build and phone journeys | done on a virtual phone |
-| iPhone: compiles unsigned, opens in the simulator, first pages tapped through | done on GitHub's Macs |
+| Security reviews, independent behaviour review, code cleanup, visual refinement | done three times, see [AGENT_REVIEWS.md](AGENT_REVIEWS.md) |
+| Android test build and phone journeys | done on a virtual phone; repeated by GitHub on another Android version while the repository is public |
+| iPhone: compiles unsigned, opens in the simulator, journeys with a server | [QA_RESULTS.md](QA_RESULTS.md) says how far |
 | iPhone: a real phone, TestFlight | waits for an Apple account |
-| Backup and restore | practised with made-up data on this computer; hosted: not yet |
-| Pilot at home: server, test app, guide | ready; needs two Android phones |
+| Backup and restore | encrypted, daily if switched on, seven days, a second place if chosen ([RECOVERY.md](RECOVERY.md)); practised with made-up data; hosted: not yet |
+| Lost mailbox | recovery code, works from 7 days after it was made |
+| Costs and capacity | measured and modelled ([OPERATING_COSTS.md](OPERATING_COSTS.md)); $0 a month for the pilot |
+| Pilot at home: encrypted connection, accounts by invitation only, test app, guide | ready; needs two Android phones |
 | Hosted server, email sender, CAPTCHA key | waits for the owner's accounts |
 | Store release | waits for all of the above and the legal texts |
 
-**Who has what:** no engineering task is under way or assigned. All open work is the owner's list below, then the ideas at the end.
+**Pilot, first steps of the owner:** start it ([PILOT.md](PILOT.md)), keep a copy of the backup key somewhere else, choose a second place for backups,
+and switch the daily backup on if wanted.
 
 ## Steps only the owner can take
 What each open point blocks is listed in [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md).
 
 | Step | Where | Unlocks |
 |---|---|---|
-| Create the hosted project (Pro plan before real users) | [DEPLOYMENT.md](DEPLOYMENT.md), part 2 | Everything outside this computer |
+| Create the hosted project (Supabase Free to begin with; paying needs the owner's yes) | [DEPLOYMENT.md](DEPLOYMENT.md), part 2 | Everything outside this computer |
 | Choose an email sender and a domain | [DEPLOYMENT.md](DEPLOYMENT.md) | Sign-in codes for real people |
 | Create a Cloudflare Turnstile key | [DEPLOYMENT.md](DEPLOYMENT.md) | Production builds; they refuse to start without it |
 | Choose the final app identifiers | [RELEASE.md](RELEASE.md) | Store builds; they can't be changed later |
@@ -41,5 +44,5 @@ What each open point blocks is listed in [KNOWN_LIMITATIONS.md](KNOWN_LIMITATION
 ## Ideas for later, none of them needed for the pilot
 - After opening, keep the envelope with its stamp small below the letter, as a keepsake.
 - A picture of its own for "Not quite yet" (under 12).
-- The web page for invitation links, together with the first hosted server.
+- Putting the finished web page for invitation links (`site/invite.html`) online, together with the first hosted server.
 - The rare circle of locks on a birthday, see [SECURITY.md](SECURITY.md), once the pilot has shown how people use the app.

@@ -34,3 +34,11 @@
 | 30 | Questions stand on Home too, next to notes | One mailbox to look at; the Questions page sorts them |
 | 31 | Moderation is done from the command line | The brief allows any workflow, and a web console would be one more door to guard |
 | 32 | Opening a letter takes 2.4 seconds and sealing one 3, more than the 200 to 550 ms of a single movement | They are the heart of the app, made of short steps; one tap ends them and reduced motion skips them |
+| 33 | Text only, for good; artwork ships with the app | Owner's decision. Keeps storage at $0, and leaves nothing to moderate in pictures |
+| 34 | $0 a month until demand is measured, no automatic upgrade | Owner's decision. What would justify paying is in [OPERATING_COSTS.md](OPERATING_COSTS.md) |
+| 35 | The private pilot takes invited adults only | Owner's decision. The audience of 12 to 35 is unchanged |
+| 36 | A lost mailbox is answered with a one-time recovery code that starts to work after 7 days, and nothing weaker | Compared: **recovery code** (built: only its owner has it, and the wait and the notice on Home expose one a thief made); **trusted device** (left out: a stolen, signed-in phone could take the account for good); **moving to a new address** (existed: needs both mailboxes); **export** (existed: saves the letters, not the account) |
+| 37 | **Open, owner:** may a person ever check by hand who somebody is, and give back an account without a code? | It needs a rule for proof that an impostor can't meet. Until then the app says that there is no way |
+| 38 | Backups are encrypted, kept 7 days in both places, and run daily through Windows once the owner switches it on | Longer would break the promise that deleted letters leave the backups after 7 days |
+| 39 | The pilot has its own certificate authority, which only the test app trusts | A home address can't get a public certificate; switching the check off was never an option |
+| 40 | Used sign-in tokens stay 90 days | They reveal a copied sign-in. Costs about 27 KB a person for each hour of daily use |

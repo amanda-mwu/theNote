@@ -1,7 +1,7 @@
 # Test results
 
 2026-12-23, on the app and server code of `286e905`; later commits only change the iPhone check and documents. Local server only, no real people.
-How to repeat each check: [TESTING.md](TESTING.md). GitHub repeats the automated ones, also the live tests, on every push:
+How to repeat each check: [TESTING.md](TESTING.md). GitHub repeats the automated ones, also the live tests, when code is pushed:
 <https://github.com/amanda-mwu/theNote/actions>.
 
 ## Automated
@@ -43,9 +43,22 @@ Virtual Pixel 7, Android 16 (API 36), release build (SHA-256 `e5eee821…d75311`
 | Start-up picture, light and dark; Tab and Enter on a keyboard | Fine |
 | App switcher (Android 16) | Blank once the app was left; shows an open letter to whoever goes there straight from it |
 | Letters in the app's files, phone log | No letter text, name or address; checked on an earlier build (`5b7f4f4`) |
-| 10,000 letters | First download under 40 s, search 0.1 s after typing; earlier build |
 
-## Archive speed
+## Archive speed on the phone
+The real app with its **encrypted** database on the virtual Pixel 7 (Android 16, 3 GB of memory, drawing without a graphics card), the server on the same computer.
+A real phone and a real network differ. `.maestro/extra/many-letters.yaml`; one run each, the starts five times. The 50,000 were measured one build later.
+
+| Letters | First download of all | Search, from typing to the result | Start (median, first picture) | Memory | Files on the phone | Received |
+|---|---|---|---|---|---|---|
+| 1,000 | 4 s | 0.2 s | 1.1 s | 149 MB | 1.4 MB | 0.6 MB |
+| 10,000 | 50 s | 0.1 s | 0.8 s | 149 MB | 13 MB | 5.8 MB |
+| 50,000 | 3 min 37 s | 0.8 s | 0.8 s | 152 MB | 49 MB | 29 MB |
+
+- The search time includes what the test tool needs. After closing, the app was back on Home in 3 to 4 s, again with the tool.
+- All of it downloads once, on a new phone. Afterwards only new letters are fetched. The oldest letters come first, so the newest appear at the end.
+- Memory does not grow with the number of letters. Letters of about 170 characters; 2,000 characters take more room, see [OPERATING_COSTS.md](OPERATING_COSTS.md).
+
+## Archive speed on a desktop
 On this computer (Intel i5-14400F, Windows 11, Node 24, SQLite without encryption), not on a phone: `node scripts/measure-archive.mjs`.
 
 | Letters | First page | Slowest search | Storing all of them once | Size |
