@@ -1,16 +1,16 @@
 == Run
-commit d5532fa592, run 51552179641, 2026-12-24T09:38:11.908Z
+commit 8c8aa0737d, run 51562459058, 2026-12-24T10:53:54.438Z
 
 == Steps (seconds)
-simulator-ready	passed	484
-journeys	FAILED	344
-storage-of-ada	passed	6
-names-on-home	passed	147
-names-on-letter	FAILED	132
-names-on-write	passed	136
-other-person	FAILED	190
-storage-of-ben	passed	4
-storage-leftovers	passed	17
+simulator-ready	passed	77
+journeys	passed	478
+storage-of-ada	passed	4
+names-on-home	passed	164
+names-on-letter	passed	129
+names-on-write	passed	118
+other-person	passed	131
+storage-of-ben	passed	3
+storage-leftovers	passed	14
 
 == Versions
 ProductName:		macOS
@@ -20,205 +20,26 @@ Xcode 26.6
 Build version 17F113
 v24.24.0
 iPhone 17 Pro iOS-26-4
-The simulator started in 99 s
+The simulator started in 137 s
 
 == Journeys
-FAILED  1-begin  181.433
-        Assertion is false: "Connect with the person who gave you this code\?" is visible
-FAILED  2-write  48.803
-        Element not found: Text matching regex: Ben
-FAILED  3-read  3.266
-        Unknown error
-FAILED  4-question  2.031
-        Unknown error
-FAILED  5-offline  43.319
-        Element not found: Text matching regex: Ben
-FAILED  6-other-person  130.219
-        Assertion is false: "An answer from Ada.*Sealed" is visible
-passed  home  41.259
-FAILED  letter  82.917
-        Element not found: Text matching regex: A question from Ben.*
-passed  write  46.6
-
-== What was on the screen when it failed
-1-begin, step 34: Assertion is false: "Connect with the person who gave you this code\?" is visible
-    The Note (Preview) 402x874
-    Back 48x48
-    Add someone 338x27
-    Add someone 338x27
-    How to add someone 370x56
-    Invite = radio button, unchecked 118x48
-    I have a code = radio button, checked 119x48
-    Note ID = radio button, unchecked 118x48
-    Someone gave you a code 370x27
-    Someone gave you a code 370x27
-    Invitation code 370x21
-    Invitation code = [code] 366x50
-    An invitation code has 10 letters and numbers. Please check it. 346x41
-    An invitation code has 10 letters and numbers. Please check it. 346x41
-    Continue 370x54
-    Vertical scroll bar, 1 page = 0% 30x666
-    Horizontal scroll bar, 1 page = 0% 278x30
-    Vertical scroll bar, 1 page = 0% 30x666
-    Horizontal scroll bar, 1 page = 0% 278x30
-    9:25 AM 37x20
-    Cellular = No signal 19x12
-    SSID, 3 of 3 Wi-Fi bars 17x12
-    100% battery power = Not charging 27x13
-2-write, step 7: Element not found: Text matching regex: Ben
-    The Note (Preview) 402x874
-    Close 48x48
-    Who is it for? 318x27
-    Who is it for? 318x27
-    You’re not connected with anyone yet. What you write stays in your drafts until you are. 362x49
-    You’re not connected with anyone yet. What you write stays in your drafts until you are. 362x49
-    Add someone 362x54
-    Vertical scroll bar, 1 page = 0% 30x135
-    Horizontal scroll bar, 1 page = 0% 402x30
-    Vertical scroll bar, 1 page = 0% 30x135
-    Horizontal scroll bar, 1 page = 0% 402x30
-    9:26 AM 37x20
-    Cellular = No signal 19x12
-    SSID, 3 of 3 Wi-Fi bars 17x12
-    100% battery power = Not charging 27x13
-3-read, step 3: Error: send: Cannot read properties of undefined (reading 'id')
-    The Note (Preview) 402x874
-    Close 48x48
-    Who is it for? 318x27
-    Who is it for? 318x27
-    You’re not connected with anyone yet. What you write stays in your drafts until you are. 362x49
-    You’re not connected with anyone yet. What you write stays in your drafts until you are. 362x49
-    Add someone 362x54
-    Vertical scroll bar, 1 page = 0% 30x135
-    Horizontal scroll bar, 1 page = 0% 402x30
-    Vertical scroll bar, 1 page = 0% 30x135
-    Horizontal scroll bar, 1 page = 0% 402x30
-    9:26 AM 37x20
-    Cellular = No signal 19x12
-    SSID, 3 of 3 Wi-Fi bars 17x12
-    100% battery power = Not charging 27x13
-4-question, step 3: Error: send: Cannot read properties of undefined (reading 'id')
-    The Note (Preview) 402x874
-    Close 48x48
-    Who is it for? 318x27
-    Who is it for? 318x27
-    You’re not connected with anyone yet. What you write stays in your drafts until you are. 362x49
-    You’re not connected with anyone yet. What you write stays in your drafts until you are. 362x49
-    Add someone 362x54
-    Vertical scroll bar, 1 page = 0% 30x135
-    Horizontal scroll bar, 1 page = 0% 402x30
-    Vertical scroll bar, 1 page = 0% 30x135
-    Horizontal scroll bar, 1 page = 0% 402x30
-    9:26 AM 37x20
-    Cellular = No signal 19x12
-    SSID, 3 of 3 Wi-Fi bars 17x12
-    100% battery power = Not charging 27x13
-5-offline, step 8: Element not found: Text matching regex: Ben
-    The Note (Preview) 402x874
-    Close 48x48
-    Who is it for? 318x27
-    Who is it for? 318x27
-    You’re not connected with anyone yet. What you write stays in your drafts until you are. 362x49
-    You’re not connected with anyone yet. What you write stays in your drafts until you are. 362x49
-    Add someone 362x54
-    Vertical scroll bar, 1 page = 0% 30x135
-    Horizontal scroll bar, 1 page = 0% 402x30
-    Vertical scroll bar, 1 page = 0% 30x135
-    Horizontal scroll bar, 1 page = 0% 402x30
-    9:27 AM 36x20
-    Cellular = No signal 19x12
-    SSID, 3 of 3 Wi-Fi bars 17x12
-    100% battery power = Not charging 27x13
-6-other-person, step 20: Assertion is false: "An answer from Ada.*Sealed" is visible
-    The Note (Preview) 402x874
-    Stamp book 48x48
-    Settings 48x48
-    Good morning, Ben 276x32
-    Good morning, Ben 276x32
-    Sent 85x48
-    Drafts 97x48
-    Vertical scroll bar, 1 page = 0% 30x48
-    Vertical scroll bar, 1 page = 0% 30x48
-    A little space for someone to surprise you. 370x64
-    A little space for someone to surprise you. 370x64
-    Add someone you know, and you can leave each other notes. 370x48
-    Add someone you know, and you can leave each other notes. 370x48
-    Add someone 370x54
-    Open a first letter 370x54
-    Vertical scroll bar, 1 page = 0% 30x653
-    Horizontal scroll bar, 1 page = 0% 402x30
-    Vertical scroll bar, 1 page = 0% 30x653
-    Horizontal scroll bar, 1 page = 0% 402x30
-    Write 68x68
-    Home [selected] 80x60
-    Questions 80x60
-    Archive 80x60
-    People 81x60
-    9:37 AM 36x20
-    Cellular = No signal 19x12
-    SSID, 3 of 3 Wi-Fi bars 17x12
-    100% battery power = Not charging 27x13
-letter, step 7: Element not found: Text matching regex: A question from Ben.*
-    The Note (Preview) 402x874
-    Stamp book 48x48
-    Settings 48x48
-    Good morning, Ada 276x32
-    Good morning, Ada 276x32
-    Sent 85x48
-    Drafts 97x48
-    Vertical scroll bar, 1 page = 0% 30x48
-    Vertical scroll bar, 1 page = 0% 30x48
-    A little space for someone to surprise you. 370x64
-    A little space for someone to surprise you. 370x64
-    Add someone you know, and you can leave each other notes. 370x48
-    Add someone you know, and you can leave each other notes. 370x48
-    Add someone 370x54
-    Open a first letter 370x54
-    Vertical scroll bar, 1 page = 0% 30x653
-    Horizontal scroll bar, 1 page = 0% 402x30
-    Vertical scroll bar, 1 page = 0% 30x653
-    Horizontal scroll bar, 1 page = 0% 402x30
-    Write 68x68
-    Home [selected] 80x60
-    Questions 80x60
-    Archive 80x60
-    People 81x60
-    9:32 AM 37x20
-    Cellular = No signal 19x12
-    SSID, 3 of 3 Wi-Fi bars 17x12
-    100% battery power = Not charging 27x13
-
-== Last lines of journeys
-Requested 1 shards, but it cannot be higher than the number of flows (0). Will use 1 shards instead.
-
-Waiting for flows to complete...
-[Failed] 1-begin (3m 1s) (Assertion is false: "Connect with the person who gave you this code\?" is visible)
-[Failed] 2-write (49s) (Element not found: Text matching regex: Ben)
-[Failed] 3-read (3s)
-[Failed] 4-question (2s)
-[Failed] 5-offline (43s) (Element not found: Text matching regex: Ben)
-
-5/5 Flows Failed
-
-== Last lines of names-on-letter
-Waiting for flows to complete...
-[Failed] letter (1m 23s) (Element not found: Text matching regex: A question from Ben.*)
-
-1/1 Flow Failed
-
-== Last lines of other-person
-Waiting for flows to complete...
-[Failed] 6-other-person (2m 10s) (Assertion is false: "An answer from Ada.*Sealed" is visible)
-
-1/1 Flow Failed
+passed  1-begin  173.583
+passed  2-write  76.657
+passed  3-read  46.971
+passed  4-question  46.343
+passed  5-offline  87.829
+passed  6-other-person  79.571
+passed  home  40.537
+passed  letter  41.32
+passed  write  42.337
 
 == storage-leftovers
-dev.thenote.app.preview: 57185
+dev.thenote.app.preview: 74548
 Nothing of the older version is left.
 
 == storage-of-ada
-Documents/SQLite/note-….db: 4096 bytes, 7.956 bits per byte, begins f046022051a7095e
-its side file: 74192 bytes, 7.997 bits per byte
+Documents/SQLite/note-….db: 4096 bytes, 7.955 bits per byte, begins b1a76745f83b6941
+its side file: 531512 bytes, 7.999 bits per byte
 sqlite3 says: Parse error in 3rd command line argument: file is not a database (26)
   .com.apple.mobile_container_manager.metadata.plist
   Documents/installed
@@ -234,12 +55,12 @@ sqlite3 says: Parse error in 3rd command line argument: file is not a database (
   Library/SplashBoard/Snapshots/dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
   Library/SplashBoard/Snapshots/dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
   Library/SplashBoard/Snapshots/dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
-14 files searched, 225 KB
+14 files searched, 692 KB
 The letters on this phone cannot be read without its key.
 
 == storage-of-ben
-Documents/SQLite/note-….db: 4096 bytes, 7.950 bits per byte, begins b6893c69b2772da1
-its side file: 65952 bytes, 7.997 bits per byte
+Documents/SQLite/note-….db: 4096 bytes, 7.958 bits per byte, begins 92225690746c4745
+its side file: 135992 bytes, 7.998 bits per byte
 sqlite3 says: Parse error in 3rd command line argument: file is not a database (26)
   .com.apple.mobile_container_manager.metadata.plist
   Documents/installed
@@ -255,7 +76,7 @@ sqlite3 says: Parse error in 3rd command line argument: file is not a database (
   Library/SplashBoard/Snapshots/dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
   Library/SplashBoard/Snapshots/dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
   Library/SplashBoard/Snapshots/dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
-14 files searched, 233 KB
+14 files searched, 321 KB
 The letters on this phone cannot be read without its key.
 
 == backend
@@ -272,16 +93,17 @@ Stamp book 48x48
 Settings 48x48
 Good morning, Ada 276x32
 Good morning, Ada 276x32
+Dismiss 48x48
+Letters arrive without a sound 259x24
+Letters arrive without a sound 259x24
+If you like, your phone can say this once a day: “Your mailbox is here, if you feel like a look.” 259x63
+If you like, your phone can say this once a day: “Your mailbox is here, if you feel like a look.” 259x63
+Choose a time 105x48
 Sent 85x48
 Drafts 97x48
 Vertical scroll bar, 1 page = 0% 30x48
 Vertical scroll bar, 1 page = 0% 30x48
-A little space for someone to surprise you. 370x64
-A little space for someone to surprise you. 370x64
-Add someone you know, and you can leave each other notes. 370x48
-Add someone you know, and you can leave each other notes. 370x48
-Add someone 370x54
-Open a first letter 370x54
+A question from Ben, December 24 370x122
 Vertical scroll bar, 1 page = 0% 30x653
 Horizontal scroll bar, 1 page = 0% 402x30
 Vertical scroll bar, 1 page = 0% 30x653
@@ -291,7 +113,37 @@ Home [selected] 80x60
 Questions 80x60
 Archive 80x60
 People 81x60
-9:30 AM 38x20
+10:47 AM 45x20
+Cellular = No signal 19x12
+SSID, 3 of 3 Wi-Fi bars 17x12
+100% battery power = Not charging 27x13
+
+== Names on the screen "letter", in order
+The Note (Preview) 402x874
+Back 48x48
+From Ben 234x27
+From Ben 234x27
+Favorite = 0 48x48
+More 48x48
+December 24 234x21
+December 24 234x21
+Ben asks 262x22
+Ben asks 262x22
+What made you smile today 320x33
+What made you smile today 320x33
+You answered 320x21
+You answered 320x21
+A dog in a raincoat 320x30
+A dog in a raincoat 320x30
+Ada 320x34
+Ada 320x34
+Write a note of your own 222x48
+Put away 135x48
+Vertical scroll bar, 2 pages = 0% 30x666
+Horizontal scroll bar, 1 page = 0% 278x30
+Vertical scroll bar, 2 pages = 0% 30x666
+Horizontal scroll bar, 1 page = 0% 278x30
+10:49 AM 46x20
 Cellular = No signal 19x12
 SSID, 3 of 3 Wi-Fi bars 17x12
 100% battery power = Not charging 27x13
@@ -323,7 +175,7 @@ Horizontal scroll bar, 1 page = 0% 402x30
 Vertical scroll bar, 2 pages = 0% 30x655
 Horizontal scroll bar, 1 page = 0% 402x30
 Choose an envelope 370x54
-9:34 AM 38x20
+10:51 AM 43x20
 Cellular = No signal 19x12
 SSID, 3 of 3 Wi-Fi bars 17x12
 100% battery power = Not charging 27x13
