@@ -358,13 +358,14 @@ test('on a server for invited people only a right code lets a new address in, te
     await t.query(`update private.settings set registration = 'invited', adults_only = true`);
     const hook = async (metadata) =>
       (await t.query('select app.before_user_created($1) as r', [{ user: { email: 'nobody-invited@example.com', user_metadata: metadata } }]))[0].r;
-    const counted = async () => (await t.query('select count(*)::int as n from private.rate_events'))[0].n;
-    const before = await counted();
+    // Only rows this transaction wrote: the other test files write to the same table at the same time, and theirs show up once committed.
+    const traces = async () => (await t.query(`select count(*)::int as n from private.rate_events where pg_xact_status(xmin::text::xid8) = 'in progress'`))[0].n;
     for (const metadata of [{ recovery_code: WRONG }, { recovery_code: WRONG, age_band: 'adult' }, { recovery_code: null }, { age_band: 'adult' }, undefined]) {
       assert.deepEqual(await hook(metadata), REFUSED);
     }
-    assert.equal(await counted(), before, 'wrong codes leave no trace and count against nobody');
+    assert.equal(await traces(), 0, 'wrong codes leave no trace and count against nobody');
     for (let i = 0; i < 10; i += 1) assert.deepEqual(await hook({ recovery_code: code }), {});
+    assert.equal(await traces(), 10, 'right ones do');
     assert.deepEqual(await hook({ recovery_code: code }), REFUSED);
     await t.query(`update private.rate_events set at = at - interval '1 day' where user_id = $1`, [a.id]);
     assert.deepEqual(await hook({ recovery_code: code }), {}, 'and again the next day');
