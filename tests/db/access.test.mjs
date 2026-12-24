@@ -37,9 +37,9 @@ test('the public functions are exactly the ones in the contract', () => {
     'accept_guardian', 'accept_request', 'accept_terms', 'apply_age_signal', 'block_user', 'cancel_request', 'child_create_invitation',
     'child_decide_request', 'child_delete', 'child_enroll', 'child_export', 'child_new_pairing_code', 'child_release', 'child_remove_connection', 'child_revoke_consent',
     'child_set_sharing', 'consent_record', 'consent_start', 'consent_status', 'consent_test_approve', 'create_invitation',
-    'create_profile', 'decline_request', 'delete_my_account', 'discard_signup', 'dismiss_notice', 'export_my_data', 'list_sessions', 'mod_act',
+    'create_profile', 'create_recovery_code', 'decline_request', 'delete_my_account', 'discard_signup', 'dismiss_notice', 'export_my_data', 'finish_recovery', 'list_sessions', 'mod_act',
     'mod_decide_appeal', 'mod_list_appeals', 'mod_list_reports', 'mod_set_legal_hold', 'mod_view_report', 'my_status', 'purge_expired',
-    'redeem_invitation', 'remove_connection', 'report', 'request_by_note_id', 'revoke_invitation', 'revoke_other_sessions',
+    'recovery_code_status', 'redeem_invitation', 'remove_connection', 'remove_recovery_code', 'report', 'request_by_note_id', 'revoke_invitation', 'revoke_other_sessions',
     'revoke_session', 'rotate_note_id', 'send_answer', 'send_letter', 'set_connection_prefs', 'set_letter_state', 'set_note_id_lookup',
     'set_preferences', 'submit_appeal', 'sync_account', 'sync_letters', 'unblock_user', 'update_profile']);
 });
@@ -80,7 +80,7 @@ test('a function added by a later migration starts without access', async () => 
 test('internal helpers open to signed-in people are the known few', async () => {
   const rows = await sql(`select proname from pg_proc where pronamespace = 'private'::regnamespace
     and has_function_privilege('authenticated', oid, 'execute') order by 1`);
-  assert.deepEqual(rows.map((r) => r.proname), ['account_json', 'caller_id', 'iso', 'letter_json', 'people_view', 'require_caller', 'require_user']);
+  assert.deepEqual(rows.map((r) => r.proname), ['account_json', 'caller_id', 'iso', 'letter_json', 'people_view', 'recovery_waiting', 'require_caller', 'require_user']);
 });
 
 test('anon can call nothing', async () => {
@@ -145,10 +145,10 @@ test('someone without a profile, suspended, or without consent is stopped in eve
   await rpc(guardian, 'child_revoke_consent', { p_child_id: kid.id });
 
   const cases = [
-    [fresh, 'no_profile', { my_status: 'ok', discard_signup: 'ok', create_profile: 'invalid_input' }],
-    [bad, 'suspended', { my_status: 'ok', discard_signup: 'profile_exists', create_profile: 'profile_exists', submit_appeal: 'empty_text',
+    [fresh, 'no_profile', { my_status: 'ok', discard_signup: 'ok', create_profile: 'invalid_input', finish_recovery: 'reauth_required' }],
+    [bad, 'suspended', { my_status: 'ok', discard_signup: 'profile_exists', create_profile: 'profile_exists', finish_recovery: 'profile_exists', submit_appeal: 'empty_text',
       export_my_data: 'reauth_required', delete_my_account: 'reauth_required', child_release: 'not_found' }],
-    [kid, 'consent_required', { my_status: 'ok', discard_signup: 'profile_exists', create_profile: 'profile_exists',
+    [kid, 'consent_required', { my_status: 'ok', discard_signup: 'profile_exists', create_profile: 'profile_exists', finish_recovery: 'profile_exists',
       report: 'not_found', apply_age_signal: 'invalid_input', accept_guardian: 'not_found',
       delete_my_account: 'reauth_required', child_release: 'not_found', child_delete: 'not_found' }],
   ];
@@ -166,7 +166,7 @@ test('tables: anon is refused, signed-in people cannot write and see only their 
   const tables = (await sql(`select relname from pg_class where relnamespace = 'private'::regnamespace and relkind = 'r'`)).map((r) => r.relname);
   const readable = { profiles: 'id = $1', preferences: 'user_id = $1', giving_days: 'user_id = $1', unlocked_stamps: 'user_id = $1',
     invitations: 'inviter_id = $1', notices: 'user_id = $1', reports: 'reporter_id = $1', mailbox: 'owner_id = $1', letters: 'recipient_id = $1 or sender_id = $1',
-    answers: 'letter_id is not null' };
+    answers: 'letter_id is not null', recovery_codes: 'user_id = $1' };
   for (const table of tables) {
     for (const who of ['anon', 'service_role']) {
       const t = await transaction();

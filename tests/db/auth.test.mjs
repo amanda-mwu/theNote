@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { before, test } from 'node:test';
 import { createClient } from '@supabase/supabase-js';
-import { adult, born, emails, grantedConsent, localApi, rpc, TERMS, transaction, value } from './helpers.mjs';
+import { adult, born, emails, grantedConsent, localApi, purge, rpc, sql, TERMS, transaction, value } from './helpers.mjs';
 
 const MAIL = process.env.TEST_MAIL_URL ?? 'http://127.0.0.1:55324';
 let url, key;
@@ -74,6 +74,52 @@ test('an adult signs up with an emailed code, works through the API, and can del
   assert.equal((await c.rpc('delete_my_account')).error, null);
   assert.equal((await c.rpc('my_status')).error.message, 'not_signed_in');
   assert.equal(await value('select count(*)::int from auth.users where email = $1', [email]), 0);
+});
+
+test('used refresh tokens go after 90 days, and no phone is signed out by it', async () => {
+  const email = address();
+  const c = await signIn(email, { age_band: 'adult' });
+  await c.rpc('create_profile', { p_display_name: 'Rosa', p_avatar: 'owl', p_birth_month: born(40), p_terms_version: TERMS });
+  const used = [(await c.auth.getSession()).data.session.refresh_token];
+  for (let i = 0; i < 3; i += 1) {
+    const { data, error } = await c.auth.refreshSession();
+    assert.equal(error, null);
+    used.push(data.session.refresh_token);
+  }
+  const current = used.pop();
+  const kept = async () => (await sql('select r.token from auth.refresh_tokens r join auth.users u on u.id::text = r.user_id where u.email = $1 order by r.id', [email])).map((r) => r.token);
+  const age = (days) => sql(`update auth.refresh_tokens r set updated_at = now() - make_interval(days => $2), created_at = now() - make_interval(days => $2)
+    from auth.users u where u.id::text = r.user_id and u.email = $1`, [email, days]);
+  await age(89);
+  await purge();
+  assert.deepEqual(await kept(), [...used, current]);
+  await age(91);
+  await purge();
+  assert.deepEqual(await kept(), [used.at(-1), current], 'the current one and the one before it');
+
+  // A phone that never got the reply to its last refresh comes back with the one before.
+  const refresh = async (refresh_token) => (await client().auth.refreshSession({ refresh_token })).error?.status ?? 'ok';
+  assert.equal(await refresh(used.at(-1)), 'ok');
+  assert.equal(await refresh(used[0]), 400, 'an old one is worth nothing');
+  assert.equal((await c.rpc('my_status')).data.state, 'active', 'and trying it ends no session');
+});
+
+test('a phone that was away for weeks ends the session of whoever copied its token', async () => {
+  const email = address();
+  const phone = await signIn(email, { age_band: 'adult' });
+  await phone.rpc('create_profile', { p_display_name: 'Rosa', p_avatar: 'owl', p_birth_month: born(40), p_terms_version: TERMS });
+  const stolen = (await phone.auth.getSession()).data.session.refresh_token;
+  const thief = client();
+  assert.equal((await thief.auth.refreshSession({ refresh_token: stolen })).error, null);
+  for (let i = 0; i < 2; i += 1) assert.equal((await thief.auth.refreshSession()).error, null);
+  const later = (days) => sql(`update auth.refresh_tokens r set updated_at = r.updated_at - make_interval(days => $2), created_at = r.created_at - make_interval(days => $2)
+    from auth.users u where u.id::text = r.user_id and u.email = $1`, [email, days]);
+  await later(80);
+  await purge();
+  assert.ok((await phone.auth.refreshSession()).error);
+  // The auth service still takes the thief's token for ten seconds.
+  await later(1);
+  assert.ok((await thief.auth.refreshSession()).error, 'the thief is out as well');
 });
 
 test('nobody gets anything without signing in', async () => {

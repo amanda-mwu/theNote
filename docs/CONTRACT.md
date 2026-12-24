@@ -13,6 +13,11 @@ Constants live in `src/domain/`; a parity test compares them with the database.
   nor that a request was declined, or that they were blocked (it looks the same as a removed connection).
   One exception: a letter that a moderator removes also leaves the writer's mailbox, so they can guess that it was reported.
 - Text is trimmed at the ends, NFC normalised and counted in Unicode code points on both sides.
+- **Words only.** The app takes control characters and place holders of embedded objects out (`cleanText`); the server refuses them. Both refuse common data URLs
+  (`data:image/png;base64,…`; image, audio, video, font, model, application, text), not every way to write a file as text: the app says `text_only`, the server `invalid_input`. Tab, line breaks, every script and emoji stay, and so does text that only mentions
+  `data:`. Limits in bytes follow from those in characters (at most four each): 6,000 for a note; a patch has 8,192. Before trimming and joining, a text may have 6,000 characters, enough for the longest one taken apart.
+- A call the database undid because of a deadlock answers HTTP 500 with `code: "40P01"`. Nothing of it happened. The app makes the same call again, at most twice, after a
+  random pause of 50–250 ms.
 - Timestamps are ISO 8601 UTC. Ids of letters are UUIDs made by the client; they are the idempotency keys.
 
 ## Ages
@@ -194,3 +199,49 @@ Report snapshots and audit rows survive without a link to the profile for the do
   connected again. After an attempt with an unknown outcome, taking it back says that it may already have arrived.
 - **Answers.** Words someone wrote are always reachable, also when the question is gone or was answered on another device. Home shows a new answer also when the
   question was put away; it stays silent for people the reader has made quiet.
+
+## Private registration (2026-12-23)
+Two switches in `private.settings`, both off by default and set by the owner in SQL: `registration` (`open` | `invited`) and `adults_only`.
+- Refused at sign-up by the hook, with the usual status 403 and the text `This account cannot be created.`, whatever the reason. Checked again in
+  `create_profile` after the emailed code: `not_allowed`, the same as for a refused address. The app's own words should fit every reason.
+- `private.invite_address(email) → 'invited' | 'already_invited' | 'has_account'`, `private.withdraw_address(email) → boolean`,
+  `private.invited_count() → int` (unused ones). For the database owner only, never through the API. Only a keyed hash is kept.
+- **One invitation makes one account**; `create_profile` uses it up. An account may move to an address nobody invited: refusing that would tell its holder who is
+  invited, and would stop nobody from handing over the mailbox instead. The old address opens no second account. Whoever changes the address before the profile
+  exists needs an invitation for the new one. Whoever leaves needs a new invitation to come back.
+- Existing accounts notice neither switch, also a locked child account that accepts a new guardian.
+- Limit: somebody who types an address into the sign-up can see whether it gets a code. So an unused invitation can be told from an uninvited
+  address, as an existing account can already (SECURITY.md, finding 7). Not refusing before the mail would mean mailing codes to strangers.
+
+## Recovery code (2026-12-23)
+For somebody whose mailbox is gone. Whoever has **the code and any mailbox** gets the account, so the app says: keep it on paper, like a key.
+- **A new code works only 7 days after it was made.** Until then the one before it, if any, goes on working; when the new one starts, the earlier one ends. Using a code
+  ends both. So a stolen phone and one mailed code are not enough to take an account for good: its owner sees the waiting code on every phone and can remove it.
+- `create_recovery_code() → {code, id, made_on, works_from}`: 24 characters of the Note ID alphabet (117 random bits), returned only here, stored as a keyed hash. At most
+  one code waits: making another replaces the waiting one and starts the 7 days again, never the working one. Needs a code verified within 10 minutes
+  (`reauth_required`), 10 a day. `not_allowed` for a child and for the review account.
+- `recovery_code_status() → {working: {made_on}|null, waiting: {id, made_on, works_from}|null}`. `made_on` is `'YYYY-MM-DD'`, `works_from` a full timestamp. `id` is random,
+  new for each code and says nothing about it; "It was me" hides that id only. The server decides what waits, never the phone's clock.
+- `sync_account` has the newest code as `recovery_waiting: {id, made_on, works_from}|null`, for this person alone: not the guardian, no contact, no export. It **stays after the
+  code began to work** (`works_from` is then in the past), until the code is used, removed or replaced: whoever opens the app only then still hears of a code somebody else made.
+  Absent on an older server or in an older stored copy: treat that as null. Older apps ignore the field.
+- `remove_recovery_code() → {ok}`: removes both codes at once. A signed-in session is enough, without a fresh code: it is the safe direction. Also ok when there is none.
+- In the app: `api.createRecoveryCode()`, `api.recoveryCodeStatus()`, `api.removeRecoveryCode()`, and `account.recovery_waiting`.
+- **Asking.** The app asks the auth service for a sign-up of the new address with the metadata `recovery_code` and without `age_band`. The hook lets it in when the code is
+  right, also on a server for invited people; ten new addresses a day for each code. Otherwise it answers as to any refused sign-up and nothing is stored or mailed.
+  An address with an account gets its usual sign-in code, whatever the recovery code is.
+- `finish_recovery(p_code) → {ok}`, called as that new sign-up within 10 minutes of its mailed code. The account keeps its id, letters and connections and has the new address;
+  the code is used up; every session, waiting code and half-done change of address ends; the sign-up is gone. **Nobody is signed in:** the person asks
+  for a sign-in code for the new address. For two seconds the auth service refuses to change this account (HTTP 500); the app waits.
+- Refusals: `profile_exists` (the new address has an account; the code is not looked at), `invalid_code` (wrong, still waiting, ended, removed, used), `suspended`, `not_allowed` (child or
+  review account; address refused, age-locked, or enrolled by a guardian). All but the first and `reauth_required` remove the temporary sign-up. The account and its code stay as they were.
+- **After a lost answer the app may not know.** A success and most refusals both remove the temporary sign-up, so `not_signed_in` on the repeat proves neither. In the app
+  `finishRecovery` therefore resolves with `{moved: true, codeSent}` or `{moved: 'unknown'}`, and still rejects with every refusal it did receive. With `'unknown'` no code
+  has been asked for. The screen claims nothing: it offers `requestSignInCode` for the new address. If the account moved, the mail comes and signs in. If none
+  comes, that proves nothing (mail can be late), but starting again is safe: it moves the account, shows the reason for the refusal, or ends in `profile_exists` when it had moved.
+- What a step says: asking always ends the same in the app. On the wire, a refused sign-up (403) differs from a mailed one, as for every sign-up. So whoever already holds
+  a code can tell whether it is right; it helps nobody to guess one. Guesses are slowed down by the auth service's limits for each network address, not
+  counted against the account: strangers could otherwise lock the person out.
+- Accepted: with a right code ten strangers a day can get a mail, and for up to 24 hours further ones without the code (DATABASE.md, "The auth service").
+- Whoever loses the mailbox within 7 days of making the first code cannot use it before those days are over. The app says so when it shows the code.
+- The old address gets no notice. The auth service would write one only for changes it makes itself, and the database cannot send mail.

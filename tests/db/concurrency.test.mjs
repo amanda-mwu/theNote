@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  account, addSession, adult, answer, ask, child, connect, letterArgs, question, race, rpc, send, setState, sql, sync, transaction, untilBlocked,
-  uuid, value, withCode,
+  account, addSession, adult, answer, ask, born, child, connect, grantedConsent, letterArgs, question, race, rpc, send, setState, signUp, sql, sync, teen, TERMS,
+  transaction, untilBlocked, uuid, value, withCode,
 } from './helpers.mjs';
 
 const answerArgs = (letter, body) => ({ p_letter_id: letter, p_body: body, p_stationery: 'cloud' });
@@ -326,4 +326,71 @@ test('over the limit, a call is refused before it waits for anyone', async () =>
   } finally {
     await holder.rollback();
   }
+});
+
+test('a child finishes joining a month late, during the daily clean-up: nobody waits in a circle', async () => {
+  const guardian = await adult('Guardian');
+  const kid = await signUp('late');
+  const { enrollment_id: p_enrollment_id, pairing_code: p_pairing_code } = await rpc(guardian, 'child_enroll',
+    { p_consent_id: await grantedConsent(guardian), p_email: kid.email, p_display_name: 'Late' });
+  const [joining, cleaning] = [await transaction(), await transaction()];
+  try {
+    // Holds off the clean-ups of other test files until this one is over.
+    await cleaning.query(`select pg_advisory_xact_lock(hashtextextended('purge_expired', 0))`);
+    await sql(`update auth.users set created_at = now() - interval '32 days', last_sign_in_at = now() - interval '25 hours' where id = $1`, [kid.id]);
+    await sql(`update private.enrollments set created_at = now() - interval '31 days' where id = $1`, [p_enrollment_id]);
+    // The first half of create_profile, by its own function; the clean-up runs; then the second half.
+    await joining.query('select private.lock_enrollment($1, $2)', [kid.id, p_enrollment_id]);
+    await cleaning.as('service_role');
+    const cleaned = cleaning.rpc('purge_expired').then(() => cleaning.commit()).then(() => 'done', (e) => e.code);
+    await Promise.race([cleaned, untilBlocked(cleaning.client)]);
+    await joining.as(kid);
+    const joined = await joining.rpc('create_profile', { p_display_name: 'Late', p_avatar: 'fox', p_birth_month: born(12), p_terms_version: TERMS, p_enrollment_id, p_pairing_code })
+      .then(() => 'joined', (e) => (e.code === 'P0001' ? e.message : e.code));
+    await joining.rollback();
+    assert.equal(await cleaned, 'done');
+    // The sign-up was older than a day, so it is gone. What matters: no deadlock (40P01) for either of them.
+    assert.equal(joined, 'not_signed_in');
+  } finally { await joining.rollback(); await cleaning.rollback(); }
+});
+
+/** What the app does: the database undid the whole call, so it is made again, at most twice. */
+async function again(who, name, args) {
+  const seen = [];
+  for (let tries = 0; ; tries += 1) {
+    try { return { result: await rpc(who, name, args), seen }; } catch (e) {
+      if (e.code !== '40P01' || tries === 2) throw e;
+      seen.push(e.code);
+      await new Promise((r) => setTimeout(r, 50 + Math.random() * 200));
+    }
+  }
+}
+
+test('on a birthday, a call that needs a stranger can meet another one in a circle: one is undone, and trying again works', async () => {
+  // Locked in the order of their ids: stranger, friend, birthday child. The birthday call has the last two and then asks for the first.
+  const [stranger, friend, who] = [await adult('Stranger'), await teen('Friend'), await teen('Birthday')].sort((x, y) => (x.id < y.id ? -1 : 1));
+  const mutual = await connect(stranger, friend);
+  await connect(friend, who);
+  const { code } = await rpc(stranger, 'create_invitation');
+  await sql('update private.profiles set age_band = $2, band_changes_on = private.utc_day(now()), note_id = null, note_id_lookup = false where id = $1', [who.id, 'teen']);
+  const holder = await transaction();
+  let redeemed, sent;
+  try {
+    await holder.query('select 1 from private.profiles where id = $1 for no key update', [who.id]);
+    redeemed = again(who, 'redeem_invitation', { p_code: code, p_adult_confirmed: true });
+    const waiting = async (n) => { for (let i = 0; i < 200; i += 1) {
+      if (await value(`select count(*)::int >= $2 from pg_stat_activity where wait_event_type = 'Lock' and query like 'select public.%' and pid in
+        (select pid from pg_locks where not granted) and (query like '%redeem_invitation%' or query like '%send_letter%') and $1::uuid is not null`, [who.id, n])) return;
+      await new Promise((r) => setTimeout(r, 20)); } throw new Error('nobody waited'); };
+    await waiting(1);
+    sent = again(stranger, 'send_letter', letterArgs(mutual));
+    await waiting(2);
+  } finally { await holder.rollback(); }
+  const [one, two] = await Promise.all([redeemed, sent]);
+  assert.deepEqual([...one.seen, ...two.seen], ['40P01'], 'the circle was really there, and once');
+  assert.equal(one.result.ok, true);
+  assert.equal(await value('select count(*)::int from private.requests where from_id = $1 and to_id = $2', [who.id, stranger.id]), 1);
+  assert.equal(await value(`select count(*)::int from private.rate_events where user_id = $1 and action = 'redeem'`, [who.id]), 1, 'the undone try does not count');
+  assert.equal(await value('select count(*)::int from private.letters where sender_id = $1', [stranger.id]), 1);
+  assert.equal((await account(who)).profile.age_band, 'adult');
 });
