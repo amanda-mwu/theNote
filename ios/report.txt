@@ -1,16 +1,16 @@
 == Run
-commit 8c8aa0737d, run 51562459058, 2026-12-24T10:53:54.438Z
+commit 5cef534a39, run 51578906229, 2026-12-24T12:28:44.963Z
 
 == Steps (seconds)
-simulator-ready	passed	77
-journeys	passed	478
-storage-of-ada	passed	4
-names-on-home	passed	164
-names-on-letter	passed	129
-names-on-write	passed	118
-other-person	passed	131
-storage-of-ben	passed	3
-storage-leftovers	passed	14
+simulator-ready	passed	53
+journeys	passed	538
+storage-of-ada	passed	3
+names-on-home	passed	75
+names-on-letter	passed	81
+names-on-write	passed	78
+other-person	passed	95
+storage-of-ben	passed	2
+storage-leftovers	passed	12
 
 == Versions
 ProductName:		macOS
@@ -20,25 +20,25 @@ Xcode 26.6
 Build version 17F113
 v24.24.0
 iPhone 17 Pro iOS-26-4
-The simulator started in 137 s
+The simulator started in 340 s
 
 == Journeys
-passed  1-begin  173.583
-passed  2-write  76.657
-passed  3-read  46.971
-passed  4-question  46.343
-passed  5-offline  87.829
-passed  6-other-person  79.571
-passed  home  40.537
-passed  letter  41.32
-passed  write  42.337
+passed  1-begin  170.989
+passed  2-write  81.547
+passed  3-read  43.248
+passed  4-question  72.305
+passed  5-offline  134.033
+passed  6-other-person  71.307
+passed  home  18.448
+passed  letter  25.47
+passed  write  26.173
 
 == storage-leftovers
-dev.thenote.app.preview: 74548
+dev.thenote.app.preview: 88156
 Nothing of the older version is left.
 
 == storage-of-ada
-Documents/SQLite/note-….db: 4096 bytes, 7.955 bits per byte, begins b1a76745f83b6941
+Documents/SQLite/note-….db: 4096 bytes, 7.958 bits per byte, begins 715cb2702cd485d9
 its side file: 531512 bytes, 7.999 bits per byte
 sqlite3 says: Parse error in 3rd command line argument: file is not a database (26)
   .com.apple.mobile_container_manager.metadata.plist
@@ -59,7 +59,7 @@ sqlite3 says: Parse error in 3rd command line argument: file is not a database (
 The letters on this phone cannot be read without its key.
 
 == storage-of-ben
-Documents/SQLite/note-….db: 4096 bytes, 7.958 bits per byte, begins 92225690746c4745
+Documents/SQLite/note-….db: 4096 bytes, 7.948 bits per byte, begins 0e35e2882eab4c9d
 its side file: 135992 bytes, 7.998 bits per byte
 sqlite3 says: Parse error in 3rd command line argument: file is not a database (26)
   .com.apple.mobile_container_manager.metadata.plist
@@ -91,8 +91,8 @@ backend: ready: postgres (PostgreSQL) 17.12 (Homebrew), PostgREST 16.1, sign-in 
 The Note (Preview) 402x874
 Stamp book 48x48
 Settings 48x48
-Good morning, Ada 276x32
-Good morning, Ada 276x32
+Good afternoon, Ada 276x32
+Good afternoon, Ada 276x32
 Dismiss 48x48
 Letters arrive without a sound 259x24
 Letters arrive without a sound 259x24
@@ -113,7 +113,7 @@ Home [selected] 80x60
 Questions 80x60
 Archive 80x60
 People 81x60
-10:47 AM 45x20
+12:24 PM 45x20
 Cellular = No signal 19x12
 SSID, 3 of 3 Wi-Fi bars 17x12
 100% battery power = Not charging 27x13
@@ -143,7 +143,7 @@ Vertical scroll bar, 2 pages = 0% 30x666
 Horizontal scroll bar, 1 page = 0% 278x30
 Vertical scroll bar, 2 pages = 0% 30x666
 Horizontal scroll bar, 1 page = 0% 278x30
-10:49 AM 46x20
+12:25 PM 44x20
 Cellular = No signal 19x12
 SSID, 3 of 3 Wi-Fi bars 17x12
 100% battery power = Not charging 27x13
@@ -175,7 +175,7 @@ Horizontal scroll bar, 1 page = 0% 402x30
 Vertical scroll bar, 2 pages = 0% 30x655
 Horizontal scroll bar, 1 page = 0% 402x30
 Choose an envelope 370x54
-10:51 AM 43x20
+12:26 PM 45x20
 Cellular = No signal 19x12
 SSID, 3 of 3 Wi-Fi bars 17x12
 100% battery power = Not charging 27x13
