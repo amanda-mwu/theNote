@@ -30,6 +30,13 @@ it('asks that no reply is kept on the phone, and loses nothing else', async () =
   expect(requests.map((r) => r.method).sort()).toEqual(['GET', 'GET', 'POST', 'POST', 'POST', 'POST']);
   expect(requests.map((r) => r.headers.get('cache-control'))).toEqual(Array(6).fill('no-store'));
   expect(requests.map((r) => r.cookies)).toEqual(Array(6).fill('omit'));
+  const kinds = requests.map((r) => [r.method, r.headers.get('authorization'), r.headers.get('content-type')?.split(';')[0]]);
+  const one = [
+    ['POST', 'Bearer sb_publishable_test', 'application/json'],
+    ['POST', 'Bearer sb_publishable_test', 'application/json'],
+    ['GET', 'Bearer token', undefined], // nothing in it, so no kind
+  ];
+  expect(kinds).toEqual([...one, ...one]);
   expect(requests.map((r) => r.headers.get('apikey'))).toEqual(Array(6).fill('sb_publishable_test'));
 });
 

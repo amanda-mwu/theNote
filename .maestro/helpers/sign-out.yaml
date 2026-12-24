@@ -4,6 +4,11 @@ appId: ${APP_ID}
 - tapOn: { text: "Home.*", index: 0 } # the upper one: the button bar of older phones has a Home of its own
 - tapOn: "Settings"
 - scrollUntilVisible: { element: "Sign out" }
+- runFlow: # a message of up to nine seconds can lie over the button; close it as a person would
+    when: { visible: "Dismiss" }
+    commands:
+      - tapOn: { text: "Dismiss", optional: true }
+      - waitForAnimationToEnd: { timeout: 1500 }
 - tapOn: "Sign out"
 - extendedWaitUntil: { visible: "Stay signed in", timeout: 8000 } # the dialog is there
 - waitForAnimationToEnd: { timeout: 1500 }

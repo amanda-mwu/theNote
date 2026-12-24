@@ -37,6 +37,13 @@ it('gives the authority of a pilot only to a preview build with an encrypted add
   expect(() => load('preview', { ...PILOT, PILOT_CA_FILE: file(`${CA}-----BEGIN PRIVATE KEY-----\nMIIB\n-----END PRIVATE KEY-----\n`) })).toThrow('one certificate');
 });
 
+it('protects the letters on the phone in every kind of build', () => {
+  for (const config of [load('production', REAL), load('preview', PILOT), load('development')]) {
+    const { plugins } = JSON.parse(config) as ExpoConfig;
+    expect(plugins).toEqual(expect.arrayContaining(['./plugins/no-reply-cache.js', './plugins/private-recents.js']));
+  }
+});
+
 it('writes rules that trust this authority alone and allow nothing without encryption', async () => {
   const plugin = jest.requireActual<(config: object, options: object) => { mods: Mods }>('../../plugins/pilot-ca.js');
   const { mods } = plugin({ name: 'x', slug: 'x' }, { certificate: CA });

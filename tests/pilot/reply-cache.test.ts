@@ -31,5 +31,4 @@ it('is off, and emptied, before React Native starts', async () => {
 it('refuses to build an app without it', async () => {
   await expect(run('class AppDelegate {}')).rejects.toThrow('no-reply-cache');
   await expect(run(template(), 'objcpp')).rejects.toThrow('no-reply-cache');
-  expect(readFileSync(join(__dirname, '../../app.config.ts'), 'utf8')).toContain("'./plugins/no-reply-cache.js',");
 });
