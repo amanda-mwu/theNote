@@ -1,17 +1,17 @@
 == Run
-commit c95c63d108, run 51510354850, 2026-12-24T05:09:21.628Z
+commit 221092b94c, run 51535803148, 2026-12-24T08:06:19.797Z
 
 == Steps (seconds)
-01-first-start	passed	69
-02-send-a-note	passed	123
-03-question-and-answer	passed	132
-04-offline	passed	73
-05-delete-account	passed	92
-06-connect-and-block	passed	222
-07-reminder	passed	44
-08-keep-and-find	passed	206
-09-answer-later	FAILED	167
-10-parent-and-child	passed	451
+01-first-start	passed	82
+02-send-a-note	passed	146
+03-question-and-answer	passed	157
+04-offline	passed	82
+05-delete-account	passed	104
+06-connect-and-block	passed	270
+07-reminder	passed	51
+08-keep-and-find	passed	250
+09-answer-later	passed	295
+10-parent-and-child	FAILED	335
 
 == Versions
 v24.22.3
@@ -20,41 +20,44 @@ openjdk version "17.0.21.1" 2026-11-17
 Android 14 (API 34), virtual
 
 == Journeys
-passed  01-first-start  63.393
-passed  02-send-a-note  117.305
-passed  03-question-and-answer  125.336
-passed  04-offline  66.924
-passed  05-delete-account  85.934
-passed  06-connect-and-block  215.454
-passed  07-reminder  37.032
-passed  08-keep-and-find  199.592
-FAILED  09-answer-later  160.776
-        Element not found: Text matching regex: Settings
-passed  10-parent-and-child  444.93
+passed  01-first-start  73.539
+passed  02-send-a-note  137.439
+passed  03-question-and-answer  147.939
+passed  04-offline  72.566
+passed  05-delete-account  94.56
+passed  06-connect-and-block  261.144
+passed  07-reminder  42.25
+passed  08-keep-and-find  240.443
+passed  09-answer-later  285.731
+FAILED  10-parent-and-child  325.944
+        Assertion is false: "Stay signed in" is visible
 
 == What was on the screen when it failed
-09-answer-later, step 78: Element not found: Text matching regex: Settings
+10-parent-and-child, step 181: Assertion is false: "Stay signed in" is visible
     
-09-answer-later, step 81: Element not found: Text matching regex: Settings
-    Search 1034x377
-    Gallery 207x377
-    Home 1080x2146
-    Phone 207x166
-    Messaging 207x166
-    WebView Browser Tester 207x166
-    Camera 206x166
-    5:01 AM = 5:01 87x127
+10-parent-and-child, step 191: Assertion is false: "Stay signed in" is visible
+    8:06 AM = 8:06 87x127
     Android System notification: 58x127
     Wifi signal full. 39x39
     Phone signal full. 39x58
     Battery charging, 100 percent. 20x127
+    Leave a little something. 512x63
+    Some things are worth writing down. 995x210
+    Leave a little note for someone you care about. 878x63
+    Page 1 of 3 996x63
+    Next 996x141
+    Next 94x63
+    Skip the introduction 177x126
+    Skip 85x63
+    I have an account 428x126
+    I have an account 337x63
     Back 207x126
     Overview 208x126
     Home 210x126
 
-== Last lines of 09-answer-later
+== Last lines of 10-parent-and-child
 Waiting for flows to complete...
-[Failed] 09-answer-later (2m 41s) (Element not found: Text matching regex: Settings)
+[Failed] 10-parent-and-child (5m 26s) (Assertion is false: "Stay signed in" is visible)
 
 1/1 Flow Failed
 
