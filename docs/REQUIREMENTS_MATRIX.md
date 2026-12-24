@@ -33,16 +33,13 @@ work that needs nobody else. Pilot: two invited adults with Android phones and a
 
 | Requirement | Status | Depends on | Private pilot | Public release | Owner decides |
 |---|---|---|---|---|---|
-| Android adaptive and one-colour icon (7) | Built, not verified | Us: a picture with themed icons on | Small | Looks only | – |
-| Brand mark (7) | Built, not verified | Us: a picture of the opening page | None | Looks only | – |
 | Privacy policy, terms, guidelines (24) | Built, not verified | The owner's facts and a lawyer. The pages open in the pilot app [project] | Two adults can read them | Blocks: needs hosted pages | – |
 | Invitation link (11) | Partial | A domain. The web page is built [project] | None: the code is enough | Harder to invite people | Domain, later |
-| Favourite (17) | Built, not verified | Us: a check with motion on | None | Feel only | – |
-| Button feedback (17) | Built, not verified | Us: a check with motion on | None | Feel only | – |
-| Loading (17) | Built, not verified | Us: a check with motion on | None | Feel only | – |
-| External keyboard (25) | Built, not verified | Us: a letter typed, sent and opened by keys; the way there works [project] | None | Accessibility | – |
-| Letter hidden in the app switcher (21) | Partial | Older Android and iPhone tried. Then a choice | Someone holding the unlocked phone can see the open letter | The same | Accept, or block it and screenshots too? |
-| Costs for 100 to 100,000 people, all items (31) | Built, not verified | Us: prices checked at the source | None: $0 at home | Budget | Any paid plan |
+| Favourite (17) | Built, not verified | A real phone: the movement is seen on a virtual one [project] | None | Feel only | – |
+| Button feedback (17) | Built, not verified | The same | None | Feel only | – |
+| Loading (17) | Built, not verified | The same | None | Feel only | – |
+| Letter hidden in the app switcher (21) | Partial | A choice. Tried on Android 7 and 16 [project]; an iPhone not yet | Someone holding the unlocked phone can see the open letter | The same | Accept, or block it and screenshots too? |
+| Costs for 100 to 100,000 people, all items (31) | Built, not verified | Real use: the prices are read at the source [project], how much people write is assumed | None: $0 at home | Budget | Any paid plan |
 | Recovery when the mailbox is lost (10) | Partial | A rule for support, for people without a recovery code [project] | None at home: the codes stay on the computer | People without a code could lose their letters | How support checks who is asking |
 | iPhone (25) | Built, not verified | A real iPhone. The simulator with a test server is done [project] | iPhones can't take part | Blocks iPhone | Mac minutes on GitHub; Apple account |
 | iPhone pictures (30) | Partial | Us: the simulator has letters now; pictures in the store's size are to be taken | None | Blocks the App Store | – |
@@ -87,10 +84,10 @@ work that needs nobody else. Pilot: two invited adults with Android phones and a
 | Serif headings, sans body, handwriting sparingly | Verified | [run] looked at pictures of the running app; Fraunces, Nunito Sans, Caveat (open licences), `ui/theme/typography.ts` | |
 | Spacing, corners, shadows as tokens | Verified | [run] read: `ui/theme/tokens.ts:1-45` | |
 | App icon: folded envelope, diagonal fold, flower seal | Verified | [run] looked at `assets/images/icon.png`: envelope, diagonal fold, flower | Looked at as a file, not on a home screen |
-| Android adaptive and one-colour icon | Built, not verified | `assets/images/adaptive-*.png`; [run] looked at the coloured one | The one-colour version is white on nothing; it has to be seen on a phone with themed icons |
+| Android adaptive and one-colour icon | Verified | `assets/images/adaptive-*.png`; [run] looked at the coloured one; [project] looked at both on Android 16, the second with themed icons on | |
 | iPhone icons | Built, not verified | `assets/images/icon*.png` | Never seen on an iPhone |
 | Splash, light and dark | Verified | [run] looked at both files, and at pictures of the app starting on a virtual phone, light and dark | iPhone not checked |
-| Brand mark | Built, not verified | `art/BrandMark.tsx`, while the app opens and on the cover | In none of the pictures |
+| Brand mark | Verified | `art/BrandMark.tsx`, while the app opens and on the cover; [project] photographed on Android 16 while the app opens | |
 | Empty-state illustrations | Verified | [run] looked at pictures of the running app: mailbox, owl, cat, fox, parent and child; `art/Illustration.tsx` | |
 | Envelopes, stamps, seals, paper details, navigation icons | Verified | [run] looked at pictures of the running app, light and dark; `art/EnvelopeParts.tsx`, `StampArt.tsx`, `SealArt.tsx`, `StationeryArt.tsx`, `Icon.tsx` | |
 | Store graphics | Verified | [run] looked at `assets/store/feature-graphic.png`; the 6 Android pictures: see 30 | |
@@ -264,11 +261,11 @@ work that needs nobody else. Pilot: two invited adults with Android phones and a
 |---|---|---|---|
 | Envelope opening and letter reveal | Verified | [run] `screens/letters/opening.test.tsx:63-131`; `ui/components/EnvelopeOpening.tsx`, 2.36 s in all | How smooth it is was not measured |
 | Folding, seal, stamp | Verified | [run] `screens/letters/sealing.test.tsx:86-126`; 3 s in all | How smooth it is was not measured |
-| Favourite | Built, not verified | `Celebrate.tsx:85`; [run] outline or solid, `screens/shared/controls.test.tsx:86`; [project] the movement, `screens/shared/motion.test.tsx` | Nobody has judged its smoothness on a real phone |
+| Favourite | Built, not verified | `Celebrate.tsx:85`; [run] outline or solid, `screens/shared/controls.test.tsx:86`; [project] the movement, `screens/shared/motion.test.tsx`, seen on Android 16 | Nobody has judged its smoothness on a real phone |
 | Collectible | Verified | [run] `screens/settings/switches.test.tsx:134-141`; `Celebrate.tsx` | |
 | Archive transition | Verified | [run] `screens/letters/letter.test.tsx:89`; [record] journey 08; `ui/components/PutAway.tsx` | The movement itself was read, not looked at |
-| Button feedback | Built, not verified | Colour change in `Button.tsx:52`, slight shrink of cards in `LetterCard.tsx`; [project] the movement, `screens/shared/motion.test.tsx` | Nobody has judged its smoothness on a real phone |
-| Loading | Built, not verified | `States.tsx:67`; [run] says "Loading" once, `screens/shared/controls.test.tsx:125`; [project] the movement, `screens/shared/motion.test.tsx` | Nobody has judged its smoothness on a real phone |
+| Button feedback | Built, not verified | Colour change in `Button.tsx:52`, slight shrink of cards in `LetterCard.tsx`; [project] the movement, `screens/shared/motion.test.tsx`, seen on Android 16 | Nobody has judged its smoothness on a real phone |
+| Loading | Built, not verified | `States.tsx:67`; [run] says "Loading" once, `screens/shared/controls.test.tsx:125`; [project] the movement, `screens/shared/motion.test.tsx`, seen on Android 16 | Nobody has judged its smoothness on a real phone |
 | 200 to 550 ms, skippable | Verified | As decided (DECISIONS 32): the opening takes 2.4 s, the sealing 3. [run] one tap ends them within 550 ms: `opening.test.tsx:110`, `sealing.test.tsx:103` | Petals drift for 1.1 s |
 | Reduced motion, animations off, vibration off | Verified | [run] `screens/settings/switches.test.tsx:114,124`, `opening.test.tsx:123` | |
 | Interrupted | Verified | [run] `opening.test.tsx:91-110`, `sealing.test.tsx:116`, `choices.test.tsx:51`; [record] app left while a letter opens, `.maestro/extra/disturbed.yaml` | |
@@ -330,7 +327,7 @@ work that needs nobody else. Pilot: two invited adults with Android phones and a
 | No trackers, no claim of end-to-end encryption | Verified | [run] read: `package.json`; `app/settings/privacy.tsx`, `site/index.html` say it plainly | |
 | Block, report, disconnect, manage privacy | Verified | [record] `db/people.test.mjs`, `safety.test.mjs`; journey 06 | |
 | Contact support | Verified | [run] with and without an address, and without an email app: `screens/settings/pages.test.tsx:168` | The build still needs the owner's address |
-| Letter hidden in the app switcher | Partial | [run] the cover, `screens/settings/switches.test.tsx:233`; pictures on Android 16: blank once the app was left; `plugins/private-recents.js` for Android 13 and newer | Going there straight from an open letter shows its text, on the same pictures. Accepted in SECURITY. Older Android and iPhone not tried. Not asked for in the brief |
+| Letter hidden in the app switcher | Partial | [run] the cover, `screens/settings/switches.test.tsx:233`; pictures on Android 16: blank once the app was left; `plugins/private-recents.js` for Android 13 and newer | Going there straight from an open letter shows its text, on the same pictures. Accepted in SECURITY. [project] Android 7 shows it even after the app was left. iPhone not tried. Not asked for in the brief |
 
 ## 22. Age and child safety
 
@@ -405,7 +402,7 @@ work that needs nobody else. Pilot: two invited adults with Android phones and a
 | Strong contrast on every paper | Verified | [run] `domain/contrast.test.ts:27-66` | |
 | Not by colour alone | Verified | [run] `screens/shared/controls.test.tsx:82` | |
 | Errors read out | Verified | [run] `screens/shared/controls.test.tsx:103`, `screens/letters/sending.test.tsx:48` | Nobody has listened to it |
-| External keyboard | Built, not verified | Focus ring in `Tap.tsx`; [run] looked at pictures: Tab marks "Questions" in the bar clearly, Enter opens it; [project] person, idea, envelope and dialogs by keys alone, Escape repaired (`plugins/escape-closes-dialogs.js`) | A letter typed, sent and opened by keys alone |
+| External keyboard | Verified | Focus ring in `Tap.tsx`; [run] looked at pictures: Tab marks "Questions" in the bar clearly, Enter opens it; [project] person, idea, envelope and dialogs by keys alone, Escape repaired (`plugins/escape-closes-dialogs.js`); a letter typed, sealed, sent and another opened by keys alone, arrived once | |
 | Slow connection | Verified | [record] journey 02 at EDGE speed; [run] `data/runtime.test.ts:135` | |
 | Long names, long notes | Verified | [record] looked at: a name of 40, a note of 1,500 characters, also at 200% text | |
 | iPhone | Built, not verified | `.github/workflows/ios.yml`, `.maestro/ios`; [project] nine journeys with a server and the check of the files passed in the simulator on `5cef534` | A real iPhone |
@@ -471,7 +468,7 @@ work that needs nobody else. Pilot: two invited adults with Android phones and a
 
 | Requirement | Status | Evidence | What is missing |
 |---|---|---|---|
-| Costs for 100 to 100,000 people, all items | Built, not verified | `OPERATING_COSTS.md`, recalculated from two reviews | I didn't check the prices |
+| Costs for 100 to 100,000 people, all items | Built, not verified | `OPERATING_COSTS.md`, recalculated from two reviews; [project] prices read on the vendors' own pages on 2026-12-23 | I didn't check the prices. The use is assumed |
 | All 20 documents | Verified | [run] all exist | |
 | README topics | Verified | [run] read: `README.md`, "Go on with the work" | |
 | PROGRESS topics | Verified | [run] read at `1a858ce`: state, phases, open work and who has it | It says that no engineering is under way; to be rewritten at the end of the present round |

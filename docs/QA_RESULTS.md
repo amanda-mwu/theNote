@@ -42,8 +42,11 @@ Virtual Pixel 7, Android 16 (API 36), release build of `d4e930d` (SHA-256 `5fe13
 | Tablet upright and sideways, phone sideways, small phone, 200% text; longest name, longest note | Readable, nothing cut off |
 | Phone turned, or app left, while a letter opens | The letter is there afterwards |
 | Start-up picture, light and dark | Fine |
-| External keyboard alone (Android 16): choose a person and an idea, reach the envelope, read the letter once more, open and leave the send dialog | Works, focus comes back to the button. Escape in a dialog left its button dead: fixed and tried again. Not typed letter by letter, not sent by key |
+| External keyboard alone (Android 16): choose a person and an idea, type a letter, seal and send it, open another | Works, focus comes back to the button. Escape in a dialog left its button dead: fixed and tried again. The letter arrived once |
 | App switcher (Android 16) | Blank once the app was left; shows an open letter to whoever goes there straight from it |
+| App switcher (Android 7) | Shows an open letter, also after the app was left |
+| Icon on Android 16, coloured and with themed icons; envelope mark while the app opens | Fine |
+| Movement of the heart, of a pressed card and of the loading page (Android 16) | Runs and settles in about half a second. How smooth it is on a real phone is open |
 | Letters in the app's files, phone log | No letter text, name, address or token: Android 7 on `221092b`, Android 16 on `0a7f319`. A planted file was found each time |
 | Links to a page that does not exist, Help from a closed app, the tap after a double tap on "Sign out" | Fine on Android 7 (`221092b`) and 16 (`86ce3b3`); 0 of 3 taps lost |
 

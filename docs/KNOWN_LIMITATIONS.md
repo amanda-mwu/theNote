@@ -32,7 +32,7 @@ This is the only list. Other documents point here.
 - **A guardian can start the 30-day waiting period again** by removing a child's enrolment and giving consent once more.
 - **A child may stay locked for up to a year after turning 13** if the phone's store keeps reporting the old age range. An appeal lifts it.
 - **The app switcher can show an open letter** when someone goes there straight from it: Android 13 and later hide it only once the app has been left,
-  older versions may not at all. iPhones cover it.
+  Android 12 and older not at all (seen on Android 7). iPhones are meant to cover it; not tried.
 - **Changing the email address needs both mailboxes**, or a recovery code made at least 7 days before. Whoever has neither needs a person's help.
 - **An app that is too old** still shows its letters, but sends and fetches nothing until it is updated.
 - **A phone whose clock runs an hour or more fast** renews its sign-in at every call. In one rare case that can end the next person's sign-in: somebody
