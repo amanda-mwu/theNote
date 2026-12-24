@@ -1,10 +1,10 @@
 // Looks into the app's folder in the simulator, as somebody with a copy of the phone's files could.
 //   node tools/ios/storage.mjs FOLDER
 // There must be exactly one letter database, it must not open as plain SQLite nor look like text, and no file may hold words of a letter,
-// an answer, a draft or a token. First it proves on files of its own that it would notice.
+// an answer, a draft or a token. No reply of the server and no cookie may be kept either, whatever is in it. First it proves on files of its own that it would notice.
 import { Buffer } from 'node:buffer';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, relative } from 'node:path';
 
@@ -48,9 +48,16 @@ export function inspect(folder) {
   for (const file of all) {
     const data = readFileSync(file);
     const name = relative(folder, file);
+    if (basename(file) === 'Cache.db') {
+      const kept = spawnSync('sqlite3', ['-readonly', file, 'select count(*) from cfurl_cache_response'], { encoding: 'utf8' });
+      if (kept.status !== 0 || kept.stdout.trim() !== '0') problems.push(`replies of the server are kept in ${name}: ${(kept.stdout || kept.stderr || '').trim().split('\n')[0]}`);
+    }
+    if (name.includes('fsCachedData')) problems.push(`a reply of the server is kept as ${name}`);
+    if (/cookies/i.test(basename(file)) && data.length > 0) problems.push(`cookies are kept in ${name}`);
     for (const words of SECRET) if (holds(data, words)) problems.push(`"${words}" is readable in ${name}`);
     if (holds(data, ADDRESS)) problems.push(`the email address is readable in ${name}`);
   }
+  notes.push(...all.map((file) => `  ${relative(folder, file).replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, '…')}`));
   notes.push(`${all.length} files searched, ${Math.round(all.reduce((sum, file) => sum + statSync(file).size, 0) / 1024)} KB`);
   return { problems, notes };
 }
@@ -62,9 +69,14 @@ function selfTest() {
     const sql = "create table letters (body text); insert into letters values ('Soup is on the stove for you'); create table filler as select randomblob(20000) x;";
     if (spawnSync('sqlite3', [join(folder, 'note-plain.db'), sql]).status !== 0) throw new Error('sqlite3 does not work here');
     writeFileSync(join(folder, 'note-plain.db-wal'), Buffer.from('A dog in a raincoat', 'utf16le'));
-    writeFileSync(join(folder, 'Cache.db'), 'token eyJhbGciOiJI for ada@example.com');
+    writeFileSync(join(folder, 'tokens.txt'), 'token eyJhbGciOiJI for ada@example.com');
+    const row = 'create table cfurl_cache_response (request_key text); insert into cfurl_cache_response values (1);';
+    if (spawnSync('sqlite3', [join(folder, 'Cache.db'), row]).status !== 0) throw new Error('sqlite3 does not work here');
+    writeFileSync(join(folder, 'Cookies.binarycookies'), 'cook');
+    mkdirSync(join(folder, 'fsCachedData'));
+    writeFileSync(join(folder, 'fsCachedData', 'A'), 'x');
     const found = inspect(folder).problems.join('\n');
-    for (const expected of ['begins like a plain', 'opens the database', '"on the stove" is readable', '"raincoat" is readable in note-plain.db-wal', '"eyJhbGci"', 'email address']) {
+    for (const expected of ['begins like a plain', 'opens the database', '"on the stove" is readable', '"raincoat" is readable in note-plain.db-wal', '"eyJhbGci"', 'email address', 'kept in Cache.db: 1', 'kept as fsCachedData', 'cookies are kept']) {
       if (!found.includes(expected)) throw new Error(`The check is blind: it did not notice "${expected}"`);
     }
   } finally {

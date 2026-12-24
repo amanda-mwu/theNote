@@ -22,13 +22,14 @@ async function ask(browser = false) {
     await c.auth.signInWithOtp({ email: 'a@b.test' });
     await c.auth.getUser('token');
   }
-  return sent.mock.calls.map(([, init]) => ({ method: init?.method, headers: new Headers(init?.headers) }));
+  return sent.mock.calls.map(([, init]) => ({ method: init?.method, headers: new Headers(init?.headers), cookies: init?.credentials }));
 }
 
 it('asks that no reply is kept on the phone, and loses nothing else', async () => {
   const requests = await ask();
   expect(requests.map((r) => r.method).sort()).toEqual(['GET', 'GET', 'POST', 'POST', 'POST', 'POST']);
   expect(requests.map((r) => r.headers.get('cache-control'))).toEqual(Array(6).fill('no-store'));
+  expect(requests.map((r) => r.cookies)).toEqual(Array(6).fill('omit'));
   expect(requests.map((r) => r.headers.get('apikey'))).toEqual(Array(6).fill('sb_publishable_test'));
 });
 

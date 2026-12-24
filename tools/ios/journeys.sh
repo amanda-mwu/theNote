@@ -35,4 +35,18 @@ for name in home letter write; do step "names-on-$name" screen "$name"; done
 step other-person flow other-person "$flows/other-person.yaml"
 # One database only: Ada's went when she signed out.
 step storage-of-ben storage
+# What an older version left in iOS's reply cache is gone after one start of this one.
+leftovers() {
+  local replies words='left by an older version'
+  replies="$(folder)/Library/Caches/$app"
+  mkdir -p "$replies/fsCachedData" || return 1
+  for name in Cache.db Cache.db-wal Cache.db-shm fsCachedData/reply; do echo "$words" > "$replies/$name" || return 1; done
+  [ "$(grep -rlF "$words" "$replies" | wc -l)" -eq 4 ] || { echo 'the leftovers were not planted'; return 1; }
+  xcrun simctl launch "$udid" "$app" || return 1
+  sleep 10
+  xcrun simctl terminate "$udid" "$app" || { echo 'the app was not running'; return 1; }
+  if grep -rlF "$words" "$(folder)"; then echo 'NOT PROTECTED: these files of an older version are still there'; return 1; fi
+  echo 'Nothing of the older version is left.'
+}
+step storage-leftovers leftovers
 exit "$failed"

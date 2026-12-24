@@ -8,6 +8,7 @@ const TIMEOUT_MS = 20_000;
 /**
  * A request without an answer after 20 seconds counts as "no connection". No reply may be kept on the phone outside the encrypted database:
  * the header stops Android, `plugins/no-reply-cache.js` the iPhone. (The browser preview would need the server's consent for the header.)
+ * Cookies are neither sent nor kept: the app signs in with its token alone.
  */
 const fetchWithTimeout: typeof fetch = async (input, init) => {
   const abort = new AbortController();
@@ -17,7 +18,7 @@ const fetchWithTimeout: typeof fetch = async (input, init) => {
   const headers = new Headers(init?.headers);
   if (typeof document === 'undefined') headers.set('cache-control', 'no-store');
   try {
-    return await fetch(input, { ...init, headers, signal: abort.signal });
+    return await fetch(input, { ...init, headers, credentials: 'omit', signal: abort.signal });
   } finally {
     clearTimeout(timer);
     init?.signal?.removeEventListener('abort', cancel);

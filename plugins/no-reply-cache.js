@@ -3,8 +3,12 @@ const { withAppDelegate } = require('expo/config-plugins');
 const START = `didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
   ) -> Bool {
 `;
-const LINES = `    // iOS keeps the server's replies in a file that is not encrypted: letters, addresses, tokens. Not here, and nothing from before stays.
-    URLCache.shared.removeAllCachedResponses()
+const LINES = `    // iOS keeps the server's replies in files that are not encrypted: letters, addresses, tokens. Not here. What an older version of the app
+    // left goes first, as whole files and before iOS opens them: emptying the cache could leave the words in its database.
+    let replies = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent(Bundle.main.bundleIdentifier ?? "")
+    for name in ["Cache.db", "Cache.db-wal", "Cache.db-shm", "fsCachedData"] {
+      try? FileManager.default.removeItem(at: replies.appendingPathComponent(name))
+    }
     URLCache.shared = URLCache(memoryCapacity: 0, diskCapacity: 0)
 
 `;

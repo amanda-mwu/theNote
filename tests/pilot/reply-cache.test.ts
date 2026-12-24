@@ -21,9 +21,10 @@ it('is off, and emptied, before React Native starts', async () => {
   const plain = template();
   const done = await run(plain);
   const at = (text: string) => { expect(done.split(text)).toHaveLength(2); return done.indexOf(text); };
-  expect(at('removeAllCachedResponses()')).toBeLessThan(at('URLCache.shared = URLCache(memoryCapacity: 0, diskCapacity: 0)'));
+  expect(at('FileManager.default.removeItem(')).toBeLessThan(at('URLCache.shared = URLCache(memoryCapacity: 0, diskCapacity: 0)'));
   expect(at('URLCache.shared = URLCache(')).toBeLessThan(at('let delegate = ReactNativeDelegate()'));
-  expect(at('-> Bool {')).toBeLessThan(at('removeAllCachedResponses()'));
+  expect(at('-> Bool {')).toBeLessThan(at('FileManager.default.removeItem('));
+  expect(done.split('URLCache.shared')).toHaveLength(2); // reading it would open the old files
   expect(await run(done)).toBe(done); // once is enough
 });
 
