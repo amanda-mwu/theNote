@@ -1,0 +1,185 @@
+== Run
+commit 0220d16080, run 51503134386, 2026-12-24T04:19:21.975Z
+
+== Steps (seconds)
+01-first-start	passed	83
+02-send-a-note	FAILED	102
+03-question-and-answer	FAILED	99
+04-offline	passed	82
+05-delete-account	passed	103
+06-connect-and-block	FAILED	104
+07-reminder	passed	51
+08-keep-and-find	FAILED	102
+09-answer-later	FAILED	100
+10-parent-and-child	FAILED	132
+
+== Versions
+v24.22.3
+openjdk version "17.0.21.1" 2026-11-17
+2.115.0
+Android 14 (API 34), virtual
+
+== Journeys
+passed  01-first-start  74.27
+FAILED  02-send-a-note  93.025
+        Element not found: Text matching regex: Settings
+FAILED  03-question-and-answer  89.966
+        Element not found: Text matching regex: Settings
+passed  04-offline  73.777
+passed  05-delete-account  93.345
+FAILED  06-connect-and-block  94.618
+        Element not found: Text matching regex: Settings
+passed  07-reminder  42.641
+FAILED  08-keep-and-find  91.86
+        Element not found: Text matching regex: Settings
+FAILED  09-answer-later  91.358
+        Element not found: Text matching regex: Settings
+FAILED  10-parent-and-child  123.625
+        Element not found: Text matching regex: Settings
+
+== What was on the screen when it failed
+02-send-a-note, step 37: Element not found: Text matching regex: Settings
+    
+02-send-a-note, step 40: Element not found: Text matching regex: Settings
+    4:06 AM = 4:06 87x127
+    Android System notification: 58x127
+    Wifi signal full. 39x39
+    Phone three bars. 39x58
+    Battery charging, 100 percent. 20x127
+    Search 1034x377
+    Gallery 207x377
+    Home 1080x2146
+    Phone 207x166
+    Messaging 207x166
+    WebView Browser Tester 207x166
+    Camera 206x166
+    Back 207x126
+    Overview 208x126
+    Home 210x126
+03-question-and-answer, step 32: Element not found: Text matching regex: Settings
+    
+03-question-and-answer, step 35: Element not found: Text matching regex: Settings
+    Back 207x126
+    Overview 208x126
+    Home 210x126
+    4:08 AM = 4:08 87x127
+    Android System notification: 58x127
+    Wifi signal full. 39x39
+    Phone signal full. 39x58
+    Battery charging, 100 percent. 20x127
+    Search 1034x377
+    Gallery 207x377
+    Home 1080x2146
+    Phone 207x166
+    Messaging 207x166
+    WebView Browser Tester 207x166
+    Camera 206x166
+06-connect-and-block, step 41: Element not found: Text matching regex: Settings
+    
+06-connect-and-block, step 44: Element not found: Text matching regex: Settings
+    4:12 AM = 4:12 87x127
+    Android System notification: 58x127
+    Wifi signal full. 39x39
+    Phone signal full. 39x58
+    Battery charging, 100 percent. 20x127
+    Search 1034x377
+    Gallery 207x377
+    Home 1080x2146
+    Phone 207x166
+    Messaging 207x166
+    WebView Browser Tester 207x166
+    Camera 206x166
+    Back 207x126
+    Overview 208x126
+    Home 210x126
+08-keep-and-find, step 31: Element not found: Text matching regex: Settings
+    
+08-keep-and-find, step 34: Element not found: Text matching regex: Settings
+    Search 1034x377
+    Gallery 207x377
+    Home 1080x2146
+    Phone 207x166
+    Messaging 207x166
+    WebView Browser Tester 207x166
+    Camera 206x166
+    4:15 AM = 4:15 87x127
+    Android System notification: 58x127
+    Wifi signal full. 39x39
+    Phone signal full. 39x58
+    Battery charging, 100 percent. 20x127
+    Back 207x126
+    Overview 208x126
+    Home 210x126
+09-answer-later, step 33: Element not found: Text matching regex: Settings
+    
+09-answer-later, step 36: Element not found: Text matching regex: Settings
+    Search 1034x377
+    Gallery 207x377
+    Home 1080x2146
+    Phone 207x166
+    Messaging 207x166
+    WebView Browser Tester 207x166
+    Camera 206x166
+    4:17 AM = 4:17 87x127
+    Android System notification: 58x127
+    Wifi signal full. 39x39
+    Phone signal full. 39x58
+    Battery charging, 100 percent. 20x127
+    Back 207x126
+    Overview 208x126
+    Home 210x126
+10-parent-and-child, step 56: Element not found: Text matching regex: Settings
+    
+10-parent-and-child, step 59: Element not found: Text matching regex: Settings
+    Search 1034x377
+    Gallery 207x377
+    Home 1080x2146
+    Phone 207x166
+    Messaging 207x166
+    WebView Browser Tester 207x166
+    Camera 206x166
+    Back 207x126
+    Overview 208x126
+    Home 210x126
+    4:19 AM = 4:19 87x127
+    Android System notification: 58x127
+    Wifi signal full. 39x39
+    Phone signal full. 39x58
+    Battery charging, 100 percent. 20x127
+
+== Last lines of 02-send-a-note
+Waiting for flows to complete...
+[Failed] 02-send-a-note (1m 33s) (Element not found: Text matching regex: Settings)
+
+1/1 Flow Failed
+
+== Last lines of 03-question-and-answer
+Waiting for flows to complete...
+[Failed] 03-question-and-answer (1m 30s) (Element not found: Text matching regex: Settings)
+
+1/1 Flow Failed
+
+== Last lines of 06-connect-and-block
+Waiting for flows to complete...
+[Failed] 06-connect-and-block (1m 35s) (Element not found: Text matching regex: Settings)
+
+1/1 Flow Failed
+
+== Last lines of 08-keep-and-find
+Waiting for flows to complete...
+[Failed] 08-keep-and-find (1m 32s) (Element not found: Text matching regex: Settings)
+
+1/1 Flow Failed
+
+== Last lines of 09-answer-later
+Waiting for flows to complete...
+[Failed] 09-answer-later (1m 31s) (Element not found: Text matching regex: Settings)
+
+1/1 Flow Failed
+
+== Last lines of 10-parent-and-child
+Waiting for flows to complete...
+[Failed] 10-parent-and-child (2m 4s) (Element not found: Text matching regex: Settings)
+
+1/1 Flow Failed
+
