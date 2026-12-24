@@ -3,7 +3,7 @@
 # runner and free: https://docs.github.com/actions/reference/runners/github-hosted-runners
 # With a finished build in the cache about 15 minutes, otherwise about 35. Everything a run shows can be read by anybody.
 # "The job was not acquired by Runner" means that GitHub had no Mac free: nothing was tested, and the report on ci-results is still an older one.
-# Start it again, and compare the commit in the report.
+# ios-again.yml puts it in the queue again. Compare the commit in the report.
 # Only Macs with an Apple chip: every iPhone and iPad has one, and so has every build for the App Store. The Intel build served old
 # Macs' simulators alone and took 55 minutes.
 name: iOS simulator

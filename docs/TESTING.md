@@ -17,7 +17,7 @@ What was run, when, and with which result is in [QA_RESULTS.md](QA_RESULTS.md).
 | `npm run test:device` | Journeys on a phone, files in `.maestro` | Emulator or phone, test build, [Maestro](https://maestro.dev), Java 17 |
 
 GitHub scans every push for secrets. When code changes on `main` it also runs everything except the phone tests, the restore exercise and the speed measurement, tries the pilot server and looks for known
-weaknesses in dependencies. The iPhone run (`.github/workflows/ios.yml`) is started by hand, because Mac minutes use up the monthly allowance.
+weaknesses in dependencies. The iPhone run (`.github/workflows/ios.yml`) starts with every push while the repository is public, and queues again by itself when GitHub has no Mac free (`ios-again.yml`). While it is private nothing runs on a Mac, because those minutes cost money.
 A failed app test leaves its name and circumstances in `test-results/failed-tests.log`.
 
 ## Phone journeys

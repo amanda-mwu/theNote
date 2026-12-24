@@ -1,0 +1,27 @@
+# Sometimes GitHub has no Mac free and gives up a waiting iPhone run ("The job was not acquired by Runner"). Then nothing was tested, and this
+# puts the same run in the queue again. A run that began on a Mac is never repeated: what fails there has to be seen.
+# Uses none of our code. Not in a private repository, where a Mac costs money.
+name: iOS again
+on:
+  workflow_run:
+    workflows: [iOS simulator]
+    types: [completed]
+permissions: {}
+jobs:
+  again:
+    if: >-
+      ${{ !github.event.repository.private && github.event.workflow_run.conclusion == 'failure'
+      && github.event.workflow_run.head_sha == github.sha && github.event.workflow_run.run_attempt < 8 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN: repos/${{ github.repository }}/actions/runs/${{ github.event.workflow_run.id }}
+      ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+    steps:
+      - run: |
+          steps=$(gh api "$RUN/attempts/$ATTEMPT/jobs" --jq '[.jobs[] | select(.name == "simulator") | .steps | length] | add')
+          echo "Steps that ran on a Mac: $steps"
+          if [ "$steps" = 0 ]; then gh api --method POST "$RUN/rerun"; fi
