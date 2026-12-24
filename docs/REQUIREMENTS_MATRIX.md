@@ -121,7 +121,7 @@ work that needs nobody else. Pilot: two invited adults with Android phones and a
 | Account recovery with a code | Verified | [run] a new sign-in brings everything back, `data/sync.test.ts:16` | |
 | Recovery when the mailbox is lost | Partial | The address can be changed in time, with a code from both mailboxes: `app/settings/email.tsx`; [run] `screens/settings/email.test.tsx:29-69`, `data/device.test.ts:322`; [record] `data/live.test.ts:436` | Once the mailbox is lost, only a person can help. How that person checks who is asking is for the owner to decide |
 | Sign out | Verified | [run] `data/runtime.test.ts:121-156` | |
-| Terms, also after a change | Verified | [record] `data/live.test.ts:321`; `app/terms.tsx` | |
+| Terms, also after a change | Verified | [record] `data/live.test.ts:321`; `app/(start)/terms.tsx`; `screens/shared/doors.test.tsx` | |
 | Privacy policy before joining | Built, not verified | `app/(start)/profile.tsx:137-145`: the links are always there | They open only when the build has a website address. The pilot serves the pages itself. A tap in Help opened the browser, but the picture shows the browser's own welcome page, not the policy |
 | Neutral age question before the address | Verified | [run] `screens/start/age.test.tsx:19-39`; [record] journey 01 | |
 | No notification or contacts request | Verified | [record] journeys 01, 07; permission list in QA_RESULTS | |

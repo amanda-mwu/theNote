@@ -1,5 +1,6 @@
 import { Stack } from 'expo-router';
 
+import { useSession } from '@/data';
 import { useSettledState } from '@/features/start/flow';
 import { useTheme } from '@/ui/theme';
 
@@ -10,6 +11,7 @@ export const unstable_settings = { anchor: 'welcome' };
 export default function StartLayout() {
   const { colors, reducedMotion } = useTheme();
   const state = useSettledState();
+  const { needsTerms } = useSession();
   return (
     <Stack
       screenOptions={{
@@ -36,7 +38,10 @@ export default function StartLayout() {
       <Stack.Protected guard={state === 'suspended'}>
         <Stack.Screen name="paused" />
       </Stack.Protected>
-      <Stack.Protected guard={state === 'ready'}>
+      <Stack.Protected guard={state === 'ready' && needsTerms}>
+        <Stack.Screen name="terms" />
+      </Stack.Protected>
+      <Stack.Protected guard={state === 'ready' && !needsTerms}>
         <Stack.Screen name="first-steps" />
       </Stack.Protected>
     </Stack>

@@ -91,10 +91,8 @@ function Navigation() {
           {ACCOUNT_SCREENS.map((name) => <Stack.Screen key={name} name={name} />)}
           <Stack.Screen name="write" options={{ animation: reducedMotion ? 'fade' : 'slide_from_bottom' }} />
         </Stack.Protected>
-        <Stack.Protected guard={settled === 'ready' && needsTerms}>
-          <Stack.Screen name="terms" />
-        </Stack.Protected>
-        <Stack.Protected guard={settled !== 'ready' || (welcoming && !needsTerms)}>
+        {/* One group, because the router may go to any page that is allowed, for example to help. */}
+        <Stack.Protected guard={!open}>
           <Stack.Screen name="(start)" />
         </Stack.Protected>
         <Stack.Screen name="invite/[code]" />

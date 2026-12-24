@@ -1,0 +1,74 @@
+import { act, screen } from '@testing-library/react-native';
+import { renderRouter } from 'expo-router/testing-library';
+import { Text } from 'react-native';
+import { create } from 'zustand';
+
+import StartLayout from '@/app/(start)/_layout';
+import RootLayout from '@/app/_layout';
+import { setStartFlow } from '@/features/start/flow';
+
+interface Shown { state: string; needsTerms: boolean; error: null; updateNeeded: boolean }
+const mockSession = create<Shown>(() => ({ state: 'signedOut', needsTerms: false, error: null, updateNeeded: false }));
+
+jest.mock('@/data', () => ({
+  ...jest.requireActual<object>('@/data'),
+  useSession: () => mockSession(),
+  useAppStart: () => undefined,
+  usePreferences: () => ({}),
+  CaptchaGate: ({ children }: { children: unknown }) => children,
+}));
+jest.mock('@/features/people/pendingInvite', () => ({ useKeepInvite: () => undefined, usePendingInvite: () => null }));
+jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
+jest.mock('expo-font', () => ({ ...jest.requireActual<object>('expo-font'), useFonts: () => [true, null] }));
+
+const page = (name: string) => function Page() {
+  return <Text>{`page ${name}`}</Text>;
+};
+/** The real layouts, which decide what opens, and a stand-in for every page. */
+const pages = {
+  _layout: RootLayout, '(start)/_layout': StartLayout,
+  ...Object.fromEntries(
+    ['(tabs)/index', 'help', 'invite/[code]', 'settings/index', 'add-person', '(start)/welcome', '(start)/code', '(start)/profile', '(start)/permission',
+      '(start)/paused', '(start)/first-steps', '(start)/terms'].map((name) => [name, page(name)]),
+  ),
+};
+const become = (next: Partial<Shown>) => act(async () => mockSession.setState(next));
+const only = (name: string) => expect(screen.getByText(/^page /).props.children).toBe(`page ${name}`);
+
+beforeEach(() => {
+  mockSession.setState({ state: 'signedOut', needsTerms: false });
+  setStartFlow({ welcoming: false, next: null });
+});
+
+describe('after the code from the email', () => {
+  it.each([
+    ['ready', '(tabs)/index'], ['suspended', '(start)/paused'], ['consentRequired', '(start)/permission'], ['needsProfile', '(start)/profile'],
+  ])('%s opens its own page', async (state, name) => {
+    await renderRouter(pages, { initialUrl: '/code' });
+    await become({ state: 'loading' });
+    only('(start)/code');
+    await become({ state });
+    only(name);
+  });
+
+  it('new terms come first, then the app', async () => {
+    await renderRouter(pages, { initialUrl: '/code' });
+    await become({ state: 'loading' });
+    // The account arrives a moment after the session.
+    await become({ state: 'ready' });
+    await become({ needsTerms: true });
+    only('(start)/terms');
+    await become({ needsTerms: false });
+    only('(tabs)/index');
+  });
+});
+
+it('new terms also come first when the app is opened again, or changes under an open page', async () => {
+  mockSession.setState({ state: 'ready', needsTerms: true });
+  await renderRouter(pages, { initialUrl: '/' });
+  only('(start)/terms');
+  await become({ needsTerms: false });
+  only('(tabs)/index');
+  await become({ needsTerms: true });
+  only('(start)/terms');
+});
