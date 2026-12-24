@@ -1,5 +1,4 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { Platform } from 'react-native';
 
 import { SESSION_KEY } from './auth';
 import type { KeyValue } from './secureStore';
@@ -16,7 +15,7 @@ const fetchWithTimeout: typeof fetch = async (input, init) => {
   const timer = setTimeout(cancel, TIMEOUT_MS);
   init?.signal?.addEventListener('abort', cancel);
   const headers = new Headers(init?.headers);
-  if (Platform.OS !== 'web') headers.set('cache-control', 'no-store');
+  if (typeof document === 'undefined') headers.set('cache-control', 'no-store');
   try {
     return await fetch(input, { ...init, headers, signal: abort.signal });
   } finally {
