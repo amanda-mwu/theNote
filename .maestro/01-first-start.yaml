@@ -37,7 +37,7 @@ tags: [start]
 - tapOn: "Look around"
 - extendedWaitUntil: { visible: "Good (morning|afternoon|evening), Robin", timeout: 10000 }
 - assertVisible: "A little space for someone to surprise you.*"
-- takeScreenshot: { path: "shots/01-empty-home" }
+- takeScreenshot: { path: "shots/01-empty-notes" }
 # Still signed in after the app was closed completely.
 - killApp
 - launchApp

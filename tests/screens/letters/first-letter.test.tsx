@@ -1,10 +1,10 @@
-/** The letter that waits for someone new, the practice after it, and the order on Home. */
+/** The letter that waits for someone new, the practice after it, and the order on Notes. */
 import { comeBack, params } from './natives';
 
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 
-import Home from '@/app/(tabs)/index';
+import Notes from '@/app/(tabs)/index';
 import Practice from '@/app/practice';
 import type { Letter } from '@/domain/types';
 import { setAppForTests } from '@/state/app';
@@ -35,14 +35,14 @@ it('practice still starts with writing otherwise', async () => {
   expect(screen.getByLabelText('Practice note')).toBeOnTheScreen();
 });
 
-describe('Home', () => {
+describe('Notes', () => {
   const OPENED = '2026-12-05T00:00:00Z';
   it.each([
     ['only sealed ones', [null], 0],
     ['only opened ones', [OPENED], 0],
     ['both', [null, OPENED], 1],
   ] as const)('with %s says "Already opened" only where it helps', async (_name, states, headings) => {
-    const t = await show(<Home />);
+    const t = await show(<Notes />);
     await act(async () => {
       states.forEach((opened_at, i) => t.server.put(ANA, makeLetter({ opened_at, sent_at: `2026-12-0${8 - i}T09:00:00Z` })));
       await t.runtime.scope().sync();
@@ -62,7 +62,7 @@ describe('Home', () => {
       for (const state of states) listeners.forEach((listener) => listener(state));
       await tick(30);
     });
-    const t = await show(<Home />);
+    const t = await show(<Notes />);
     const [older, newer] = [makeLetter({ sent_at: '2026-12-07T09:00:00Z' }), makeLetter({ sent_at: '2026-12-08T09:00:00Z' })];
     const sync = (...letters: Letter[]) => act(async () => {
       for (const letter of letters) t.server.put(ANA, letter);
@@ -78,8 +78,8 @@ describe('Home', () => {
     AppState.addEventListener = addEventListener;
   });
 
-  it('leaves a letter in its place after reading it, and moves it when the person comes to Home again', async () => {
-    const t = await show(<Home />);
+  it('leaves a letter in its place after reading it, and moves it when the person comes to Notes again', async () => {
+    const t = await show(<Notes />);
     const [older, newer] = [makeLetter({ sent_at: '2026-12-07T09:00:00Z' }), makeLetter({ sent_at: '2026-12-08T09:00:00Z' })];
     const sync = (...letters: Letter[]) => act(async () => {
       for (const letter of letters) t.server.put(ANA, letter);

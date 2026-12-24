@@ -18,7 +18,8 @@ const run = (program, args, env) => execFileSync(program, args, { cwd: root, enc
 const pilot = (command, env) => run(process.execPath, ['scripts/pilot.mjs', command], env);
 const containers = (own) => {
   const ids = run('docker', ['ps', '-aq', '--no-trunc']).split('\n').filter(Boolean);
-  const lines = run('docker', ['inspect', '--format', '{{.Name}} {{.Id}} {{.State.Status}} {{.State.StartedAt}}', ...ids]).trim().split('\n');
+  // Without its exit code: somebody else's container may be gone by now, and is left out.
+  const lines = spawnSync('docker', ['inspect', '--format', '{{.Name}} {{.Id}} {{.State.Status}} {{.State.StartedAt}}', ...ids], { encoding: 'utf8' }).stdout.trim().split('\n');
   return lines.filter((line) => line.startsWith(`/${name}-`) === own).sort();
 };
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -51,21 +52,30 @@ try {
 
   // Somebody in the Wi-Fi uses up the limit that all devices share. That may not stop the server, neither at a look nor at a start.
   let flooding = true;
+  let refused = 0;
   const flood = Promise.all(Array.from({ length: 12 }, async () => {
     while (flooding) {
       const reply = await ask(`https://${address}:${app}/auth/v1/verify`, { method: 'POST', body: '{}', ca: readFileSync(resolve(home, 'ca.crt'), 'utf8'), headers: { apikey: state.key } }).catch(() => null);
       if (!reply) await sleep(100);
+      else if (reply.status === 429) refused++;
     }
   }));
   try {
-    for (const command of ['status', 'start']) {
+    while (refused === 0) await sleep(50);
+    // The limit lets two requests a second through, and now and then those are the pilot's own. Then it has nothing to say.
+    let said = false;
+    for (const command of ['status', 'start', 'status', 'status', 'status']) {
+      if (said && command === 'status') continue;
+      const before = refused;
       const run = spawn(process.execPath, ['scripts/pilot.mjs', command], { cwd: root });
       let text = '';
       for (const stream of [run.stdout, run.stderr]) stream.on('data', (part) => { text += part; });
       assert.equal(await new Promise((done) => { run.once('close', done); }), 0, `${command} stopped the server because it was busy: ${text}`);
-      assert.match(text, /The server is busy/);
+      assert.ok(refused > before, 'the limit was not used up');
+      said ||= /The server is busy/.test(text);
       assert.equal(await open(address), '1100');
     }
+    assert.ok(said, 'nobody is told that the server is busy');
   } finally {
     flooding = false;
     await flood;

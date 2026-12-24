@@ -1,10 +1,10 @@
-/** Home, Questions and Archive: finding a letter, putting it away, and what stands there when nothing can be shown. */
+/** Notes, Questions and Archive: finding a letter, putting it away, and what stands there when nothing can be shown. */
 import { comeBack, params, router } from './natives';
 
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import Archive from '@/app/(tabs)/archive';
-import Home from '@/app/(tabs)/index';
+import Notes from '@/app/(tabs)/index';
 import Questions from '@/app/(tabs)/questions';
 import LetterScreen from '@/app/letter/[id]';
 import { AppError, ERROR_TEXT, type ErrorCode } from '@/domain/errors';
@@ -34,7 +34,7 @@ const choose = async (name: string) => {
 };
 const card = (name: RegExp) => screen.queryByRole('button', { name });
 
-describe('Home when the server gives no letters', () => {
+describe('Notes when the server gives no letters', () => {
   /** Asking for letters fails with `code` for as long as there is one. */
   const failing = (code: ErrorCode | null) => {
     const server = { code };
@@ -50,7 +50,7 @@ describe('Home when the server gives no letters', () => {
     ['a server error', 'unknown', 'We couldn’t check for new letters just now. Everything here is from your last visit.'],
   ] as const)('keeps the letters it has below a banner: %s', async (_name, code, banner) => {
     const { server, options } = failing(null);
-    const t = await show(<Home />, options);
+    const t = await show(<Notes />, options);
     await deliver(t, makeLetter());
     expect(screen.queryByText(banner)).toBeNull();
     server.code = code;
@@ -69,7 +69,7 @@ describe('Home when the server gives no letters', () => {
     ['a server error', 'unknown', 'Your letters aren’t here yet', ERROR_TEXT.unknown],
   ] as const)('says why there is nothing yet, and can try again: %s', async (_name, code, title, message) => {
     const { server, options } = failing(code);
-    const t = await show(<Home />, options);
+    const t = await show(<Notes />, options);
     expect(screen.getByText(title)).toBeOnTheScreen();
     expect(screen.getByText(message)).toBeOnTheScreen();
     expect(screen.queryByText('A little space for someone to surprise you.')).toBeNull();
@@ -82,10 +82,10 @@ describe('Home when the server gives no letters', () => {
   });
 });
 
-it('Home shows the letters of one person, or of everyone', async () => {
+it('Notes shows the notes of one person, or of everyone', async () => {
   const [ben] = makeAccount(ANA).connections;
   const cam = { ...ben!, id: 'conn-cam', user_id: CAM, display_name: 'Cam' };
-  const t = await show(<Home />, { account: { connections: [ben!, cam] } });
+  const t = await show(<Notes />, { account: { connections: [ben!, cam] } });
   await deliver(t, makeLetter({ other_id: BEN }), makeLetter({ other_id: CAM }));
   await choose('Cam');
   expect(screen.getByRole('radio', { name: 'Cam' })).toBeChecked();
@@ -125,6 +125,7 @@ describe('Archive', () => {
 
   it('says that nothing matches, and one button brings everything back', async () => {
     const t = await show(<Archive />);
+    await choose('All correspondence');
     await deliver(t, makeLetter({ body: 'Marmalade toast', opened_at: OPENED }), makeLetter({ body: 'Rainy walk', mine: true }));
     expect(found()).toHaveLength(2);
     await choose('Favorites');
@@ -140,6 +141,7 @@ describe('Archive', () => {
   it('opens a letter that was found, and keeps search and results for the way back', async () => {
     const letter = makeLetter({ body: 'Marmalade toast', opened_at: OPENED });
     const t = await show(<Archive />);
+    await choose('All correspondence');
     await deliver(t, letter, makeLetter({ body: 'Rainy walk', opened_at: OPENED }));
     await search('marmalade');
     await press(/Marmalade toast/);
@@ -161,11 +163,16 @@ describe('the menu of a letter', () => {
     return () => t.server.mailboxes.get(ANA)!.letters.get(letter.id)!.archived;
   };
 
-  it('takes it out of the archive again', async () => {
-    const archived = await open(makeLetter({ body: 'Rainy walk', opened_at: OPENED, archived: true }));
+  it.each([
+    ['a note', { kind: 'note' }, 'It’s back in Notes.'],
+    ['a question', { kind: 'question' }, 'It’s back in Questions.'],
+    ['a question one asked', { kind: 'question', mine: true }, 'It’s back in Questions.'],
+    ['a note one sent', { kind: 'note', mine: true }, 'It’s not put away any more.'],
+  ] as const)('takes %s out of the archive again, and says where it is', async (_what, patch, words) => {
+    const archived = await open(makeLetter({ body: 'Rainy walk', opened_at: OPENED, archived: true, ...patch }));
     expect(screen.queryByRole('button', { name: /^Put away/ })).toBeNull();
     await press(/^Take it out again/);
-    expect(await screen.findByText('It’s back on Home.')).toBeOnTheScreen();
+    expect(await screen.findByText(words)).toBeOnTheScreen();
     await waitFor(() => expect(archived()).toBe(false));
   });
 

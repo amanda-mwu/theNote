@@ -1,4 +1,4 @@
-import type { AvatarId, StationeryId, StampId } from '@/domain/catalog';
+import type { AvatarId, StationeryId } from '@/domain/catalog';
 import type { LetterKind } from '@/domain/limits';
 import type {
   Account, AccountState, Child, ConnectionPrefs, InvitationWithCode, Letter, LetterPage, LetterStatePatch, LetterStyle,
@@ -91,7 +91,7 @@ export function createApi(rpc: Rpc) {
       call<LetterPage>('sync_letters', { p_cursor: cursor, p_limit: limit }),
 
     sendLetter: (p: SendLetterArgs) =>
-      call<{ letter: Letter; new_stamp: StampId | null }>('send_letter', {
+      call<{ letter: Letter }>('send_letter', {
         p_id: p.id, p_kind: p.kind, p_connection_id: p.connectionId, p_body: p.body, p_stationery: p.stationery,
         p_envelope: p.envelope, p_stamp: p.stamp, p_seal: p.seal,
       }),

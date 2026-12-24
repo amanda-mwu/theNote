@@ -10,7 +10,7 @@ import { routes } from '@/ui/routes';
 import { MAX_CONTENT_WIDTH, useTheme } from '@/ui/theme';
 
 const TABS = [
-  { name: 'index', label: 'Home', icon: 'home' },
+  { name: 'index', label: 'Notes', icon: 'note' },
   { name: 'questions', label: 'Questions', icon: 'questions' },
   { name: 'archive', label: 'Archive', icon: 'archive' },
   { name: 'people', label: 'People', icon: 'people' },

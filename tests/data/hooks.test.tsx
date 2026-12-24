@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 
-import { actions, draftSlot, useAccount, useArchive, useDraft, useDrafts, useLetter, useMailbox, useQuestions, useSession } from '@/data';
+import { actions, draftSlot, useAccount, useArchive, useDraft, useDrafts, useLetter, useNotes, useQuestions, useSession } from '@/data';
 import { setAppForTests } from '@/state/app';
 
 import { ANA, BEN, STYLE, codeOf, makeLetter, makeRuntime, tick, until } from './helpers';
@@ -23,24 +23,24 @@ afterEach(() => setAppForTests(null));
 it('shows letters, marks matches and follows changes', async () => {
   const t = await setup();
   const { result } = await renderHook(() => ({
-    mailbox: useMailbox(), archive: useArchive('ca'), toAnswer: useQuestions('toAnswer'), letter: useLetter(question.id), account: useAccount(),
+    notes: useNotes(), archive: useArchive('ca'), toAnswer: useQuestions('toAnswer'), letter: useLetter(question.id), account: useAccount(),
   }));
-  await waitFor(() => expect(result.current.mailbox.items).toHaveLength(1));
+  await waitFor(() => expect(result.current.toAnswer.items).toHaveLength(1));
+  expect(result.current.notes.items).toEqual([]);
   expect(result.current.archive.items).toEqual([]); // sealed: its words are not found
   expect(result.current.account?.profile.id).toBe(ANA);
   await act(async () => {
     await actions.setLetterState(question.id, { archived: true, opened: true });
     await t.runtime.scope().sync();
   });
-  await waitFor(() => expect(result.current.mailbox.items).toEqual([]));
+  await waitFor(() => expect(result.current.toAnswer.items).toEqual([]));
   expect(result.current.letter?.opened_at).not.toBeNull();
   expect(result.current.archive.items).toMatchObject([{ ranges: { body: [[0, 2]] } }]);
-  expect(result.current.toAnswer.items).toEqual([]);
 });
 
 it('loads further pages', async () => {
   await setup(70);
-  const { result } = await renderHook(() => useMailbox());
+  const { result } = await renderHook(() => useNotes());
   await waitFor(() => expect(result.current.items).toHaveLength(30));
   await act(async () => {
     result.current.loadMore();
@@ -53,10 +53,10 @@ it('loads further pages', async () => {
     await tick(20);
   });
   expect(result.current).toMatchObject({ hasMore: false });
-  expect(new Set(result.current.items?.map((i) => i.letter.id)).size).toBe(71);
+  expect(new Set(result.current.items?.map((i) => i.letter.id)).size).toBe(70);
 });
 
-it('keeps a letter that is opened now in its place until Home is entered again', async () => {
+it('keeps a letter that is opened now in its place until Notes is entered again', async () => {
   const t = makeRuntime();
   const opened = { opened_at: '2026-12-09T00:00:00Z' };
   t.server.add(ANA, 'adult', [
@@ -67,7 +67,7 @@ it('keeps a letter that is opened now in its place until Home is entered again',
   setAppForTests(t.runtime);
   await t.runtime.start();
   await t.runtime.scope().sync();
-  const { result } = await renderHook(() => useMailbox());
+  const { result } = await renderHook(() => useNotes());
   const ids = () => result.current.items?.map((i) => i.letter.id);
   await waitFor(() => expect(ids()).toEqual(['s6', 's4', 'new', 'old']));
   await act(async () => {
@@ -219,7 +219,7 @@ describe('when this version is too old for the server', () => {
 
 it('drops a further page when the list changed while it was read', async () => {
   const t = await setup(70);
-  const { result } = await renderHook(() => useMailbox());
+  const { result } = await renderHook(() => useNotes());
   await waitFor(() => expect(result.current.items).toHaveLength(30));
   const gone = result.current.items![0]!.letter.id;
   const scope = t.runtime.scope();
@@ -254,8 +254,8 @@ it('drops a further page when the list changed while it was read', async () => {
 });
 
 it('has nothing of the previous account after a switch', async () => {
-  const t = await setup();
-  const { result } = await renderHook(() => ({ list: useMailbox(), letter: useLetter(question.id), session: useSession() }));
+  const t = await setup(1);
+  const { result } = await renderHook(() => ({ list: useNotes(), letter: useLetter(question.id), session: useSession() }));
   await waitFor(() => expect(result.current.list.items).toHaveLength(1));
   const seen: unknown[] = [];
   await act(async () => {

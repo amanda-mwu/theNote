@@ -6,13 +6,16 @@ tags: [tour]
 - extendedWaitUntil: { visible: "Some things are worth writing down.", timeout: 20000 }
 - takeScreenshot: { path: "shots/${NAME}-welcome" }
 - runFlow: { file: ../helpers/sign-in.yaml, env: { EMAIL: "mina@example.com" } }
-- takeScreenshot: { path: "shots/${NAME}-home" }
-- tapOn: "Questions.*"
+- takeScreenshot: { path: "shots/${NAME}-notes" }
+- tapOn: { text: "Questions.*", index: -1 }
 - waitForAnimationToEnd: { timeout: 1500 }
 - takeScreenshot: { path: "shots/${NAME}-questions" }
 - tapOn: "Archive.*"
 - waitForAnimationToEnd: { timeout: 1500 }
 - takeScreenshot: { path: "shots/${NAME}-archive" }
+- tapOn: "All correspondence"
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: { path: "shots/${NAME}-archive-all" }
 - tapOn: "People.*"
 - waitForAnimationToEnd: { timeout: 1500 }
 - takeScreenshot: { path: "shots/${NAME}-people" }
@@ -20,11 +23,7 @@ tags: [tour]
 - waitForAnimationToEnd: { timeout: 1500 }
 - takeScreenshot: { path: "shots/${NAME}-write" }
 - back
-- tapOn: { text: "Home.*", index: 0 } # the upper one: the button bar of older phones has a Home of its own
-- tapOn: "Stamp book"
-- waitForAnimationToEnd: { timeout: 1500 }
-- takeScreenshot: { path: "shots/${NAME}-stamps" }
-- back
+- tapOn: { text: "Notes.*", index: -1 } # the lowest one is the tab: the Archive has a "Notes" of its own
 - tapOn: "Settings"
 - waitForAnimationToEnd: { timeout: 1500 }
 - takeScreenshot: { path: "shots/${NAME}-settings" }

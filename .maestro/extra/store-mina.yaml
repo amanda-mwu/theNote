@@ -12,6 +12,8 @@ tags: [tour]
 - openLink: "thenote://settings/appearance"
 - tapOn: "Dark"
 - waitForAnimationToEnd: { timeout: 2000 }
-- openLink: "thenote://stamps"
+- openLink: "thenote://archive"
+- tapOn: "All correspondence"
+- extendedWaitUntil: { visible: "Every letter you received and sent", timeout: 8000 }
 - waitForAnimationToEnd: { timeout: 2000 }
-- takeScreenshot: { path: "shots/store-5-stamps" }
+- takeScreenshot: { path: "shots/store-5-archive" }

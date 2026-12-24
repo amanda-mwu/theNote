@@ -23,17 +23,13 @@ export interface LetterCardProps {
 }
 
 /** An answer that just came, as its own envelope. It leads to the question it belongs to. */
-export function AnswerCard({ letter, name, onOpen }: { letter: LocalLetter; name: string; onOpen?: () => void }) {
+export function AnswerCard({ letter, name }: { letter: LocalLetter; name: string }) {
   const router = useRouter();
   if (!letter.answer) return null;
-  const open = () => {
-    onOpen?.();
-    router.push(routes.letter(letter.id));
-  };
   return (
     <EnvelopeCard
       {...ANSWER_ENVELOPE} name={name} caption="An answer from" icon="write" date={letterDate(letter.answer.answered_at)} stationery={letter.answer.stationery}
-      opened={false} status="Sealed" onPress={open}
+      opened={false} status="Sealed" onPress={() => router.push(routes.letter(letter.id))}
     />
   );
 }

@@ -17,7 +17,7 @@ test('two devices send the same letter: one letter, the same reply, counted once
   const args = letterArgs(ab);
   const r = await race(a, (t) => t.rpc('send_letter', args), await addSession(a), (t) => t.rpc('send_letter', args));
   assert.equal(r.error, undefined);
-  assert.deepEqual(r.second, { letter: r.first.letter, new_stamp: null });
+  assert.deepEqual(r.second, { letter: r.first.letter });
   assert.equal((await sync(b)).letters.length, 1);
   assert.equal(await value(`select count(*)::int from private.rate_events where user_id = $1 and action = 'letter'`, [a.id]), 1);
 });
@@ -71,14 +71,12 @@ test('a block while a request is being accepted never leaves a connection behind
   assert.equal(s.error?.message, 'not_found');
 });
 
-test('two sends cross a stamp threshold: exactly one unlocks it', async () => {
-  const { a, b } = await pair();
-  const c = await adult();
-  const [ab, ac] = [await connect(a, b), await connect(a, c)];
-  await sql('insert into private.giving_days select $1, private.utc_day(now()) - i from generate_series(1, 2) i', [a.id]);
-  const r = await race(a, (t) => t.rpc('send_letter', letterArgs(ab)), await addSession(a), (t) => t.rpc('send_letter', letterArgs(ac)));
-  assert.deepEqual([r.first.new_stamp, r.second.new_stamp], ['strawberry', null]);
-  assert.equal((await account(a)).stamps.giving_days, 3);
+test('the same letter again with another stamp, at the same moment: the first stamp stays', async () => {
+  const { a, b, ab } = await pair();
+  const args = letterArgs(ab, { p_stamp: 'golden' });
+  const r = await race(a, (t) => t.rpc('send_letter', args), await addSession(a), (t) => t.rpc('send_letter', { ...args, p_stamp: 'heart' }));
+  assert.equal(r.error, undefined);
+  assert.deepEqual([r.first.letter.stamp, r.second.letter.stamp, (await sync(b)).letters[0].stamp], ['golden', 'golden', 'golden']);
 });
 
 test('two people redeem one code at once: one request', async () => {

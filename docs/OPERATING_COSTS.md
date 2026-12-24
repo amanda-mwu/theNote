@@ -3,23 +3,25 @@
 US dollars per month. Prices were read on the vendors' own pages on **2026-12-23**. Sizes are measured, usage is assumed: there are no users yet.
 
 ## The short answer
-**A pilot costs nothing. Going public costs $34 a month, for safety and the stores, not for space.** With moderate use, about 2,200 registered people fit
-into the free plan's database for two years; if everyone writes ten times as much, about 300.
+**A pilot costs nothing. In public, only Apple's $8.25 a month and Google's $25 once must be paid. We recommend $34 a month**, because the paid database plan
+takes the daily backup off one person's shoulders. No rule demands that plan just because the app is public; it becomes required at [measured points](#when-the-paid-plan-becomes-required).
 
-| Registered people | Active a month | Mandatory infrastructure | Optional | People's time |
-|---:|---:|---|---|---|
-| **2, at home** ([PILOT.md](PILOT.md)) | 2 | **0** | – | none |
-| **2, in different places** ([PRIVATE_BETA.md](PRIVATE_BETA.md)) | 2 | **0** | 25 if nobody looks after backups; domain 1 | none |
-| **10, invited** | 4–6 | **0–1** | the same | on demand |
-| **50, invited** | 18–30 | **0–1** | the same | on demand |
-| **100, public** | 35–60 | **34** | – | 5 h |
-| **500** | 175–300 | **34** | – | 5 h |
-| **1,000** | 350–600 | **34** | 20 for email on busy days | 5–6 h |
-| **5,000** | 1,750–3,000 | **34** | the same | 6–9 h |
-| **10,000** | 3,500–6,000 | **35–60** | 100 for point-in-time recovery | 7–13 h |
+| Registered people | Active a month | Required | Recommended, in total | People's time |
+|---|---:|---|---|---|
+| **2, at home** ([PILOT.md](PILOT.md)) | 2 | **0** | 0 | none |
+| **2, in different places** ([PRIVATE_BETA.md](PRIVATE_BETA.md)) | 2 | **0** | 0–1 | none |
+| **10, invited** | 4–6 | **0** | 1 | on demand |
+| **50, invited** | 18–30 | **0** | 1 | on demand |
+| **100, public** | 35–60 | **8** | 34 | 5 h |
+| **500** | 175–300 | **8**; heavy use 33 after a year | 34 | 5 h |
+| **1,000** | 350–600 | **8**; heavy use 33 after five months | 34 | 5–6 h |
+| **5,000** | 1,750–3,000 | **8** with light use, else **33** within the first year | 34 | 6–9 h |
+| **10,000** | 3,500–6,000 | **33**, with light use only after almost two years; heavy use up to 55 | 34–60 | 7–13 h |
 
-- 34 = Supabase Pro 25, Apple 8.25 ($99 a year), domain 1. Being public is what makes Pro mandatory: the free plan makes no backups and pauses when idle.
-  Android only: 26. A hosted pilot with an iPhone adds 8.25. Once: Google Play, $25.
+- 8 = Apple 8.25 ($99 a year). 33 = Apple and Supabase Pro 25. 34 = both and a domain, 1. 55 = 34 and 20 for email, 1 for space. 60 = that and 5 for a bigger server.
+- Android only: required 0, recommended 26. A hosted pilot with an iPhone adds 8.25. Once: Google Play, $25.
+- "Required" counts on a daily backup of our own, which **does not exist yet for a hosted server**. Until it does and one was restored, going public needs Pro.
+  The traffic of that backup can bring the 33 forward, see below.
 - **Time and advice are separate from infrastructure.** Paid moderation at $30 an hour is about 150 a month up to 1,000 people and 200–375 at 10,000. A first
   look within four hours every day needs a second person. A lawyer, insurance and a parental consent provider (only if age 12 opens) are not priced.
 - Above 10,000 people measure again. The last estimate for 100,000 was 88–116; nothing is tested at that size.
@@ -38,6 +40,7 @@ The three ways of using the app are assumed; the bytes for each letter, account 
 
 Each registered person takes another 6 KB once (account, three shared connections, a second device). An empty hosted project already has 40–60 MB; 60 is used
 here. Everyone is assumed to join on the first day, which is the careful case. For two people, both are assumed active.
+The bytes were measured before giving days and collected stamps were dropped (110 bytes each), so the figures are, if anything, slightly high.
 
 **Database: light / moderate / heavy.** Bold is more than the 500 MB of the free plan.
 
@@ -63,9 +66,12 @@ here. Everyone is assumed to join on the first day, which is the careful case. F
 | 5,000 | 0.2 / 1.1 / 4.2 GB | 350 / 875 / 1,500 |
 | 10,000 | 0.3 / 2.2 / **8.4** GB | 700 / 1,750 / 3,000 |
 
-- **First limit: the database.** Traffic (5 GB) follows at about 6,000 people with heavy or 23,000 with moderate use, email (3,000 a month, 100 a day) at about 10,000
+- **First limit: the database**, if backups are left out. Traffic (5 GB) follows at about 6,000 people with heavy or 23,000 with moderate use, email (3,000 a month, 100 a day) at about 10,000
   with heavy use, active people (50,000) last.
-- **Registered people the free plan carries for 24 months:**
+- **Our own daily backup is probably traffic too.** Thirty a month fit into 5 GB only while one is below about 165 MB. If a backup is as large as the data, that
+  is a database of about 230 MB: after 24 months about 800 people with moderate use or 110 with heavy use. Not measured: indexes are not sent, so it should be
+  less. Multiply the size of the first hosted backup by 30.
+- **Registered people the free plan's database carries for 24 months,** without that traffic:
 
 | Database at | What to do | Light | Moderate | Heavy |
 |---|---|---:|---:|---:|
@@ -73,24 +79,62 @@ here. Everyone is assumed to join on the first day, which is the careful case. F
 | 70 % | Investigate optimization | 6,300 | 1,400 | 190 |
 | 80 % | Prepare an upgrade recommendation | 7,400 | 1,700 | 220 |
 | 90 % | The owner decides | 8,500 | 1,900 | 250 |
-| 100 % | The project is restricted | 9,600 | 2,200 | 285 |
+| 100 % | Supabase may refuse all requests | 9,600 | 2,200 | 285 |
 
 - `node scripts/usage.mjs` shows where the server stands, how fast it grows and on which day each step will come. It warns two months ahead, reads only totals
   and costs nothing. The database cannot know its traffic: read that on Supabase's usage page.
-- **Upgrade when** the app opens to strangers, or at 80 % with growth that will not stop. $25 then carries 8 GB: everything in the table except 10,000 people
-  with heavy use after two years, who add about $1 a month. Letters are never deleted to avoid it.
+- $25 carries 8 GB: everything in the table except 10,000 people with heavy use after two years, who add about $1 a month. Letters are never deleted to avoid it.
 
-## What is needed, and what is not yet
+## Required, recommended, optional
+**Required** means that a law, a store, a technical limit or a release rule of our own names it. "Ours" is the list in [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md#what-blocks-a-release).
 
-| | |
-|---|---|
-| **Must have, hosted** | An email sender, because Supabase's own reaches only the project's team: an ordinary mailbox (SMTP) for a handful of people, Resend with a domain beyond that. A backup somebody makes and has restored once |
-| **Must have, public** | Supabase Pro (daily backups, never pauses), CAPTCHA, daily clean-up, report alert, moderator and second person, developer accounts, legal review |
-| **Free is enough** | Turnstile; Resend up to 3,000 emails a month and 100 a day; Expo, 15 Android and 15 iPhone builds a month; static pages; GitHub's $12 of computing a month |
-| **Optional, later** | Point-in-time recovery, bigger server (after a load test), paid builds |
-| **Too early** | Error monitoring (the app has none, and adding it changes the privacy forms), a paid staging project, a custom API domain |
+| Item | A month | Class | Why, or the risk without it and what costs $0 instead |
+|---|---:|---|---|
+| Apple membership | 8.25 | **Required** for iPhone | Apple's rule for the App Store and TestFlight |
+| Google Play account | 25 once | **Required** for Google Play | Google's rule |
+| Email sender | 0 | **Required**, hosted | Supabase's own reaches only the project's team. An ordinary mailbox does for few people; its daily limit decides how many |
+| CAPTCHA (Turnstile) | 0 | **Required**, public | Ours; production builds refuse to start without its key |
+| Public pages | 0 | **Required**, public | Both stores want the address of a privacy policy. Any free static host will do |
+| Backup made daily, restored once | 0 | **Required**, hosted | Ours. It asks for a backup, not for the host's |
+| Daily clean-up, report alert | 0 | **Required**, public | Ours; the privacy policy promises "once a day" |
+| Moderator and second person, legal review | time, fees | **Required**, public | Ours |
+| **Supabase Pro** | 25 | **Recommended** in public | See below. Required from the points listed there |
+| Domain | 1 | **Recommended** | Without it codes come from a private mailbox and may land in spam more often. Resend sends to other people only with a domain, so with Resend it is required |
+| Paid email | 20 | Optional | Required above 3,000 emails a month or 100 a day with Resend |
+| Bigger server | from 5 | Optional | After a load test |
+| Point-in-time recovery | about 100 | Optional | Without it a loss can cost up to a day of letters, also on Pro |
+| Paid builds | 19 | Optional | Free: 15 Android and 15 iPhone builds a month, with a queue |
+| GitHub beyond the $12 included | – | Optional | Wait for the next month |
+| Error monitoring, paid staging project, custom API domain | – | Too early | The app has no monitoring, and adding it changes the privacy forms |
 
-Not to be cut: backups with a practised restore, CAPTCHA, the clean-up, the report alert, moderation time, legal review.
+Not to be cut, whatever the plan: backups with a practised restore, CAPTCHA, the clean-up, the report alert, moderation time, legal review.
+
+### The arguments for Supabase Pro
+| Argument | Does it make Pro required? | Risk that stays on the free plan |
+|---|---|---|
+| The free plan makes no backups | No. Supabase itself [advises free projects to export their data](https://supabase.com/docs/guides/platform/backups). We need a backup, and it can be ours | It hangs on one computer and one person. If it stops unnoticed and the server is lost, **letters are gone for good**. Our scripts [cannot do it for a hosted project yet](RECOVERY.md#hosted-project) |
+| It pauses after a week of little use | No. [A few requests a day](https://supabase.com/docs/guides/platform/free-project-pausing) are typically enough to prevent it, a warning comes a week before, and it can be resumed for a year | While paused nobody can sign in, send, fetch or delete an account, and the clean-up stands still |
+| 500 MB | Only when reached | If the month's average is higher, Supabase [may refuse all requests](https://supabase.com/docs/guides/platform/database-size) until the plan is paid, or until the next month if the database has shrunk. Ours will not shrink |
+| Support by email | No. We promise nobody an answer time | In a failure only the public forum helps |
+| Logs for 7 days instead of 1 | No | An attack noticed late can no longer be traced |
+
+Pro is no reason to stop our own copy: its backups are daily too, and they vanish with the project.
+
+**What our texts promise:** the [privacy policy](../site/privacy.html) says that backups clear after about 7 days and that we clean up once a day. The
+[terms](../site/terms.html) say that letters may be lost and that the app may not always work. Neither promises backups, availability or support.
+
+### When the paid plan becomes required
+Any one of these is enough. Nothing upgrades by itself: **the owner says yes, or the app stays closed to new people until the point is settled.**
+1. **Going public, or inviting anybody to a hosted server, without a daily backup of our own that was restored once.**
+2. In public, the newest good backup is more than 2 days old, or a test restore fails, and it is not put right the same day.
+3. The database is 90 % full (450 MB, all projects together) and still growing. At 80 % the recommendation is prepared.
+4. Traffic, with our own backups, reaches 90 % of 5 GB in a month.
+5. The project was paused once while the app was public.
+6. A published text, a contract or the lawyer asks for something only a paid plan gives: backups by the host, longer logs, support.
+7. 50,000 active people a month.
+
+**For the owner to decide before going public:** pay $25, or accept in writing the risks in the table above and name who looks at the backup every day.
+Recommended: pay. For tests and invited people the free plan stays, with a daily backup of our own.
 
 **A possible jump:** `KNOWN_LIMITATIONS.md` asks for written security assurances from the vendors. Supabase's data agreement comes with the terms,
 but its SOC 2 report only with the Team plan, $599 a month. Ask the lawyer early whether the agreement is enough.
@@ -99,8 +143,8 @@ but its SOC 2 report only with the Team plan, $599 a month. Ask the lawyer early
 
 | Item | Price | Catch |
 |---|---|---|
-| [Supabase Free](https://supabase.com/pricing) | 0: 50,000 active people, 500 MB, 5 GB traffic | No backups. The 500 MB [hold for all projects of the organisation together](https://supabase.com/docs/guides/platform/database-size). [Pauses](https://supabase.com/docs/guides/platform/free-project-pausing) after a week of little use |
-| Supabase Pro | 25, with 10 of server credit: 100,000 active people, 8 GB, 250 GB traffic, 7 daily backups | Then 0.00325 a person, 0.125/GB stored, 0.09/GB traffic |
+| [Supabase Free](https://supabase.com/pricing) | 0: 50,000 active people, 500 MB, 5 GB traffic | No backups, logs for 1 day, 2 projects. The 500 MB [hold for all projects of the organisation together](https://supabase.com/docs/guides/platform/database-size). [Pauses](https://supabase.com/docs/guides/platform/free-project-pausing) after a week of little use |
+| Supabase Pro | 25, with 10 of server credit: 100,000 active people, 8 GB, 250 GB traffic, 7 daily backups, logs for 7 days | Then 0.00325 a person, 0.125/GB stored, 0.09/GB traffic |
 | [Server size](https://supabase.com/docs/guides/platform/compute-and-disk) | Micro 10, Small 15, Medium 60, Large 110 | |
 | [Point-in-time recovery](https://supabase.com/docs/guides/platform/backups) | About 100 for 7 days | Replaces the daily backups |
 | [Resend](https://resend.com/pricing) | Free as above; 20 for 50,000 | Needs a domain |
@@ -114,16 +158,17 @@ but its SOC 2 report only with the Team plan, $599 a month. Ask the lawyer early
 
 ## Why the two earlier estimates differed so much
 
-| At 10,000 people | First: 222–267 | Second: 35–60 | Now |
+| At 10,000 people | First: 222–267 | Second: 35–60 | Now: 34–60 recommended |
 |---|---|---|---|
 | Error monitoring, paid builds | counted | left out | Left out: optional, and the app has none |
-| Point-in-time recovery, about 100 | counted | optional | Optional: daily backups come with Pro |
+| Supabase Pro | counted | required for everything public | Recommended in public, required at measured points |
+| Point-in-time recovery, about 100 | counted | optional | Optional |
 | Server | large, not measured | small | Small, until a load test shows otherwise |
 | Consent checks for age 12 | counted | left out | Left out: age 12 is closed |
 | A letter | not measured | 2 KB | 1.0 / 1.3 / 2.5 KB by length, with answers and indexes |
 | Sign-in records of a daily user | not named | 40 KB, estimated | 0.9 KB for each hour of use, removed after 30 days (log) and 90 days (used tokens) |
 
-So the difference was mostly **optional services counted as mandatory**, not another price or load. At 100,000 people (454–904 against 88–116) the reasons were
+So the difference was mostly **optional services counted as required**, not another price or load. At 100,000 people (454–904 against 88–116) the reasons were
 the same.
 
 People stay the uncertain part: how many come back, how much they write, how many reports there are. After the first month of a real beta, replace the

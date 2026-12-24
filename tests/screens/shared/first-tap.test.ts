@@ -27,7 +27,7 @@ test('every scroll area leaves the first tap to the button under it', () => {
     const text = readFileSync(join(src, file), 'utf8');
     return [...text.matchAll(SCROLLING)].map((m) => ({ file, tag: tagAt(text, m.index) }));
   });
-  expect(tags.length).toBeGreaterThanOrEqual(9);
+  expect(tags.length).toBeGreaterThanOrEqual(8);
   expect(tags.filter(({ tag }) => !tag.includes('keyboardShouldPersistTaps="handled"'))).toEqual([]);
 });
 

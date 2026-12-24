@@ -1,4 +1,4 @@
-# Signs in somebody who does not reach Home. Needs EMAIL and SEEN, a text on the page they get.
+# Signs in somebody who does not reach Notes. Needs EMAIL and SEEN, a text on the page they get.
 appId: ${APP_ID}
 tags: [part]
 ---

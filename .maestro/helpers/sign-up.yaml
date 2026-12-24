@@ -1,4 +1,4 @@
-# Makes a new adult account called NAME and ends on Home. Leaves its address in output.email.
+# Makes a new adult account called NAME and ends on Notes. Leaves its address in output.email.
 appId: ${APP_ID}
 ---
 - tapOn: "Skip the introduction"

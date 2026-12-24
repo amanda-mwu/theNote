@@ -4,7 +4,7 @@ import { holdAnimations, params } from './natives';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 
 import Archive from '@/app/(tabs)/archive';
-import Home from '@/app/(tabs)/index';
+import Notes from '@/app/(tabs)/index';
 import Questions from '@/app/(tabs)/questions';
 import LetterScreen from '@/app/letter/[id]';
 import { NO_FILTERS, toLetterFilters } from '@/features/archive/filters';
@@ -33,16 +33,24 @@ async function open(element: React.ReactElement, ...letters: Letter[]) {
   return t;
 }
 const settle = () => act(async () => tick(50));
+const radio = async (name: string) => {
+  await fireEvent.press(screen.getByRole('radio', { name }));
+  await settle();
+};
+const all = () => radio('All correspondence');
 
 describe('a sealed letter', () => {
-  it.each([['Home', Home], ['Archive', Archive], ['Questions', Questions]])('shows none of its words on %s', async (_name, Page) => {
-    await open(<Page />, makeLetter({ kind: 'question', body: 'Marmalade secrets?' }));
+  it.each([['Notes', Notes, 'note'], ['Archive', Archive, 'note'], ['Archive', Archive, 'question'], ['Questions', Questions, 'question']] as const)('shows none of its words on %s', async (name, Page, kind) => {
+    await open(<Page />, makeLetter({ kind, body: 'Marmalade secrets?' }));
+    if (name === 'Archive') await all();
     expect(said()).toContain('Ben');
     expect(said()).not.toMatch(/marmalade/i);
   });
 
-  it('is not found by a word inside it, only by the name', async () => {
-    await open(<Archive />, makeLetter({ body: 'marmalade sealed' }), makeLetter({ body: 'marmalade open', opened_at: OPENED }));
+  it.each(['Put away', 'All correspondence'])('is not found by a word inside it, only by the name: %s', async (view) => {
+    const archived = view === 'Put away';
+    await open(<Archive />, makeLetter({ body: 'marmalade sealed', archived }), makeLetter({ body: 'marmalade open', opened_at: OPENED, archived }));
+    await radio(view);
     await fireEvent.changeText(screen.getByLabelText('Search'), 'marmalade');
     await settle();
     expect(said()).toMatch(/marmalade open/);
@@ -51,20 +59,37 @@ describe('a sealed letter', () => {
     await settle();
     expect(screen.getByRole('button', { name: /Sealed/ })).toBeOnTheScreen();
   });
+
+  it.each(['Put away', 'All correspondence'])('a word only in sealed letters and an unseen answer looks like a word in none: %s', async (view) => {
+    const archived = view === 'Put away';
+    // More than a page of them: neither a card nor a sign that more is coming may give them away.
+    const sealed = Array.from({ length: 40 }, () => makeLetter({ body: 'marmalade', archived }));
+    await open(<Archive />, ...sealed, makeLetter({ mine: true, kind: 'question', body: 'Jam?', answer: { ...ANSWER, body: 'marmalade' }, archived }));
+    await radio(view);
+    const page = async (words: string) => {
+      await fireEvent.changeText(screen.getByLabelText('Search'), words);
+      await settle();
+      await settle();
+      return said().replaceAll(words, '');
+    };
+    const none = await page('zeppelin');
+    expect(await page('marmalade')).toBe(none);
+    expect(none).toMatch(view === 'Put away' ? /Nothing you put away matches/ : /Nothing matches/);
+  });
 });
 
 it('tells a note, a question and an answer apart by a sign of their own', async () => {
   await open(
-    <Home />, makeLetter({ kind: 'note' }), makeLetter({ kind: 'question' }),
+    <><Notes /><Questions /></>, makeLetter({ kind: 'note' }), makeLetter({ kind: 'question' }),
     makeLetter({ mine: true, kind: 'question', answer: ANSWER }),
   );
   interface Node { props: { d?: string; vbWidth?: number }; children: (Node | string)[] | null }
-  const all = (node: Node | string): Node[] => (typeof node === 'string' ? [] : [node, ...(node.children ?? []).flatMap(all)]);
+  const inside = (node: Node | string): Node[] => (typeof node === 'string' ? [] : [node, ...(node.children ?? []).flatMap(inside)]);
   /** The lines of the small picture in front of the caption. */
   const sign = (name: RegExp) => {
     const card = (screen.getByRole('button', { name }) as unknown as { toJSON: () => Node }).toJSON();
-    const picture = all(card).find((node) => node.props.vbWidth === 24);
-    return picture && all(picture).find((node) => node.props.d)?.props.d;
+    const picture = inside(card).find((node) => node.props.vbWidth === 24);
+    return picture && inside(picture).find((node) => node.props.d)?.props.d;
   };
   const signs = [sign(/^A note from Ben/), sign(/^A question from Ben/), sign(/^An answer from Ben/)];
   expect(signs).not.toContain(undefined);
@@ -80,6 +105,7 @@ describe('a letter one sent', () => {
     ['kept as a favorite', own({ favorite: true, opened_at: OPENED })],
   ])('%s says nothing about the reader', async (_name, letter) => {
     await open(<Archive />, letter);
+    await all();
     expect(said()).toContain('Where to?');
     expect(said()).not.toMatch(ABOUT_THEM);
   });
@@ -89,9 +115,9 @@ describe('an answer to one’s question', () => {
   const asked = (patch: Partial<Letter> = {}) => makeLetter({ mine: true, kind: 'question', body: 'Where to?', answer: ANSWER, ...patch });
   const news = () => screen.queryByRole('button', { name: /^An answer from Ben/ });
 
-  it('is on Home until it was looked at', async () => {
+  it('stands on Questions until it was looked at', async () => {
     const letter = asked();
-    const t = await open(<Home />, letter);
+    const t = await open(<Questions />, letter);
     expect(news()).toBeOnTheScreen();
     await act(async () => {
       t.server.put(ANA, { ...letter, opened_at: OPENED });
@@ -129,29 +155,29 @@ describe('an answer to one’s question', () => {
     expect(screen.getByText(ANSWER.body, { includeHiddenElements: false })).toBeOnTheScreen();
   });
 
-  it.each([['Home', Home], ['Archive', Archive], ['Questions', Questions]])('shows none of its words on %s before that', async (name, Page) => {
+  it.each([['Archive', Archive], ['Questions', Questions]])('shows none of its words on %s before that', async (name, Page) => {
     await open(<Page />, asked());
-    if (name === 'Questions') await fireEvent.press(screen.getByRole('radio', { name: 'Answered' }));
-    await settle();
+    await radio(name === 'Questions' ? 'Answered' : 'All correspondence');
     expect(said()).not.toContain(ANSWER.body);
     expect(said()).not.toContain('Their answer');
-    if (name !== 'Home') expect(said()).toContain('An answer is here');
+    expect(said()).toContain('An answer is here');
   });
 
   it('shows its words in the archive after that', async () => {
     await open(<Archive />, asked({ opened_at: OPENED }));
+    await all();
     expect(said()).toContain(ANSWER.body);
   });
 
   it('is announced also when the question had been put away before', async () => {
-    await open(<Home />, asked({ archived: true }));
+    await open(<Questions />, asked({ archived: true }));
     expect(news()).toBeOnTheScreen();
   });
 });
 
-it('letters from quiet people stay in their own section on Home', async () => {
+it('notes from quiet people stay in their own section on Notes', async () => {
   const [ben] = makeAccount(ANA).connections;
-  const t = await show(<Home />, { account: { connections: [{ ...ben!, muted: true }] } });
+  const t = await show(<Notes />, { account: { connections: [{ ...ben!, muted: true }] } });
   await act(async () => {
     t.server.put(ANA, makeLetter());
     await t.runtime.scope().sync();
@@ -165,12 +191,12 @@ it('letters from quiet people stay in their own section on Home', async () => {
 
 describe('archive filters', () => {
   it('cover exactly the chosen year, person and kind', () => {
-    const filters = toLetterFilters('questions', { ...NO_FILTERS, person: BEN, period: '2026', answered: 'no', putAway: true, direction: 'sent' });
+    const filters = toLetterFilters('putAway', 'questions', { ...NO_FILTERS, person: BEN, period: '2026', answered: 'no', direction: 'sent' });
     expect(filters).toEqual({
       kind: 'question', personId: BEN, direction: 'sent', answered: false, archived: true,
       from: new Date(2026, 0, 1).toISOString(), before: new Date(2027, 0, 1).toISOString(),
     });
-    expect(toLetterFilters('notes', { ...NO_FILTERS, answered: 'no' })).toEqual({ kind: 'note' });
-    expect(toLetterFilters('favorites', NO_FILTERS)).toEqual({ favorite: true });
+    expect(toLetterFilters('all', 'notes', { ...NO_FILTERS, answered: 'no' })).toEqual({ kind: 'note' });
+    expect(toLetterFilters('all', 'favorites', NO_FILTERS)).toEqual({ favorite: true });
   });
 });

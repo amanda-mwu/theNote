@@ -4,6 +4,8 @@ name: 4-question
 ---
 - runScript: { file: ../ben.js, env: { DO: send, KIND: question, BODY: "What made you smile today" } }
 - launchApp
+- extendedWaitUntil: { visible: "Good (morning|afternoon|evening), Ada", timeout: 60000 }
+- tapOn: { text: "Questions", index: -1 }
 - extendedWaitUntil: { visible: "A question from Ben.*Sealed", timeout: 60000 }
 - tapOn: "A question from Ben.*Sealed"
 - tapOn: "Question from Ben\\. Sealed\\."

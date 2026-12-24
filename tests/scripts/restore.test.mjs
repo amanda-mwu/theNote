@@ -72,9 +72,13 @@ test('a server with other migrations than the backup: what to do, in plain words
   const risky = otherRules(manifest, ['1', '2', '3'], [], { rows: ['private.rate_limits'], columns: ['private.letters.mood'] });
   assert.match(risky, /Rather not here: private\.rate_limits already holds other rows[^]*whether they fill these new columns: private\.letters\.mood/);
   // A filled table that refers to an old one would stop the loading half-way.
-  const linked = otherRules(manifest, ['1', '2', '3'], [], { links: [{ from: 'private.moods', to: 'private.stamps' }] });
-  assert.match(linked, /Take the first way:[^]*cannot be used here: these files filled private\.moods, which refers to private\.stamps/);
+  const linked = otherRules(manifest, ['1', '2', '3'], [], { links: [{ from: 'private.moods', to: 'private.rate_limits' }] });
+  assert.match(linked, /Take the first way:[^]*cannot be used here: these files filled private\.moods, which refers to private\.rate_limits/);
   assert.doesNotMatch(linked, /repeat this command with --accept-newer/);
+  // Nor can the data of something that the newer files removed be loaded.
+  const removed = otherRules(manifest, ['1', '2', '3'], [], { dropped: ['private.moods.mood', 'private.letters.mood'] });
+  assert.match(removed, /Take the first way:[^]*cannot be used here: these files removed private\.moods\.mood, private\.letters\.mood, and the backup still has/);
+  assert.doesNotMatch(removed, /repeat this command with --accept-newer/);
   // Lacking one cannot be accepted.
   for (const have of [['1'], ['1', '3']]) {
     const older = otherRules(manifest, have);

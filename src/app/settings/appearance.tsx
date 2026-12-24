@@ -34,7 +34,7 @@ export default function AppearanceScreen() {
             value={preferences.haptics} onValueChange={(haptics) => set({ haptics })}
           />
           <SwitchRow
-            title="Celebrations" icon="sparkle" subtitle="A few petals when a new stamp arrives."
+            title="Celebrations" icon="sparkle" subtitle="A few petals when you mark a favorite."
             value={preferences.celebrations} onValueChange={(celebrations) => set({ celebrations })}
           />
         </Rows>

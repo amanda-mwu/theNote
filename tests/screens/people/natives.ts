@@ -23,7 +23,7 @@ jest.mock('react-native-reanimated', () => {
     useAnimatedReaction: () => undefined,
     cancelAnimation: () => undefined,
     withTiming: first,
-    withRepeat: first,
+    withRepeat: (value: unknown) => value, // never ends
     withDelay: last,
     withSequence: (...values: unknown[]) => values.at(-1),
   };
@@ -39,7 +39,7 @@ const mockBack = () => {
   if (mockHold.on) mockHold.held?.({ repeat: () => { mockHold.on = false; mockLeft(); } });
   else mockLeft();
 };
-const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(mockBack), canGoBack: () => true };
+const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(mockBack), canGoBack: () => true, setParams: jest.fn() };
 const mockParams: Record<string, string> = {};
 /** What to run when the screen gets the focus again. */
 const mockFocus = new Set<() => void>();

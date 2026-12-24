@@ -1,4 +1,3 @@
-import type { StampId } from '@/domain/catalog';
 import { AppError, isTemporary, type ErrorCode } from '@/domain/errors';
 import { cleanText } from '@/domain/text';
 import type { ConnectionPrefs, Letter, LetterStatePatch, Preferences } from '@/domain/types';
@@ -39,7 +38,7 @@ export type OutboxItem =
 
 export type SendResult =
   /** The server has it. */
-  | { status: 'sent'; letter: Letter; newStamp: StampId | null }
+  | { status: 'sent'; letter: Letter }
   /** Kept here and sent as soon as possible. `itemId` is its id in the outbox. */
   | { status: 'waiting'; itemId: string }
   /** Kept here with its text; the person has to decide. */
@@ -221,7 +220,7 @@ export class Outbox {
       // A sync that ran at the same time was faster.
       const row = await getRow(this.deps.db, id);
       const letter = row ? null : await getLetter(this.deps.db, id.replace(/^answer:/, ''));
-      if (letter) return { status: 'sent', letter, newStamp: null };
+      if (letter) return { status: 'sent', letter };
       if (row?.status === 'attention') return { status: 'attention', itemId: id, error: row.error ?? 'unknown' };
     }
     return result.status === 'sent' || result.status === 'attention' ? result : { status: 'waiting', itemId: id };
@@ -265,14 +264,13 @@ export class Outbox {
       const reply =
         row.kind === 'letter'
           ? await call(() => api.sendLetter(payload as SendLetterArgs))
-          : { ...(await call(() => api.sendAnswer(payload as SendAnswerArgs))), new_stamp: null };
+          : await call(() => api.sendAnswer(payload as SendAnswerArgs));
       if (!reply.letter?.id) throw new AppError('unknown');
       await db.tx(async (sql) => {
         await putLetter(sql, reply.letter);
         await sql.run('DELETE FROM outbox WHERE id = ?', [row.id]);
-        if (reply.new_stamp) await writeSetting(sql, 'newStamp', reply.new_stamp);
       });
-      return { status: 'sent', letter: reply.letter, newStamp: reply.new_stamp };
+      return { status: 'sent', letter: reply.letter };
     }
     if (row.kind === 'state') {
       const { opened_at, ...rest } = payload as StatePatch;
@@ -400,9 +398,9 @@ export class Outbox {
       const maybeArrived = row.maybe_sent === 1;
       await sql.run('DELETE FROM outbox WHERE id = ?', [id]);
       if (row.kind === 'letter') {
-        const { id: _, connectionId: __, kind, body, ...style } = JSON.parse(row.payload) as SendLetterArgs;
+        const { kind, body, stationery, envelope, seal } = JSON.parse(row.payload) as SendLetterArgs;
         const connectionId = await currentConnection(sql, row);
-        const draftId = await restoreDraft(sql, { kind, connectionId, letterId: null, body, style }, now(), uuid);
+        const draftId = await restoreDraft(sql, { kind, connectionId, letterId: null, body, style: { stationery, envelope, seal } }, now(), uuid);
         return { status: 'draft', draftId, maybeArrived };
       }
       if (row.kind === 'answer') {

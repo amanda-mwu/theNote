@@ -16,22 +16,21 @@ export type SettingsPage =
 
 /** Every address in the app. People are always named by user id (`Connection.user_id`, `letter.other_id`). */
 export const routes = {
-  home: to('/'),
+  notes: to('/'),
   questions: to('/questions'),
   /** Without `person` the archive keeps whatever was searched last. */
   archive: (options: { person?: string } = {}) => to('/archive', options),
   people: to('/people'),
 
   /** `prompt` is the id of a writing idea. `draft` opens a saved draft and wins over the rest. */
-  write: (options: { to?: string; kind?: LetterKind; prompt?: string; draft?: string } = {}) => to('/write', options),
+  write: (options: { to?: string; kind?: LetterKind | undefined; prompt?: string; draft?: string } = {}) => to('/write', options),
   letter: (letterId: string) => to(`/letter/${id(letterId)}`),
   /** `draft` is only needed for a draft beside the usual one, which every question has. */
   answer: (letterId: string, draft?: string) =>
     to(`/answer/${id(letterId)}`, { draft: draft === `answer:${letterId}` ? undefined : draft }),
-  drafts: to('/drafts'),
-  /** Only questions and answers. */
-  questionDrafts: to('/drafts', { kind: 'question' }),
-  sent: to('/sent'),
+  /** Without `kind` both pages show everything. `question` includes answers. */
+  drafts: (kind?: LetterKind) => to('/drafts', { kind }),
+  sent: (kind?: LetterKind) => to('/sent', { kind }),
   practice: to('/practice'),
   /** A letter from us, to open before anyone else has written. */
   firstLetter: to('/practice', { start: 'receive' }),
@@ -42,7 +41,6 @@ export const routes = {
   addPerson: to('/add-person'),
   invite: (code: string) => to(`/invite/${id(code)}`),
   report: (options: { person: string; letter?: string } | { request: string }) => to('/report', options),
-  stamps: to('/stamps'),
   personalize: to('/personalize'),
   help: to('/help'),
 

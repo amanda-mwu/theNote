@@ -12,15 +12,15 @@ const START = {
 } satisfies Partial<Record<SessionState, unknown>>;
 
 /**
- * Goes back. When nothing is behind the screen, because it was opened from a link or the pages behind it were closed: home, or the page
- * that stands before it now. Home itself would not open then, and the button would do nothing.
+ * Goes back. When nothing is behind the screen, because it was opened from a link or the pages behind it were closed: the notes, or the page
+ * that stands before it now. The notes would not open then, and the button would do nothing.
  */
 export function useBack() {
   const router = useRouter();
   const { state, needsTerms } = useSession();
   const welcoming = useStartFlow((s) => s.welcoming);
   const first = state === 'ready' || state === 'loading'
-    ? needsTerms ? routes.terms : welcoming ? routes.firstSteps : routes.home
+    ? needsTerms ? routes.terms : welcoming ? routes.firstSteps : routes.notes
     : START[state];
   return useCallback(() => {
     if (router.canGoBack()) router.back();

@@ -1,9 +1,12 @@
 import type { LetterFilters } from '@/data';
 import { monthName, monthOf, monthParts, type Month } from '@/features/letters/format';
 
+/** Letters that were put away, or every letter there is. */
+export type ArchiveScope = 'putAway' | 'all';
+
 export type ArchiveSection = 'all' | 'notes' | 'questions' | 'favorites';
 export const SECTIONS: { id: ArchiveSection; name: string }[] = [
-  { id: 'all', name: 'Everything' },
+  { id: 'all', name: 'All kinds' },
   { id: 'notes', name: 'Notes' },
   { id: 'questions', name: 'Questions' },
   { id: 'favorites', name: 'Favorites' },
@@ -36,11 +39,9 @@ export interface ArchiveFilters {
   person: string | null;
   direction: 'any' | 'sent' | 'received';
   answered: 'any' | 'yes' | 'no';
-  /** Only letters taken off Home. The archive always holds every letter. */
-  putAway: boolean;
   period: Period;
 }
-export const NO_FILTERS: ArchiveFilters = { person: null, direction: 'any', answered: 'any', putAway: false, period: 'any' };
+export const NO_FILTERS: ArchiveFilters = { person: null, direction: 'any', answered: 'any', period: 'any' };
 
 export function periods(since: string | undefined, now = new Date()): { id: Period; name: string }[] {
   const year = now.getFullYear();
@@ -69,8 +70,9 @@ function range(period: Period, now: Date): Pick<LetterFilters, 'from' | 'before'
   return { from: new Date(year, 0, 1).toISOString(), before: new Date(year + 1, 0, 1).toISOString() };
 }
 
-export function toLetterFilters(section: ArchiveSection, filters: ArchiveFilters, now = new Date()): LetterFilters {
+export function toLetterFilters(scope: ArchiveScope, section: ArchiveSection, filters: ArchiveFilters, now = new Date()): LetterFilters {
   return {
+    ...(scope === 'putAway' ? { archived: true } : {}),
     ...(section === 'notes' ? { kind: 'note' as const } : {}),
     ...(section === 'questions' ? { kind: 'question' as const } : {}),
     ...(section === 'favorites' ? { favorite: true } : {}),
@@ -78,7 +80,6 @@ export function toLetterFilters(section: ArchiveSection, filters: ArchiveFilters
     ...(filters.direction === 'any' ? {} : { direction: filters.direction }),
     // Notes have no answers, so the question would hide all of them.
     ...(filters.answered === 'any' || section === 'notes' ? {} : { answered: filters.answered === 'yes' }),
-    ...(filters.putAway ? { archived: true } : {}),
     ...range(filters.period, now),
   };
 }

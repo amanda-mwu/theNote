@@ -16,7 +16,7 @@ const TITLE = 'Invitation';
 const ENVELOPE = <EnvelopeArt side="front" width={220} stationery="meadow" envelope="classic" name="For you" />;
 const SOON = 'They’ll see your request the next time they open The Note. You could let them know.';
 
-/** Where somebody without an open account carries on. Home is closed to them, so going there would do nothing. */
+/** Where somebody without an open account carries on. Notes is closed to them, so going there would do nothing. */
 const CONTINUE = {
   signedOut: routes.welcome, needsProfile: routes.profile, childEnrolled: routes.profile, consentRequired: routes.permission,
   suspended: routes.paused, ready: routes.terms,

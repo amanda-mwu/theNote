@@ -23,7 +23,6 @@ export interface Preferences {
   theme: 'system' | 'light' | 'dark';
   stationery: StationeryId;
   envelope: EnvelopeId;
-  stamp: StampId;
   seal: SealId;
   animations: boolean;
   haptics: boolean;
@@ -84,7 +83,6 @@ export interface Account {
   requests_out: RequestOut[];
   invitations: Invitation[];
   blocked: BlockedPerson[];
-  stamps: { giving_days: number; unlocked: { stamp: StampId; unlocked_at: string }[] };
   guardian: { display_name: string; sharing_enabled: boolean } | null;
   children: Child[];
   reports: { id: string; created_at: string; status: string }[];
@@ -93,11 +91,15 @@ export interface Account {
   recovery_waiting?: RecoveryWaiting | null;
 }
 
-export interface LetterStyle {
+/** What a person picks for a letter. */
+export interface ChosenStyle {
   stationery: StationeryId;
   envelope: EnvelopeId;
-  stamp: StampId;
   seal: SealId;
+}
+/** The stamp comes by itself: `stampFor` in `src/domain/stamps.ts`. */
+export interface LetterStyle extends ChosenStyle {
+  stamp: StampId;
 }
 
 export interface Letter extends LetterStyle {

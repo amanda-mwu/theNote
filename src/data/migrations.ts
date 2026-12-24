@@ -69,6 +69,14 @@ export const MIGRATIONS: string[][] = [
   ],
   // Who a letter is for, by user id: connection ids change when two people connect again.
   ['ALTER TABLE outbox ADD COLUMN person TEXT'],
+  // Stamps are neither collected nor picked any more. A letter that was refused for its stamp can go out; it keeps the stamp.
+  [
+    `UPDATE outbox SET error = 'unknown' WHERE error = 'stamp_locked'`,
+    `UPDATE outbox SET payload = json_remove(payload, '$.stamp') WHERE kind = 'preferences'`,
+    `DELETE FROM outbox WHERE kind = 'preferences' AND payload = '{}'`,
+    `DELETE FROM settings WHERE key = 'newStamp'`,
+    `UPDATE settings SET value = json_remove(value, '$.stamps', '$.preferences.stamp') WHERE key = 'account'`,
+  ],
 ];
 
 export const newerVersion = () => new Error('This database was made by a newer version of the app.');

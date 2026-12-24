@@ -25,10 +25,9 @@ describe('sending a letter', () => {
     s.scope.autosave.put('note', { kind: 'note', connectionId: 'conn-ben', letterId: null, body: 'Dear Ben', style: {} });
     await s.scope.autosave.flush();
     const result = await s.scope.sendLetter(note('  Dear Ben ', 'note'));
-    expect(result).toMatchObject({ status: 'sent', newStamp: 'crane', letter: { body: 'Dear Ben' } });
+    expect(result).toMatchObject({ status: 'sent', letter: { body: 'Dear Ben' } });
     expect(await s.scope.drafts()).toEqual([]);
     expect(await s.scope.outbox.list()).toEqual([]);
-    expect(await s.scope.newStamp()).toBe('crane');
   });
 
   it('is sent exactly once when the app dies between sending and the answer', async () => {

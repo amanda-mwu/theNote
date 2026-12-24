@@ -120,7 +120,7 @@ function WriteAnswer({ letter, now, firstSlot, initial }: WriteAnswerProps) {
           }
         }
         // An earlier try that seemed to fail can have arrived after all.
-        setSending({ result: result.status === 'attention' ? { status: 'sent', newStamp: null } : result });
+        setSending({ result: result.status === 'attention' ? { status: 'sent' } : result });
       },
       () => {
         // It never left this screen.
@@ -143,7 +143,7 @@ function WriteAnswer({ letter, now, firstSlot, initial }: WriteAnswerProps) {
       <>
         <Sending
           style={{ ...ANSWER_ENVELOPE, stationery }} what="answer" name={name} result={sending.result} onDone={back}
-          onSeeWaiting={() => router.replace(routes.sent)}
+          onSeeWaiting={() => router.replace(routes.sent('question'))}
         />
         {confirm}
       </>

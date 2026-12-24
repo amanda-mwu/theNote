@@ -16,9 +16,9 @@
  *
  * Reading (live, from the encrypted local database, always the open account):
  *   useAccount, usePreferences, usePerson(userId), useAge, useSyncStatus
- *   useMailbox(filters), useQuestions(tab), useArchive(query, filters): `{ items, hasMore, loadMore }`
- *     useMailbox: sealed letters first (`hit.top`), and `regroup` when Home is entered again
- *   useLetter(id), useNewStamp, useDrafts, useDraft(id), useOutbox, useReminder
+ *   useNotes(people), useQuestions(tab), useArchive(query, filters): `{ items, hasMore, loadMore }`
+ *     useNotes: sealed ones first (`hit.top`), and `regroup` when Notes is entered again
+ *   useLetter(id), useDrafts, useDraft(id), useOutbox, useReminder
  *
  * Doing: `actions.*`. They reject with `AppError`; show `ERROR_TEXT[error.code]`.
  *   Works offline: setLetterState, setPreferences, setConnectionPrefs, sendLetter, sendAnswer.
@@ -31,9 +31,9 @@
 export { actions } from '@/state/actions';
 export { CaptchaGate } from '@/state/CaptchaGate';
 export {
-  personName, useAccount, useAge, useAppStart, useArchive, useDraft, useDrafts, useLetter, useMailbox,
-  useNewStamp, useOutbox, usePerson, usePreferences, useQuestions, useReminder, useSession, useSyncStatus,
-  type LetterList, type Mailbox, type QuestionTab,
+  personName, useAccount, useAge, useAppStart, useArchive, useDraft, useDrafts, useLetter, useNotes,
+  useOutbox, usePerson, usePreferences, useQuestions, useReminder, useSession, useSyncStatus,
+  type LetterList, type NoteList, type QuestionTab,
 } from '@/state/hooks';
 export type { SessionState } from '@/state/runtime';
 export type { Enrollment } from './api';

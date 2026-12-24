@@ -16,7 +16,7 @@ import { UnreadableDatabaseError, Vault, type DatabaseFiles } from '@/data/vault
 import type { Letter } from '@/domain/types';
 import { Runtime } from '@/state/runtime';
 
-import { ANA, BEN, FakeServer, MemoryStore, STYLE, makeLetter, makeRuntime, nodeDriver, openScope, until } from './helpers';
+import { ANA, BEN, FakeServer, MemoryStore, STYLE, makeAccount, makeLetter, makeRuntime, nodeDriver, openScope, until } from './helpers';
 
 const folder = mkdtempSync(join(tmpdir(), 'the-note-test-'));
 const opened: DatabaseSync[] = [];
@@ -163,6 +163,39 @@ describe('killed at any step', () => {
     expect(seen.size).toBe(2);
   }, 60_000);
 
+  it('an account, a letter and a draft from the time of collected stamps go on as before', async () => {
+    const raw = openFile(newFile());
+    await migrate(new Db(nodeDriver(raw)), MIGRATIONS.slice(0, 2));
+    const put = (table: string, row: Record<string, string | number | null>) =>
+      raw.prepare(`INSERT INTO ${table} (${Object.keys(row).join()}) VALUES (${Object.keys(row).map(() => '?').join()})`).run(...Object.values(row));
+    const account = makeAccount(ANA);
+    put('settings', { key: 'newStamp', value: '"crane"' });
+    put('settings', {
+      key: 'account', value: JSON.stringify({
+        ...account, preferences: { ...account.preferences, stamp: 'cat' }, stamps: { giving_days: 5, unlocked: [{ stamp: 'cat', unlocked_at: '2026-12-01T00:00:00Z' }] },
+      }),
+    });
+    put('drafts', { id: 'note', kind: 'note', connection_id: 'conn-ben', letter_id: null, body: 'old draft', style: '{"stamp":"cat","seal":"star"}', updated_at: 1 });
+    const letter = { kind: 'note', connectionId: 'conn-ben', body: 'refused', ...STYLE, stamp: 'golden' };
+    put('outbox', { id: 'refused', kind: 'letter', target: 'conn-ben', payload: JSON.stringify({ id: 'refused', ...letter }), status: 'attention', error: 'stamp_locked', created_at: 1, person: BEN });
+    put('outbox', { id: 'preferences', kind: 'preferences', target: 'me', payload: '{"stamp":"cat"}', status: 'waiting', created_at: 2 });
+
+    const server = new FakeServer();
+    server.add(ANA);
+    const { scope } = await openScope(server, { raw, online: false });
+    expect(await scope.account()).toEqual(account);
+    expect(await scope.drafts()).toMatchObject([{ id: 'note', body: 'old draft', style: { seal: 'star' } }]);
+    const [item, ...rest] = await scope.outbox.list();
+    expect(rest).toEqual([]);
+    expect(item).toMatchObject({ id: 'refused', status: 'attention', error: 'unknown' });
+    expect(raw.prepare(`SELECT count(*) AS n FROM settings WHERE key = 'newStamp'`).get()!.n).toBe(0);
+
+    const again = await openScope(server, { raw });
+    await again.scope.sync();
+    expect(await again.scope.retry('refused')).toMatchObject({ status: 'sent', letter: { stamp: 'golden' } });
+    expect(server.calls.some((c) => c.name === 'set_preferences')).toBe(false);
+  });
+
   it('an upgrade is complete or not begun, and is finished at the next launch', async () => {
     const versions = new Set<unknown>();
     for (let at = 1; ; at++) {
@@ -177,7 +210,7 @@ describe('killed at any step', () => {
       await migrate(new Db(nodeDriver(raw)));
       expect({ ...raw.prepare('SELECT id, person FROM outbox').get() }).toEqual({ id: 'waiting-letter', person: null });
     }
-    expect([...versions]).toEqual([1, MIGRATIONS.length]);
+    expect([...versions]).toEqual(MIGRATIONS.map((_, i) => i + 1));
   });
 });
 

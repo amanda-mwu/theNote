@@ -26,10 +26,9 @@ export default function SettingsScreen() {
       </Rows>
       <Rows>
         <ListRow
-          title="Personalize" subtitle="Paper, envelope, stamp and seal" icon="palette"
+          title="Personalize" subtitle="Paper, envelope and seal" icon="palette"
           onPress={() => router.push(routes.personalize)}
         />
-        <ListRow title="Stamp book" icon="stampBook" onPress={() => router.push(routes.stamps)} />
       </Rows>
       <Rows>
         <ListRow title="Appearance" icon="sun" value={THEMES[preferences.theme]} onPress={open('appearance')} />

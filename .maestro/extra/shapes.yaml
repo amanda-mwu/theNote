@@ -5,7 +5,7 @@ tags: [tour]
 - launchApp
 - extendedWaitUntil: { visible: "Good (morning|afternoon|evening).*", timeout: 20000 }
 - waitForAnimationToEnd: { timeout: 1500 }
-- takeScreenshot: { path: "shots/${NAME}-home" }
+- takeScreenshot: { path: "shots/${NAME}-notes" }
 - openLink: "thenote://archive"
 - extendedWaitUntil: { visible: "Archive", timeout: 8000 }
 - waitForAnimationToEnd: { timeout: 1500 }

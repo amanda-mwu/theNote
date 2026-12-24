@@ -5,7 +5,7 @@ tags: [letters]
 - launchApp: { clearState: true, clearKeychain: true }
 - extendedWaitUntil: { visible: "I have an account", timeout: 20000 }
 - runFlow: { file: helpers/sign-in.yaml, env: { EMAIL: "mina@example.com" } }
-- takeScreenshot: { path: "shots/02-home-mina" }
+- takeScreenshot: { path: "shots/02-notes-mina" }
 - evalScript: ${output.words = 'Device test ' + Date.now()}
 - tapOn: "Write.*"
 - tapOn: "Who is it for\\?.*"
@@ -29,7 +29,7 @@ tags: [letters]
 - runFlow: { file: helpers/sign-in.yaml, env: { EMAIL: "theo@example.com" } }
 - extendedWaitUntil: { visible: "A note from.*Mina.*", timeout: 15000 }
 - assertNotVisible: ".*${output.words}.*"
-- takeScreenshot: { path: "shots/02-home-theo" }
+- takeScreenshot: { path: "shots/02-notes-theo" }
 - tapOn: { text: "A note from.*Mina.*", index: 0 }
 - waitForAnimationToEnd: { timeout: 2000 }
 - takeScreenshot: { path: "shots/02-envelope-closed" }
@@ -40,6 +40,7 @@ tags: [letters]
 - extendedWaitUntil: { visible: "Good (morning|afternoon|evening).*", timeout: 8000 }
 # The double tap on "Send" made one letter, not two.
 - tapOn: "Archive.*"
+- tapOn: "All correspondence"
 - tapOn: "Search"
 - inputText: ${output.words}
 - hideKeyboard

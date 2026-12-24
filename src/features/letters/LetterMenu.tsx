@@ -8,7 +8,7 @@ import { routes } from '@/ui/routes';
 import { useBack } from '@/features/start/useBack';
 import { useRun } from '@/ui/useRun';
 
-import { PUT_AWAY_HINT } from './format';
+import { backAgain, putAwayHint } from './format';
 
 export interface LetterMenuProps {
   letter: LocalLetter;
@@ -34,7 +34,7 @@ export function LetterMenu({ letter, name, onPutAway }: LetterMenuProps) {
     close();
     void run(async () => {
       await actions.setLetterState(letter.id, { archived: false });
-      toast.show({ message: letter.mine ? 'Moved back.' : 'It’s back on Home.' });
+      toast.show({ message: backAgain(letter) });
     });
   };
   const remove = () =>
@@ -55,7 +55,7 @@ export function LetterMenu({ letter, name, onPutAway }: LetterMenuProps) {
           {letter.archived ? (
             <ListRow icon="restore" title="Take it out again" subtitle="It’s in the Archive now" onPress={takeOut} />
           ) : (
-            <ListRow icon="archive" title="Put away" subtitle={PUT_AWAY_HINT} onPress={putAway} />
+            <ListRow icon="archive" title="Put away" subtitle={putAwayHint(letter)} onPress={putAway} />
           )}
           {reportable ? (
             <ListRow

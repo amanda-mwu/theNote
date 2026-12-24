@@ -23,6 +23,7 @@ Postgres 17 on Supabase. What the functions do is in `CONTRACT.md`; this is how 
 | `…0900_private_registration` | Invited addresses only, adults only: two switches, off by default |
 | `…1000_recovery_code` | Back to an account without its mailbox: the code, the way in for a new address, the move |
 | `…1100_text_only_and_cleanup` | Refuses control characters, common data URLs and oversized input; the clean-up leaves busy rows for the next day and removes used sign-in tokens |
+| `…1224000100_stamps_are_decoration` | Drops giving days, collected stamps and the preferred stamp. The type `private.stamp` lists the designs; every letter keeps its own |
 
 Main tables: `profiles`, `connections` (one row per pair, replaced when they reconnect), `requests`, `retired_note_ids`, `letters` and `answers` (content), `mailbox` (one row
 per person per letter: private state or tombstone), `mailbox_counters`, `consents`, `enrollments`, `reports`,
@@ -178,7 +179,6 @@ indexes, page overhead and the space for large values. 1,000 letters sent throug
 | Answer: 80 / 350 / 1,500 characters | 210 / 490 / 1,700 |
 | Note or answer of 1,500 Japanese characters | 4,200 |
 | Private state, for each person and letter; the same as a tombstone | 310 |
-| Giving day, collected stamp | 110 each |
 | Rate counter (7 days) | 190 |
 | Each hour of use: used sign-in token (90 days) + two rows in Auth's log (30 days) | 300 + 640 |
 | **Average letter with everything (3 notes to 2 questions, 4 in 5 answered): short / medium / long** | **1,000 / 1,300 / 2,500** |

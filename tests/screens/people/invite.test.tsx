@@ -28,7 +28,7 @@ const Kept = () => (
 it('keeps the invitation and goes to the start when signed out', async () => {
   const t = await show(<Kept />, { signedOut: true });
   await fireEvent.press(await screen.findByRole('button', { name: 'Continue' }));
-  // Home is closed to somebody without an account: going there would leave them on this screen.
+  // Notes is closed to somebody without an account: going there would leave them on this screen.
   expect(router.replace).toHaveBeenCalledWith('/welcome');
   expect(screen.getByTestId('kept')).toHaveTextContent(CODE);
   expect(t.server.count('redeem_invitation')).toBe(0);

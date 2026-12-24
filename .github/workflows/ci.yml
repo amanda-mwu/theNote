@@ -1,9 +1,10 @@
 # While the repository is private, each job costs part of the included amount at GitHub. Few jobs, and none for a change of words alone.
+# A change of any workflow does run: tests/scripts/workflows.test.mjs checks when each may start.
 name: CI
 on:
   push:
     branches: [main]
-    paths-ignore: [docs/**, "*.md", assets/store/**, .maestro/**, .github/workflows/ios.yml, .github/workflows/ios-again.yml, .github/workflows/android.yml, tools/ios/**, tools/android-ci/**]
+    paths-ignore: [docs/**, "*.md", assets/store/**, .maestro/**, tools/ios/**, tools/android-ci/**]
   workflow_dispatch:
 
 permissions:
@@ -19,6 +20,7 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with: { node-version: 24, cache: npm }
       - run: npm ci
@@ -45,6 +47,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with: { node-version: 24, cache: npm }
       - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3

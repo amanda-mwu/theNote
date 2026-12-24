@@ -26,20 +26,9 @@ export const SEALS = [
   { id: 'heart', name: 'Heart' },
 ] as const;
 
-/** `givingDays` is the number of distinct UTC days with a sent note or question. */
 export const STAMPS = [
-  { id: 'heart', name: 'Little Heart', givingDays: 0 },
-  { id: 'sprout', name: 'Sprout', givingDays: 0 },
-  { id: 'moon', name: 'Moon', givingDays: 0 },
-  { id: 'crane', name: 'Paper Crane', givingDays: 1 },
-  { id: 'strawberry', name: 'Strawberry', givingDays: 3 },
-  { id: 'cat', name: 'Sleepy Cat', givingDays: 5 },
-  { id: 'teacup', name: 'Teacup', givingDays: 8 },
-  { id: 'firefly', name: 'Firefly', givingDays: 12 },
-  { id: 'wildflower', name: 'Wildflower', givingDays: 16 },
-  { id: 'crescent', name: 'Crescent Moon', givingDays: 21 },
-  { id: 'planet', name: 'Tiny Planet', givingDays: 28 },
-  { id: 'golden', name: 'Golden Envelope', givingDays: 36 },
+  'heart', 'sprout', 'moon', 'crane', 'strawberry', 'cat',
+  'teacup', 'firefly', 'wildflower', 'crescent', 'planet', 'golden',
 ] as const;
 
 export const AVATARS = [
@@ -74,7 +63,7 @@ export const REPORT_REASONS = [
 export type StationeryId = (typeof STATIONERY)[number]['id'];
 export type EnvelopeId = (typeof ENVELOPES)[number]['id'];
 export type SealId = (typeof SEALS)[number]['id'];
-export type StampId = (typeof STAMPS)[number]['id'];
+export type StampId = (typeof STAMPS)[number];
 export type AvatarId = (typeof AVATARS)[number];
 export type LabelId = (typeof LABELS)[number]['id'];
 export type PersonColor = (typeof PERSON_COLORS)[number];

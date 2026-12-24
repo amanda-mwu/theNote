@@ -17,7 +17,7 @@ type AnyShape = string | readonly [AnyShape] | { readonly [key: string]: AnyShap
 type Reply<K extends keyof Api> = Awaited<ReturnType<Api[K]>>;
 
 const text = { maybe: 'string' } as const;
-const style = { stationery: 'string', envelope: 'string', stamp: 'string', seal: 'string' } as const;
+const style = { stationery: 'string', envelope: 'string', seal: 'string' } as const;
 const requestIn: Shape<RequestIn> = {
   id: 'string', display_name: 'string', avatar: 'string', created_at: 'string', other_is_adult: { maybe: 'boolean' },
 };
@@ -40,7 +40,6 @@ const account: Shape<Account> = {
   requests_out: [{ id: 'string', hint: 'string', created_at: 'string', expires_at: 'string' }],
   invitations: [{ id: 'string', created_at: 'string', expires_at: 'string' }],
   blocked: [{ user_id: 'string', display_name: 'string', avatar: 'string', blocked_at: 'string' }],
-  stamps: { giving_days: 'number', unlocked: [{ stamp: 'string', unlocked_at: 'string' }] },
   guardian: { maybe: { display_name: 'string', sharing_enabled: 'boolean' } },
   children: [child],
   reports: [{ id: 'string', created_at: 'string', status: 'string' }],
@@ -48,7 +47,7 @@ const account: Shape<Account> = {
   recovery_waiting: { maybe: recoveryWaiting },
 };
 const letter: Shape<Letter> = {
-  id: 'string', kind: 'string', mine: 'boolean', other_id: 'string', body: 'string', ...style, sent_at: 'string',
+  id: 'string', kind: 'string', mine: 'boolean', other_id: 'string', body: 'string', ...style, stamp: 'string', sent_at: 'string',
   answer: { maybe: { body: 'string', stationery: 'string', answered_at: 'string' } }, opened_at: text, favorite: 'boolean', archived: 'boolean',
   later: 'boolean',
 };
@@ -71,7 +70,7 @@ export const REPLIES = {
   sync_letters: { letters: [letter], removed: ['string'], cursor: text, has_more: 'boolean' } satisfies Shape<Reply<'syncLetters'>>,
   create_recovery_code: { ...recoveryWaiting, code: 'string' } satisfies Shape<Reply<'createRecoveryCode'>>,
   recovery_code_status: { working: { maybe: { made_on: 'string' } }, waiting: { maybe: recoveryWaiting } } satisfies Shape<Reply<'recoveryCodeStatus'>>,
-  send_letter: { letter, new_stamp: text } satisfies Shape<Reply<'sendLetter'>>,
+  send_letter: { letter } satisfies Shape<Reply<'sendLetter'>>,
   send_answer: { letter } satisfies Shape<Reply<'sendAnswer'>>,
   create_invitation: invitation satisfies Shape<Reply<'createInvitation'>>,
   // The one reply that `createApi` renames.

@@ -13,7 +13,7 @@ import { sinceOrFrom } from './code';
 /** The random id of the last code that the person knew about, on this device. It says nothing about the code. */
 const KEY = 'thenote.knownRecovery';
 
-/** On Home, so that nobody can make a code behind the person's back. Also when it works already: some people open the app only later. */
+/** On Notes, so that nobody can make a code behind the person's back. Also when it works already: some people open the app only later. */
 export function WaitingCode() {
   const waiting = useAccount()?.recovery_waiting ?? null;
   const { colors } = useTheme();

@@ -164,7 +164,7 @@ test('someone without a profile, suspended, or without consent is stopped in eve
 test('tables: anon is refused, signed-in people cannot write and see only their own rows', async () => {
   await setState(ben, note.id, { favorite: true });
   const tables = (await sql(`select relname from pg_class where relnamespace = 'private'::regnamespace and relkind = 'r'`)).map((r) => r.relname);
-  const readable = { profiles: 'id = $1', preferences: 'user_id = $1', giving_days: 'user_id = $1', unlocked_stamps: 'user_id = $1',
+  const readable = { profiles: 'id = $1', preferences: 'user_id = $1',
     invitations: 'inviter_id = $1', notices: 'user_id = $1', reports: 'reporter_id = $1', mailbox: 'owner_id = $1', letters: 'recipient_id = $1 or sender_id = $1',
     answers: 'letter_id is not null', recovery_codes: 'user_id = $1' };
   for (const table of tables) {

@@ -1,7 +1,8 @@
 # Builds the test app for Android and plays the journeys 01 to 10 of .maestro on a virtual phone, against the Supabase development stack on the
 # same machine. Android 14 (API 34), because 7, 11 and 16 are tried on the owner's computer.
-# Nothing runs while the repository is private. In a public one, ubuntu-24.04 is a standard runner and free. Everything a run shows can be read by
-# anybody, so keys are hidden in the log and only the cleaned report leaves the machine.
+# In a public repository ubuntu-24.04 is a standard runner and free. In a private one it uses up the included minutes, so only "Run workflow" with the
+# box ticked starts it, never a push or a re-run. In a public one everything a run shows can be read by anybody, so keys are hidden in the log and only
+# the cleaned report leaves the machine.
 name: Android emulator
 on:
   push:
@@ -22,17 +23,47 @@ on:
       - tools/ios/publish.sh
       - .github/workflows/android.yml
   workflow_dispatch:
+    inputs:
+      use_included_minutes:
+        description: 'Only while the repository is private: yes, use the included minutes. $0.006 a minute, at most $0.72 of the $12 a month.'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: android
+  # A run that will do nothing must not stop one that somebody started on purpose.
+  group: android-${{ (!github.event.repository.private || (github.event_name == 'workflow_dispatch' && inputs.use_included_minutes)) && 'run' || github.run_id }}
   cancel-in-progress: true
 
 jobs:
+  # What a run was told about "private" is as old as its first start. So a small machine asks GitHub again before the emulator starts.
+  # While the repository is private, a push does not even start this one.
+  now:
+    if: ${{ !github.event.repository.private || (github.event_name == 'workflow_dispatch' && inputs.use_included_minutes) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    outputs:
+      visibility: ${{ steps.ask.outputs.visibility }}
+      attempt: ${{ github.run_attempt }}
+    steps:
+      - id: ask
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          visibility=$(gh api "repos/$GITHUB_REPOSITORY" --jq .visibility)
+          echo "The repository is $visibility."
+          echo "visibility=$visibility" >> "$GITHUB_OUTPUT"
+
   emulator:
-    if: ${{ !github.event.repository.private }}
+    needs: now
+    # Public: yes. Private: only the first try of a run started by hand with the box ticked. "Re-run failed jobs" does not ask again and starts
+    # nothing; while the repository is public, use "Re-run all jobs".
+    if: >-
+      ${{ needs.now.outputs.attempt == github.run_attempt && (needs.now.outputs.visibility == 'public'
+      || (github.run_attempt == 1 && github.event_name == 'workflow_dispatch' && inputs.use_included_minutes)) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 110
     env:
@@ -47,6 +78,18 @@ jobs:
     outputs:
       report: ${{ steps.sent.outcome }}
     steps:
+      # This job may have waited for hours. If the repository turned private meanwhile, or GitHub does not say, it ends here.
+      - name: Still allowed
+        id: allowed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ON_PURPOSE: ${{ github.run_attempt == 1 && github.event_name == 'workflow_dispatch' && inputs.use_included_minutes }}
+        run: |
+          visibility=$(gh api "repos/$GITHUB_REPOSITORY" --jq .visibility)
+          case "$visibility $ON_PURPOSE" in
+            "public "* | "private true") echo "The repository is $visibility." ;;
+            *) echo "::error::The repository is no longer public, and nobody chose to use the included minutes."; exit 1 ;;
+          esac
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { persist-credentials: false }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
@@ -138,25 +181,28 @@ jobs:
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           bash tools/android-ci/journeys.sh emulator-5554 "$RUNNER_TEMP/maestro/bin/maestro" results
       - name: Report
-        if: always()
+        if: ${{ always() && steps.allowed.outcome == 'success' }}
         run: node tools/ios/report.mjs results report
       # Only the cleaned report. The raw results hold sign-in codes.
       - id: sent
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: ${{ always() && steps.allowed.outcome == 'success' }}
         with: { name: report, path: report, retention-days: 7 }
 
   # Apart from the build: no package of the build ever runs with a token that may write.
   publish:
     needs: emulator
     # Only when there is a report: GitHub sometimes has no machine to give.
-    if: ${{ !github.event.repository.private && !cancelled() && needs.emulator.outputs.report == 'success' }}
+    if: ${{ !cancelled() && needs.emulator.outputs.report == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: write
     steps:
+      # The only checkout that keeps its token: publish.sh pushes with it.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: report, path: "${{ runner.temp }}/report" }
-      - run: bash tools/ios/publish.sh android "$RUNNER_TEMP/report" "${{ needs.emulator.result }}"
+      - env:
+          RESULT: ${{ needs.emulator.result }}
+        run: bash tools/ios/publish.sh android "$RUNNER_TEMP/report" "$RESULT"

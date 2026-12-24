@@ -266,10 +266,8 @@ async function people() {
   const adaVic = await h.connect(ada, vic);
   await rpc(mina, 'set_connection_prefs', { p_id: minaTheo, p_patch: { nickname: 'Bär 🐻', label: 'custom', label_custom: 'my person', color: 'berry', favorite: true, stationery: 'garden' } });
   await rpc(theo, 'set_connection_prefs', { p_id: theoAda, p_patch: { label: 'friend', muted: true } });
-  await rpc(mina, 'set_preferences', { p_patch: { theme: 'dark', stationery: 'midnight', stamp: 'sprout', animations: false } });
+  await rpc(mina, 'set_preferences', { p_patch: { theme: 'dark', stationery: 'midnight', seal: 'star', animations: false } });
 
-  // Giving days in the past, so that today's letter unlocks the next stamp.
-  await sql(`insert into private.giving_days select $1, private.utc_day(now()) - n from generate_series(1, 7) n`, [mina.id]);
   const first = await send(mina, minaTheo, { p_body: 'Grüße aus dem Zug 🚂\n„Bis später“, 雪の日に. \\n ist kein Umbruch, $1 kein Platzhalter' });
   const asked = await h.question(mina, minaTheo, 'What is a small thing we should do every winter?');
   await h.answer(theo, asked.id, "Walk to the lake on the first frozen morning, then soup. It's cold.");
@@ -377,9 +375,9 @@ const stillWorks = (db, p) => transaction(db, async () => {
   const { cursor } = await call(p.theo, 'sync_letters()');
   const id = randomUUID();
   const sent = await call(p.mina, `send_letter($1, 'note', $2, 'After the restore', 'meadow', 'classic', 'teacup', 'leaf')`, [id, p.minaTheo]);
-  assert.equal(sent.letter?.id, id, `a new letter with an earned stamp: ${JSON.stringify(sent)}`);
+  assert.equal(sent.letter?.id, id, `a new letter: ${JSON.stringify(sent)}`);
   assert.deepEqual((await call(p.theo, 'sync_letters($1)', [cursor])).letters.map((l) => l.id), [id], 'only the new letter arrives');
-  return 'the private server\'s rules, recovery code, old invitation, pairing code, refused and locked addresses, legal hold, earned stamp, new letter';
+  return 'the private server\'s rules, recovery code, old invitation, pairing code, refused and locked addresses, legal hold, new letter';
 });
 
 /** A migration that fails half way, the corrected one, and one that reverses it. */
@@ -413,8 +411,8 @@ async function newerServer(copy, dir, path) {
 create table private.newer (id integer primary key);
 insert into private.newer values (1);
 insert into private.rate_limits (action, per, max) values ('newer', '1 day', 5);
-create table private.newer_link (stamp private.stamp primary key references private.stamps (stamp));
-insert into private.newer_link values ('heart');
+create table private.newer_link (action text, per interval, foreign key (action, per) references private.rate_limits (action, per));
+insert into private.newer_link select action, per from private.rate_limits limit 1;
 alter table private.settings add column door text not null default 'open', add column bell integer;
 update private.settings set door = 'closed', bell = 2;
 `);
@@ -422,9 +420,13 @@ update private.settings set door = 'closed', bell = 2;
     const target = { container: COPY, path };
     // A filled new table that refers to one the backup replaces: only the safe way is left.
     for (const newer of [false, true]) {
-      await assert.rejects(restore({ ...target, newer }), /^Error: Nothing was loaded[^]*cannot be used here[^]*private\.newer_link, which refers to private\.stamps/);
+      await assert.rejects(restore({ ...target, newer }), /^Error: Nothing was loaded[^]*cannot be used here[^]*private\.newer_link, which refers to private\.rate_limits/);
     }
     await db.run('drop table private.newer_link');
+    // Something that the backup has and the newer files removed: likewise.
+    await db.run('alter table private.preferences rename column seal to removed');
+    await assert.rejects(restore({ ...target, newer: true }), /^Error: Nothing was loaded[^]*cannot be used here: these files removed private\.preferences\.seal, /);
+    await db.run('alter table private.preferences rename column removed to seal');
     await assert.rejects(restore(target), (e) => /^Nothing was loaded/.test(e.message) && e.message.includes('20991231000300') && e.message.includes('private.newer')
       && /Rather not here: private\.rate_limits already holds[^]*fill these new columns: private\.age_locked_addresses\.mood/.test(e.message));
     assert.equal((await db.one('select count(*) as n from auth.users')).n, 0);

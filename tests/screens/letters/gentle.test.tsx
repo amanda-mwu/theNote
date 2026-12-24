@@ -1,11 +1,10 @@
-/** Small helps that are offered and never pushed: beginnings, the reminder, drafts, months and stamps. */
+/** Small helps that are offered and never pushed: beginnings, the reminder, drafts and months. */
 import { params, router } from './natives';
 
 import { act, fireEvent, screen } from '@testing-library/react-native';
 
 import Archive from '@/app/(tabs)/archive';
 import DraftsScreen from '@/app/drafts';
-import StampBookScreen from '@/app/stamps';
 import Write from '@/app/write';
 import { allMonths, NO_FILTERS, periodName, toLetterFilters } from '@/features/archive/filters';
 import { ReminderOffer } from '@/features/letters/ReminderOffer';
@@ -89,7 +88,7 @@ describe('the reminder', () => {
   });
 });
 
-it.each([['', true], ['question', false]])('drafts opened with kind "%s"', async (kind, notes) => {
+it.each([['', true, true], ['question', false, true], ['note', true, false]])('drafts opened with kind "%s"', async (kind, notes, questions) => {
   if (kind) params.kind = kind;
   const t = await show(<DraftsScreen />);
   await act(async () => {
@@ -100,7 +99,7 @@ it.each([['', true], ['question', false]])('drafts opened with kind "%s"', async
     await autosave.flush();
   });
   await settle();
-  expect(said()).toMatch(/Which jam/);
+  expect(/Which jam/.test(said())).toBe(questions);
   expect(/Plum jam/.test(said())).toBe(notes);
 });
 
@@ -119,7 +118,7 @@ it('names the person a draft is for', async () => {
 describe('months in the archive', () => {
   const NOW = new Date(2026, 11, 23);
   it('cover both ends of a range', () => {
-    expect(toLetterFilters('all', { ...NO_FILTERS, period: '2026-03..2026-12' })).toEqual({
+    expect(toLetterFilters('all', 'all', { ...NO_FILTERS, period: '2026-03..2026-12' })).toEqual({
       from: new Date(2026, 2, 1).toISOString(), before: new Date(2027, 0, 1).toISOString(),
     });
     expect(periodName('2026-03..2026-05')).toBe('March 2026 to May 2026');
@@ -129,6 +128,7 @@ describe('months in the archive', () => {
   });
   it('can be chosen, and never cross', async () => {
     const t = await show(<Archive />, {});
+    await fireEvent.press(screen.getByRole('radio', { name: 'All correspondence' }));
     const box = t.server.mailboxes.get(ANA)!;
     box.account.profile.created_at = '2026-01-10T12:00:00Z';
     await act(async () => {
@@ -149,6 +149,7 @@ describe('months in the archive', () => {
   });
   it('stand once above their letters, and not while searching', async () => {
     const t = await show(<Archive />);
+    await fireEvent.press(screen.getByRole('radio', { name: 'All correspondence' }));
     await act(async () => {
       for (const day of ['2026-12-10', '2026-12-04', '2026-11-20']) t.server.put(ANA, makeLetter({ body: `plum ${day}`, opened_at: OPENED, sent_at: `${day}T10:00:00Z` }));
       await t.runtime.scope().sync();
@@ -159,21 +160,5 @@ describe('months in the archive', () => {
     await fireEvent.changeText(screen.getByLabelText('Search'), 'plum');
     await settle();
     expect(screen.queryByText('December 2026')).toBeNull();
-  });
-});
-
-describe('the stamp book', () => {
-  const account = {
-    stamps: { giving_days: 0, unlocked: (['heart', 'sprout', 'moon'] as const).map((stamp) => ({ stamp, unlocked_at: OPENED })) },
-  };
-  it('starts as a small collection, not as a score of zero', async () => {
-    await show(<StampBookScreen />, { account });
-    expect(screen.getByText('Your first stamps')).toBeOnTheScreen();
-    expect(said()).not.toMatch(/\b0 giving|\d+ of \d+/);
-  });
-  it('still tells a screen reader how a stamp comes', async () => {
-    await show(<StampBookScreen />, { account });
-    expect(screen.getByText('After your first giving day')).toBeOnTheScreen();
-    expect(screen.getByLabelText(/Unlocks after your first day of giving/)).toBeOnTheScreen();
   });
 });

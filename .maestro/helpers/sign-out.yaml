@@ -1,7 +1,7 @@
 appId: ${APP_ID}
 ---
 - extendedWaitUntil: { visible: "Archive.*", timeout: 20000 } # the tabs are there
-- tapOn: { text: "Home.*", index: 0 } # the upper one: the button bar of older phones has a Home of its own
+- tapOn: { text: "Notes.*", index: -1 } # the lowest one is the tab: the Archive has a "Notes" of its own
 - tapOn: "Settings"
 - scrollUntilVisible: { element: "Sign out" }
 # A message of up to nine seconds can lie over the button. Tapping it away would hit what is below if it goes by itself just then.

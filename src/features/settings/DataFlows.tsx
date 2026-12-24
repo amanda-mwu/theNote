@@ -29,7 +29,7 @@ export function ExportFlow({ child }: Pick<FlowProps, 'child'>) {
 
   const contents = child
     ? `The file holds ${child.name}’s profile, people, settings, and the letters and answers ${child.name} wrote. Letters from other people are not in it.`
-    : 'The file holds your profile, people, settings, stamps, and every letter in your mailbox. It opens in any text editor.';
+    : 'The file holds your profile, people, settings, and every letter in your mailbox. It opens in any text editor.';
   return (
     <View style={styles.flow}>
       <Text>{contents}</Text>
@@ -75,7 +75,7 @@ export function DeleteFlow({ child, onDone }: FlowProps) {
           text: `Every letter and answer ${who} wrote disappears from both mailboxes: ${child ? 'theirs' : 'yours'} and the other person’s.`,
         },
         { icon: 'questions', text: `Answers to ${child ? `${child.name}’s` : 'your'} questions go with the questions.` },
-        { icon: 'people', text: `${child ? `${child.name}’s` : 'Your'} profile, people, stamps and settings are deleted too.` },
+        { icon: 'people', text: `${child ? `${child.name}’s` : 'Your'} profile, people and settings are deleted too.` },
         { icon: 'info', text: 'Copies someone saved another way, like a screenshot, are out of our reach.' },
       ];
   const children = child ? [] : (account?.children ?? []);

@@ -159,12 +159,6 @@ export class AccountScope {
     this.changed('drafts');
   }
 
-  newStamp = () => readSetting(this.db, 'newStamp');
-  async dismissNewStamp(): Promise<void> {
-    await writeSetting(this.db, 'newStamp', null);
-    this.changed('settings');
-  }
-
   // ---- Sending ----
 
   /** A child's letters need the server's permission at that moment. Unknown age counts as a child. */

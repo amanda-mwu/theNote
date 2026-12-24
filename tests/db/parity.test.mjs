@@ -25,8 +25,6 @@ test('catalogues', async () => {
     assert.ok(list.length > 3);
     assert.deepEqual(await labels(type), list.map((x) => x.id ?? x), type);
   }
-  assert.deepEqual(await sql('select stamp::text as id, giving_days as "givingDays" from private.stamps order by giving_days, stamp'),
-    catalog.STAMPS.map(({ id, givingDays }) => ({ id, givingDays })));
 });
 
 test('themes, letter kinds, age bands and account states', async () => {

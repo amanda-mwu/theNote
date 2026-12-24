@@ -1,4 +1,4 @@
-# Ben's note is sealed until Ada opens it. She loves it, puts it away and finds it by a word. Her first giving day brought a stamp.
+# Ben's note is sealed until Ada opens it. She loves it, puts it away and finds it by a word.
 appId: ${APP_ID}
 name: 3-read
 ---
@@ -17,7 +17,7 @@ name: 3-read
 - tapOn: "Put away"
 - extendedWaitUntil: { visible: "Put away\\. You’ll find it in the Archive\\.", timeout: 10000 }
 - tapOn: "Archive"
-- extendedWaitUntil: { visible: "Every letter you have.*", timeout: 10000 }
+- extendedWaitUntil: { visible: "Letters you put away", timeout: 10000 }
 - tapOn: "Search"
 - inputText: "marmalade"
 - pressKey: Enter
@@ -25,11 +25,11 @@ name: 3-read
 - assertNotVisible: "A note to Ben.*"
 - takeScreenshot: { path: "shots/3-found" }
 - tapOn: "Clear search"
+- assertNotVisible: "A note to Ben.*"
+- tapOn: "All correspondence"
+- extendedWaitUntil: { visible: "Every letter you received and sent", timeout: 10000 }
 - extendedWaitUntil: { visible: "A note to Ben.*Soup.*", timeout: 10000 }
-- tapOn: "Home"
-- tapOn: "Stamp book"
-- extendedWaitUntil: { visible: "1 giving day so far", timeout: 10000 }
-# A stamp that is still locked says how to earn it as part of its name.
-- scrollUntilVisible: { element: "Paper Crane" }
-- assertNotVisible: "Paper Crane\\. Unlocks.*"
-- takeScreenshot: { path: "shots/3-stamps" }
+# What was put away is not on Notes any more.
+- tapOn: { text: "Notes", index: -1 }
+- extendedWaitUntil: { visible: "Good (morning|afternoon|evening), Ada", timeout: 10000 }
+- assertNotVisible: ".*Marmalade.*"

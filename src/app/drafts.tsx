@@ -10,11 +10,14 @@ import { ConfirmDialog, EmptyState, EnvelopeListSkeleton, IconButton, ListRow, T
 import { routes } from '@/ui/routes';
 import { useRun } from '@/ui/useRun';
 
+const TITLES = { note: 'Note drafts', question: 'Question drafts' } as const;
+
+/** Everything begun, or only the notes, or only questions and answers. */
 export default function Drafts() {
   const router = useRouter();
-  // From Questions: without the notes.
-  const onlyQuestions = useLocalSearchParams<{ kind?: string }>().kind === 'question';
-  const drafts = useDrafts()?.filter((d) => !onlyQuestions || d.kind !== 'note');
+  const asked = useLocalSearchParams<{ kind?: string }>().kind;
+  const kind = asked === 'note' || asked === 'question' ? asked : undefined;
+  const drafts = useDrafts()?.filter((d) => !kind || (d.kind === 'note') === (kind === 'note'));
   const connections = useAccount()?.connections;
   const { run, busy } = useRun();
   const [removing, setRemoving] = useState<Draft>();
@@ -25,13 +28,13 @@ export default function Drafts() {
     return person ? `${letterCaption({ kind: draft.kind, mine: true })} ${nameOf(person)}` : `A ${draft.kind}, not addressed yet`;
   };
   return (
-    <Page title={onlyQuestions ? 'Question drafts' : 'Drafts'}>
+    <Page title={kind ? TITLES[kind] : 'Drafts'}>
       {!drafts ? (
         <EnvelopeListSkeleton count={2} />
       ) : drafts.length === 0 ? (
         <EmptyState
           illustration="leaveNote" title="No drafts" message="Whatever you start writing is saved here by itself."
-          action={{ label: 'Write something', onPress: () => router.push(routes.write(onlyQuestions ? { kind: 'question' } : {})) }}
+          action={{ label: 'Write something', onPress: () => router.push(routes.write({ kind })) }}
         />
       ) : (
         <>

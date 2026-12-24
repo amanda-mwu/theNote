@@ -22,7 +22,7 @@ test('ages: the birthday is the first day of the following month', async () => {
   }
 });
 
-test('create_profile: adult gets a Note ID, starter stamps and default preferences; the birth month is not kept', async () => {
+test('create_profile: adult gets a Note ID and default preferences; the birth month is not kept', async () => {
   const user = await signUp('new');
   assert.deepEqual(await rpc(user, 'my_status'), { state: 'needs_profile', min_app_version: '0.0.0', display_name: null, enrollments: [], children: [] });
   await fails('no_profile', account(user));
@@ -31,11 +31,10 @@ test('create_profile: adult gets a Note ID, starter stamps and default preferenc
   assert.match(a.profile.note_id, /^NOTE-[23456789ABCDEFGHJKMNPQRSTVWXYZ]{6}$/);
   assert.equal(a.profile.note_id_lookup, true);
   assert.equal(a.profile.terms_version, TERMS);
-  assert.deepEqual(a.stamps.unlocked.map((s) => s.stamp), ['heart', 'sprout', 'moon']);
-  assert.deepEqual(a.preferences, { theme: 'system', stationery: 'meadow', envelope: 'classic', stamp: 'heart', seal: 'flower',
+  assert.deepEqual(a.preferences, { theme: 'system', stationery: 'meadow', envelope: 'classic', seal: 'flower',
     animations: true, haptics: true, celebrations: true });
   assert.deepEqual(Object.keys(a).sort(), ['blocked', 'children', 'connections', 'guardian', 'invitations', 'notices', 'preferences', 'profile',
-    'recovery_waiting', 'reports', 'requests_in', 'requests_out', 'stamps']);
+    'recovery_waiting', 'reports', 'requests_in', 'requests_out']);
   await fails('profile_exists', createProfile(user, 'Again', born(30)));
   await fails('profile_exists', rpc(user, 'discard_signup'));
   assert.deepEqual(await rpc(user, 'my_status'), { state: 'active', min_app_version: '0.0.0', display_name: null, enrollments: [], children: [] });
@@ -87,14 +86,14 @@ test('profile, Note ID and preferences', async () => {
   const { note_id } = await rpc(a, 'rotate_note_id');
   assert.notEqual(note_id, a.noteId);
   await rpc(a, 'set_note_id_lookup', { p_enabled: false });
-  await rpc(a, 'set_preferences', { p_patch: { theme: 'dark', haptics: false, stamp: 'moon' } });
-  await fails('stamp_locked', rpc(a, 'set_preferences', { p_patch: { stamp: 'golden' } }));
-  for (const bad of [{ theme: 'neon' }, { haptics: 'no' }, { theme: null }, { user_id: a.id }, { unknown: 1 }, ['theme'], 'x']) {
+  await rpc(a, 'set_preferences', { p_patch: { theme: 'dark', haptics: false, seal: 'star' } });
+  for (const bad of [{ theme: 'neon' }, { haptics: 'no' }, { theme: null }, { user_id: a.id }, { unknown: 1 }, { stamp: 'heart' }, { theme: 'light', stamp: 'heart' }, ['theme'], 'x']) {
     await fails('invalid_input', rpc(a, 'set_preferences', { p_patch: JSON.stringify(bad) }));
   }
   const s = await account(a);
   assert.deepEqual([s.profile.display_name, s.profile.avatar, s.profile.note_id, s.profile.note_id_lookup], ['Renamed', 'owl', note_id, false]);
-  assert.deepEqual([s.preferences.theme, s.preferences.haptics, s.preferences.stamp, s.preferences.animations], ['dark', false, 'moon', true]);
+  assert.deepEqual([s.preferences.theme, s.preferences.haptics, s.preferences.seal, s.preferences.animations], ['dark', false, 'star', true]);
+  assert.ok(!('stamp' in s.preferences));
 });
 
 test('accept_terms takes only the current version', async () => {
@@ -201,7 +200,7 @@ test('a guardian who turns out to be a minor stops being one', async () => {
   assert.equal((await rpc(kid, 'my_status')).state, 'consent_required');
 });
 
-test('the giving day and all times are UTC, whatever the session time zone', async () => {
+test('days and times are UTC, whatever the session time zone', async () => {
   const t = await transaction();
   try {
     await t.query(`set local time zone 'Pacific/Auckland'`);

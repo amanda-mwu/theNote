@@ -11,7 +11,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Problem, SiteLinks, WaitingPage } from '@/features/settings/parts';
 import {
   AvatarPicker, Banner, Button, CharacterCount, Chip, CodeInput, ConfirmDialog, EmptyState, EnvelopeListSkeleton, ErrorState, FavoriteButton, Header, IconButton,
-  ListRow, OfflineBanner, PersonColorPicker, SealPicker, SectionHeader, SegmentedControl, Sheet, StampPicker, StampUnlock, StationeryPicker, SwitchRow, TextField, ToastProvider,
+  ListRow, OfflineBanner, PersonColorPicker, SealPicker, SectionHeader, SegmentedControl, Sheet,  StationeryPicker, SwitchRow, TextField, ToastProvider,
   useAnnounceChange,
 } from '@/ui/components';
 import { ThemeProvider } from '@/ui/theme';
@@ -56,7 +56,6 @@ it.each([1, 2])('leaves at least 48 for a finger on every control, with text %s 
       <SiteLinks pages={[{ page: 'terms', title: 'Terms' }]} />
       <AvatarPicker value="owl" onChange={nothing} />
       <StationeryPicker value="meadow" onChange={nothing} />
-      <StampPicker value="moon" unlocked={['moon']} onChange={nothing} />
       <SealPicker value="leaf" onChange={nothing} />
       <PersonColorPicker value="sage" onChange={nothing} />
       <TextField label="Field" value="" />
@@ -162,9 +161,8 @@ describe('what went wrong is read out', () => {
 
 describe('iPhones are told what Android reads out by itself', () => {
   const now = jest.mocked(AccessibilityInfo.announceForAccessibility);
-  const later = jest.mocked(AccessibilityInfo.announceForAccessibilityWithOptions);
   const heard = () => now.mock.calls.map(([words]) => words);
-  beforeEach(() => { now.mockClear(); later.mockClear(); });
+  beforeEach(() => now.mockClear());
   const page = (element: ReactElement) => (
     <SafeAreaProvider initialMetrics={metrics}>
       <ThemeProvider mode="light" reducedMotion><ToastProvider>{element}</ToastProvider></ThemeProvider>
@@ -187,12 +185,6 @@ describe('iPhones are told what Android reads out by itself', () => {
     expect(heard()).toEqual([]);
     for (const words of ['From June', 'From June', undefined, 'From June']) await screen.rerender(<Month words={words} />);
     expect(heard()).toEqual(['From June', 'From June']);
-  });
-
-  it('a new stamp: after the words it comes with', async () => {
-    await show(<StampUnlock stamp="moon" label="New stamp: Moon" />);
-    expect(later.mock.calls).toEqual([['New stamp: Moon', { queue: true }]]);
-    expect(heard()).toEqual([]);
   });
 
   it('a banner that answers something, but not one that stands on the page', async () => {

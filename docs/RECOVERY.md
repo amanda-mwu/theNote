@@ -2,7 +2,7 @@
 
 | Situation | What to do |
 |---|---|
-| Person loses a phone | Sign in on the new one with an email code: letters, answers, archive, favourites, people and stamps return. Drafts and unsent letters lived only on the lost phone. Settings › Account › Devices ends the old session, which also wipes that phone at its next contact. |
+| Person loses a phone | Sign in on the new one with an email code: letters, answers, archive, favourites and people return. Drafts and unsent letters lived only on the lost phone. Settings › Account › Devices ends the old session, which also wipes that phone at its next contact. |
 | Person loses the email address | With a recovery code that was made in time and has waited its 7 days: the account moves to a new address, from the sign-in screen. Without one there is no way back, and the app says so. Whether a person may ever check somebody's identity by hand instead, and how, is the owner's decision (`DECISIONS.md`, open). While both mailboxes still work: Settings › Account › Email. |
 | Local database damaged or key lost | The app builds a new local file, copies drafts and unsent letters that can still be read, switches over, and only then deletes the old one. Everything else is downloaded again. If that can't be finished, the old file stays and the next start tries again. Without the key nothing in it can be read. |
 | Bad migration | "A migration went wrong" below. |
@@ -97,7 +97,8 @@ An id list is not encrypted; it holds random ids only.
      with `--accept-newer`, **only if the files add no rows to existing tables, fill no columns and change no existing rows**: what they did to existing data is
      not done to the restored data. The backup's data is still compared completely. Rows that are gone and new columns that hold only a default, or nothing, are listed
      as a warning, and the command ends with code 2; if the files put something there, erase the server and take the safe way. A file that changes existing rows cannot
-     be noticed. New switches in `private.settings` keep what the empty server has. When the files filled a new table that refers to an older one, only the safe way works, and the command says so before loading anything.
+     be noticed. New switches in `private.settings` keep what the empty server has. When the files filled a new table that refers to an older one, or removed a table or column that the backup
+     has, only the safe way works, and the command says so before loading anything. **That holds for every backup from before `20261224000100_stamps_are_decoration`.**
    - **The server lacks some.** Use the version of this project that the backup was made with, or a later one.
 5. **Delete again who had left**, and sign everybody out:
    `node scripts/backup.mjs after-restore <backup folder> <ids file> --container <name>` prints the SQL; read it, then repeat with `--run`.
@@ -169,5 +170,5 @@ noticed; lets a migration fail half way; repeats the deletion and closes the old
 
 `npm run test:scripts` breaks the files, the key, the copies and the writing itself. A really full disk needs a small one: name its folder in `SMALL_DISK`, for example a `tmpfs` of 1.5 MB in a container.
 
-Last run on 2026-12-23, Postgres 17.6 and Auth 2.195.0 in Docker on Windows: 53 tables, 265 rows, 1,092 definitions and rights, 8 phones, all the same.
+Last run on 2026-12-24, Postgres 17.6 and Auth 2.195.0 in Docker on Windows: 50 tables, 210 rows, 1,068 definitions and rights, 8 phones, all the same.
 Its first run found that a plain Supabase server let signed-out visitors call every function, which the command line's local server hides.

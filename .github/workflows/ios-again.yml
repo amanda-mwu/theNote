@@ -1,6 +1,7 @@
 # Sometimes GitHub has no Mac free and gives up a waiting iPhone run ("The job was not acquired by Runner"). Then nothing was tested, and this
 # puts the same run in the queue again. A run that began on a Mac is never repeated: what fails there has to be seen.
-# Uses none of our code. Not in a private repository, where a Mac costs money.
+# Uses none of our code. Not in a private repository, where a Mac costs money, and not when somebody repeats this run itself: what it was told
+# about "private" may be old by then.
 name: iOS again
 on:
   workflow_run:
@@ -10,7 +11,7 @@ permissions: {}
 jobs:
   again:
     if: >-
-      ${{ !github.event.repository.private && github.event.workflow_run.conclusion == 'failure'
+      ${{ !github.event.repository.private && github.run_attempt == 1 && github.event.workflow_run.conclusion == 'failure'
       && github.event.workflow_run.head_sha == github.sha && github.event.workflow_run.run_attempt < 8 }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

@@ -1,4 +1,4 @@
-import { findLetters, getLetter, putLetter, type LetterFilters } from '@/data/letters';
+import { findLetters, getLetter, putLetter, type LetterFilters, type Page, type PageCursor, type SearchHit } from '@/data/letters';
 import { fold, matchRanges, searchTerms } from '@/data/search';
 import type { Letter } from '@/domain/types';
 
@@ -167,6 +167,41 @@ describe('archive', () => {
       [{ kind: 'question', archived: false }, ['c']],
     ];
     for (const [filters, expected] of cases) expect([filters, await find('', filters)]).toEqual([filters, expected]);
+  });
+
+  it('divides one kind among people page by page, and leaves nobody out', async () => {
+    const DAN = 'user-dan';
+    const people = [BEN, CAM, DAN];
+    // Long runs of one person and of one kind, so that some pages would hold nothing of what is asked for.
+    const letters = Array.from({ length: 180 }, (_, i) => makeLetter({
+      other_id: people[Math.floor(i / 40) % 3]!, kind: Math.floor(i / 25) % 2 ? 'question' : 'note', opened_at: i % 2 ? OPENED : null,
+      sent_at: new Date(Date.UTC(2026, 10, 1) + Math.floor(i / 3) * 60_000).toISOString(),
+    }));
+    const { db } = await box(...letters);
+    for (const sealedFirst of [undefined, []]) {
+      const pages = async (filters: LetterFilters) => {
+        const ids: string[] = [];
+        let after: PageCursor | null = null;
+        do {
+          const page: Page<SearchHit> = await findLetters(db, filters, { limit: 7, after, ...(sealedFirst ? { sealedFirst } : {}) });
+          if (page.next) expect(page.items).toHaveLength(7); // a full page as long as there is more
+          ids.push(...page.items.map((i) => i.letter.id));
+          after = page.next;
+        } while (after);
+        return ids;
+      };
+      const quiet = [CAM, 'nobody'];
+      for (const kind of ['note', 'question'] as const) {
+        const want = (rule: (id: string) => boolean) => letters.filter((l) => l.kind === kind && rule(l.other_id)).map((l) => l.id).sort();
+        const [loud, hushed, none, everyone] = [
+          await pages({ kind, exceptPeople: quiet }), await pages({ kind, onlyPeople: quiet }), await pages({ kind, onlyPeople: [] }), await pages({ kind, exceptPeople: [] }),
+        ];
+        expect([...loud].sort()).toEqual(want((id) => id !== CAM));
+        expect([...hushed].sort()).toEqual(want((id) => id === CAM));
+        expect(none).toEqual([]);
+        expect([...loud, ...hushed].sort()).toEqual([...everyone].sort());
+      }
+    }
   });
 
   it('pages without gaps or repeats, also for letters sent at the same moment', async () => {

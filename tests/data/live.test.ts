@@ -9,6 +9,7 @@ import { Client } from 'pg';
 import { SESSION_KEY, createAuth, type AuthPort } from '@/data/auth';
 import { createSupabase } from '@/data/client';
 import { ChunkedStore } from '@/data/secureStore';
+import { STAMPS } from '@/domain/catalog';
 import { TERMS_VERSION } from '@/domain/limits';
 import type { AgeBand } from '@/domain/types';
 import { Runtime } from '@/state/runtime';
@@ -181,7 +182,7 @@ async function grantConsent(guardian: Phone) {
     expect((await ana.runtime.scope().find({}, { query: 'benedicte' })).items).toHaveLength(1);
   });
 
-  it('unlocks a stamp, carries a question and its answer, and keeps opening private', async () => {
+  it('carries a question and its answer, and keeps opening private', async () => {
     const sent = await ana.runtime.scope().sendLetter({ kind: 'question', connectionId, body: 'Ça va ?', style: STYLE });
     if (sent.status !== 'sent') throw new Error(sent.status);
     await ben.runtime.scope().sync({ fresh: true });
@@ -191,7 +192,6 @@ async function grantConsent(guardian: Phone) {
     expect(await ben.runtime.scope().letter(sent.letter.id)).toMatchObject({ favorite: true, opened_at: expect.any(String) });
     await ana.runtime.scope().sync({ fresh: true });
     expect(await ana.runtime.scope().letter(sent.letter.id)).toMatchObject({ answer: { body: 'Oui' }, opened_at: null, favorite: false });
-    expect((await ana.runtime.scope().account())!.stamps.unlocked.map((s) => s.stamp)).toContain('crane');
   });
 
   it('saves preferences and nicknames and understands refusals', async () => {
@@ -203,8 +203,10 @@ async function grantConsent(guardian: Phone) {
     const account = (await scope.account())!;
     expect([account.preferences.theme, account.connections[0]!.nickname]).toEqual(['dark', 'Bé']);
     expect(await codeOf(ana.runtime.call((api) => api.redeemInvitation('2222222222')))).toBe('invalid_code');
-    const stamped = await scope.sendLetter({ kind: 'note', connectionId, body: 'x', style: { ...STYLE, stamp: 'golden' } });
-    expect(stamped).toEqual({ status: 'attention', itemId: expect.any(String), error: 'stamp_locked' });
+    // Every stamp in the app is known to the server from the first letter on; another one is refused.
+    for (const stamp of STAMPS) expect(await scope.sendLetter({ kind: 'note', connectionId, body: stamp, style: { ...STYLE, stamp } })).toMatchObject({ status: 'sent', letter: { stamp } });
+    const refused = await scope.sendLetter({ kind: 'note', connectionId, body: 'x', style: { ...STYLE, stamp: 'none' as never } });
+    expect(refused).toEqual({ status: 'attention', itemId: expect.any(String), error: 'invalid_input' });
     const [item] = await scope.outbox.list();
     expect(await scope.cancel(item!.id)).toMatchObject({ status: 'draft' });
   });
@@ -251,7 +253,6 @@ async function grantConsent(guardian: Phone) {
     expect(byId.get(question)).toMatchObject({ answer: { body: 'Mir geht es gut', stationery: 'cloud' } });
     expect(byId.has(dropped)).toBe(false);
     expect(fresh.account).toMatchObject({ preferences: { theme: 'dark' }, connections: [{ nickname: 'Bé', color: 'sage' }] });
-    expect(fresh.account!.stamps.unlocked.map((s) => s.stamp)).toContain('crane');
     expect((await second.runtime.scope().find({ archived: true }, { query: 'BE' })).items).toHaveLength(1);
 
     // A change on either phone reaches the other.

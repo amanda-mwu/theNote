@@ -2,9 +2,9 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { actions, draftSlot, errorCode, useAccount, useDrafts, useLetter, usePerson, type LocalLetter } from '@/data';
+import { actions, draftSlot, errorCode, useAccount, useDrafts, useLetter, usePerson, usePreferences, type LocalLetter } from '@/data';
 import { ERROR_TEXT } from '@/domain/errors';
-import { ANSWER_ENVELOPE, isAnswerSealed, isSealed, letterDate, letterOpening, PUT_AWAY_HINT } from '@/features/letters/format';
+import { ANSWER_ENVELOPE, isAnswerSealed, isSealed, letterDate, letterOpening, putAwayHint } from '@/features/letters/format';
 import { LetterMenu } from '@/features/letters/LetterMenu';
 import { LetterText } from '@/features/letters/LetterText';
 import { nameOf } from '@/features/letters/people';
@@ -40,6 +40,7 @@ function Letter({ letter }: { letter: LocalLetter }) {
   const { width } = useWindowDimensions();
   const { run } = useRun();
   const me = useAccount()?.profile.display_name ?? '';
+  const celebrate = usePreferences()?.celebrations;
   const name = nameOf(usePerson(letter.other_id));
   const what = letter.kind === 'note' ? 'Note' : 'Question';
   // Decided once: marking it as opened must not cut the animation short.
@@ -83,7 +84,7 @@ function Letter({ letter }: { letter: LocalLetter }) {
             title={letter.mine ? `For ${name}` : `From ${name}`} subtitle={letterDate(letter.sent_at)} onBack={back}
             actions={
               <>
-                {visible ? <FavoriteButton value={letter.favorite} onHaptic={haptic} onChange={(favorite) => set({ favorite })} /> : null}
+                {visible ? <FavoriteButton value={letter.favorite} celebrate={celebrate} onHaptic={haptic} onChange={(favorite) => set({ favorite })} /> : null}
                 <LetterMenu letter={letter} name={name} onPutAway={putAway} />
               </>
             }
@@ -159,7 +160,7 @@ function AfterWords({ letter, me, onPutAway }: AfterWordsProps) {
         <Banner
           tone={answerStatus === 'attention' ? 'warning' : 'info'} icon={answerStatus === 'attention' ? 'warning' : 'send'}
           message={answerStatus === 'attention' ? 'Your answer couldn’t be sent yet. Your words are safe.' : 'Your answer isn’t sent yet. It goes out by itself.'}
-          action={{ label: 'Have a look', onPress: () => router.push(routes.sent) }}
+          action={{ label: 'Have a look', onPress: () => router.push(routes.sent('question')) }}
         />
       ) : null}
       {open ? (
@@ -180,7 +181,7 @@ function AfterWords({ letter, me, onPutAway }: AfterWordsProps) {
             <Button variant="quiet" size="inline" style={styles.centered} label="Write a note of your own" onPress={() => router.push(routes.write({ to: letter.other_id }))} />
           ) : null}
           {letter.archived ? null : (
-            <Button variant="quiet" size="inline" style={styles.centered} icon="archive" label="Put away" accessibilityHint={PUT_AWAY_HINT} onPress={onPutAway} />
+            <Button variant="quiet" size="inline" style={styles.centered} icon="archive" label="Put away" accessibilityHint={putAwayHint(letter)} onPress={onPutAway} />
           )}
         </View>
       )}

@@ -25,8 +25,17 @@ export function letterCaption({ kind, mine }: Pick<Letter, 'kind' | 'mine'>): st
 /** The small line above the words of a letter. */
 export const letterOpening = (kind: Letter['kind'], from: string, to: string) => (kind === 'question' ? `${from} asks` : `Dear ${to}`);
 
+/** The page a letter leaves when it is put away. A note one sent stays under Sent all the same. */
+const placeOf = ({ kind, mine }: Pick<Letter, 'kind' | 'mine'>) => (kind === 'question' ? 'Questions' : mine ? null : 'Notes');
 /** What putting a letter away does. */
-export const PUT_AWAY_HINT = 'It leaves Home and stays in the Archive';
+export function putAwayHint(letter: Pick<Letter, 'kind' | 'mine'>): string {
+  const place = placeOf(letter);
+  return place ? `It leaves ${place} and stays in the Archive` : 'You’ll find it in the Archive and under Sent';
+}
+export function backAgain(letter: Pick<Letter, 'kind' | 'mine'>): string {
+  const place = placeOf(letter);
+  return place ? `It’s back in ${place}.` : 'It’s not put away any more.';
+}
 
 /** Received and still sealed: nothing of its text may be shown yet. */
 export const isSealed = (letter: Pick<Letter, 'mine' | 'opened_at'>) => !letter.mine && letter.opened_at === null;

@@ -16,14 +16,14 @@ const SECTIONS = [
     ['profile', 'Name and picture'], ['first-steps', 'First steps'],
   ]],
   ['A first letter, just for practice', [
-    ['practice-sealed', 'It waits, sealed'], ['practice-open', 'Opened'], ['home-empty', 'Home before anyone is there'],
+    ['practice-sealed', 'It waits, sealed'], ['practice-open', 'Opened'], ['notes-empty', 'Notes before anyone is there'],
   ]],
   ['Finding each other', [
     ['add-person', 'Add someone'], ['invitation', 'An invitation'], ['invite-received', 'Opening an invitation'],
     ['request', 'A request to connect'], ['people', 'People'], ['person', 'One person'], ['just-for-you', 'What only you see'],
   ]],
   ['Leaving a note', [
-    ['home', 'Home'], ['write', 'Writing'], ['envelope', 'Paper, envelope and stamp'], ['confirm', 'Before it goes'],
+    ['notes', 'Notes'], ['write', 'Writing'], ['envelope', 'Paper, envelope and seal'], ['confirm', 'Before it goes'],
     ['sent', 'Tucked away'], ['sent-list', 'Sent, without any receipt'], ['drafts', 'Drafts'],
   ]],
   ['Opening a note', [['letter-sealed', 'Sealed'], ['letter-open', 'Opened'], ['letter-menu', 'What you can do with it']]],
@@ -32,7 +32,8 @@ const SECTIONS = [
     ['answer-sealed', 'An answer arrives'], ['answer-open', 'Question and answer together'],
   ]],
   ['Keeping', [
-    ['archive', 'Archive'], ['archive-search', 'Search'], ['stamps', 'Stamp book'], ['personalize', 'Personalize'],
+    ['archive-empty', 'The Archive, before anything is put away'], ['archive', 'Letters you put away'], ['archive-all', 'All correspondence'],
+    ['archive-search', 'Search'], ['personalize', 'Personalize'],
   ]],
   ['Without a connection', [['offline', 'Sealed, not sent yet'], ['offline-list', 'It goes out by itself later']]],
   ['Parent and child', [

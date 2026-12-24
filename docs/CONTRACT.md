@@ -41,7 +41,7 @@ Account
 - `create_profile(p_display_name, p_avatar, p_birth_month, p_terms_version) → account`
 - `discard_signup()`: deletes the auth user only when it has no profile.
 - `update_profile(p_display_name, p_avatar)`; `rotate_note_id() → {note_id}`; `set_note_id_lookup(p_enabled)`
-- `set_preferences(p_patch jsonb)`: keys `theme, stationery, envelope, stamp, seal, animations, haptics, celebrations`.
+- `set_preferences(p_patch jsonb)`: keys `theme, stationery, envelope, seal, animations, haptics, celebrations`. Any other key, also `stamp`, is `invalid_input`.
 - `list_sessions() → [{id, created_at, last_used_at, user_agent, current}]`; `revoke_session(p_session_id)`; `revoke_other_sessions()`
 - `export_my_data() → jsonb`; `delete_my_account()`: both need a sign-in code verified within 10 minutes (token `amr`), else `reauth_required`.
 
@@ -50,7 +50,7 @@ Sync
   `{profile:{id, display_name, avatar, age_band, status, note_id, note_id_lookup, created_at}, preferences:{…},
     connections:[Connection], requests_in:[RequestIn], requests_out:[RequestOut], invitations:[Invitation],
     blocked:[{user_id, display_name, avatar, blocked_at}],
-    stamps:{giving_days, unlocked:[{stamp, unlocked_at}]}, guardian:null|{display_name, sharing_enabled},
+    guardian:null|{display_name, sharing_enabled},
     children:[Child], reports:[{id, created_at, status}]}`
 - `sync_letters(p_cursor text, p_limit int=200) → {letters:[Letter], removed:[uuid], cursor, has_more}`; a cursor the server doesn't know gives `invalid_input`, and the app starts again from the beginning:
   incremental, gap-free under concurrent commits; `null` cursor means from the beginning. Opaque cursor.
@@ -68,9 +68,10 @@ Types
    connections:[{id, display_name, avatar}], pending:[{id, display_name, avatar, created_at, other_is_adult}]}`
 
 Letters
-- `send_letter(p_id, p_kind, p_connection_id, p_body, p_stationery, p_envelope, p_stamp, p_seal) → {letter, new_stamp|null}`.
-  Same id and same caller again returns the stored letter and `new_stamp:null`; a different caller gets `invalid_input`.
-  Requires an active connection now, no block, a stamp the sender owns. A note or question counts for one giving day per UTC date.
+- `send_letter(p_id, p_kind, p_connection_id, p_body, p_stationery, p_envelope, p_stamp, p_seal) → {letter}`.
+  Same id and same caller again returns the stored letter with its first text and stamp; a different caller gets `invalid_input`.
+  Requires an active connection now, no block. The app picks `p_stamp` from its own designs; the server takes any it knows, from everybody, else
+  `invalid_input`, and never changes it afterwards. Nothing is counted or earned.
 - `send_answer(p_letter_id, p_body, p_stationery) → {letter}`. Only the recipient of a question, only while connected, exactly one
   answer. Same body again returns it; a different body returns `already_answered`.
 - `set_letter_state(p_letter_id, p_patch jsonb)`: `opened, favorite, archived, later, deleted`. `opened` and `deleted` only go to true.
@@ -111,7 +112,7 @@ reports 20/day, exports 5/day. Exceeding one gives `rate_limited`. Failed attemp
 redemptions; return the failure in a way that keeps the counter).
 
 ## Deletion
-Deleting an account removes the profile, sessions, connections, preferences, stamps, and every letter and answer that person wrote, from
+Deleting an account removes the profile, sessions, connections, preferences, and every letter and answer that person wrote, from
 both mailboxes (the other person receives them in `removed`). Answers others wrote to that person's questions go with the question.
 Report snapshots and audit rows survive without a link to the profile for the documented retention period.
 

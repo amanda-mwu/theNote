@@ -22,15 +22,14 @@ afterEach(() => {
   setAppForTests(null);
 });
 
-it('sends the paper, envelope, stamp and seal that were chosen, and shows the letter once more before', async () => {
+it('sends the paper, envelope and seal that were chosen, and shows the letter once more before', async () => {
   const t = await show(<Write />);
   await fireEvent.changeText(screen.getByLabelText('Your note'), WORDS);
   await choose('Stationery', 'Sunset');
   await press('Choose an envelope');
   await choose('Envelope', 'Airmail');
-  await choose('Stamp', 'Moon');
   await choose('Seal', 'Star');
-  for (const name of ['Airmail', 'Moon', 'Star']) expect(screen.getByRole('radio', { name })).toBeChecked();
+  for (const name of ['Airmail', 'Star']) expect(screen.getByRole('radio', { name })).toBeChecked();
 
   expect(screen.queryByText(WORDS)).toBeNull();
   await press('Read it once more');
@@ -44,7 +43,7 @@ it('sends the paper, envelope, stamp and seal that were chosen, and shows the le
   await press('Send to Ben');
   await screen.findByText('Tucked away for Ben.');
   expect(t.server.calls.find((c) => c.name === 'send_letter')?.args).toMatchObject({
-    p_body: WORDS, p_stationery: 'sunset', p_envelope: 'airmail', p_stamp: 'moon', p_seal: 'star',
+    p_body: WORDS, p_stationery: 'sunset', p_envelope: 'airmail', p_stamp: expect.any(String), p_seal: 'star',
   });
 });
 

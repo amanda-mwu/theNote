@@ -72,15 +72,17 @@ export interface SegmentedControlProps<T extends string> {
   options: readonly { value: T; label: string; icon?: IconName }[];
   value: T;
   onChange: (value: T) => void;
+  /** Every choice as wide as its words, for words of very different length. They wrap when they don't fit. */
+  byWords?: boolean;
 }
 
 /** Two to four choices. Stacks at large text sizes. */
-export function SegmentedControl<T extends string>({ label, options, value, onChange }: SegmentedControlProps<T>) {
+export function SegmentedControl<T extends string>({ label, options, value, onChange, byWords = false }: SegmentedControlProps<T>) {
   const { colors, radii, shadows, largeText } = useTheme();
   return (
     <View
       accessibilityRole="radiogroup" accessibilityLabel={label}
-      style={[styles.segments, { flexDirection: largeText ? 'column' : 'row', backgroundColor: colors.surfaceSunken, borderColor: colors.border, borderRadius: radii.md }]}
+      style={[styles.segments, byWords ? styles.wrap : null, { flexDirection: largeText ? 'column' : 'row', backgroundColor: colors.surfaceSunken, borderColor: colors.border, borderRadius: radii.md }]}
     >
       {options.map((o) => {
         const on = o.value === value;
@@ -90,7 +92,7 @@ export function SegmentedControl<T extends string>({ label, options, value, onCh
             onPress={() => { if (!on) onChange(o.value); }}
             accessibilityRole="radio" accessibilityLabel={o.label} accessibilityState={{ checked: on }}
             style={[
-              styles.segment, largeText ? null : styles.fill,
+              styles.segment, largeText ? null : byWords ? styles.grow : styles.fill,
               { borderRadius: radii.md - 4, borderColor: on ? colors.primary : 'transparent', backgroundColor: on ? colors.surface : 'transparent', boxShadow: on ? shadows.paper : shadows.none },
             ]}
           >
@@ -211,6 +213,8 @@ const styles = StyleSheet.create({
   chipTarget: { minHeight: TOUCH, paddingVertical: 4, justifyContent: 'center', borderRadius: 24, maxWidth: '100%' },
   chip: { minHeight: 38, borderRadius: 19, borderWidth: 1.5, paddingHorizontal: 14, paddingVertical: 6, flexDirection: 'row', alignItems: 'center', gap: 6 },
   segments: { padding: 3, gap: 3, borderWidth: 1 },
+  wrap: { flexWrap: 'wrap' },
+  grow: { flexGrow: 1 },
   segment: { minHeight: TOUCH, borderWidth: 1.5, paddingHorizontal: 8, paddingVertical: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   segmentText: { fontSize: 15, lineHeight: 20, letterSpacing: 0 },
   row: { minHeight: 58, paddingHorizontal: 16, paddingVertical: 11, flexDirection: 'row', alignItems: 'center', gap: 14 },

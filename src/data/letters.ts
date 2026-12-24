@@ -82,6 +82,10 @@ export async function getLetter(sql: Sql, id: string): Promise<LocalLetter | nul
 export interface LetterFilters {
   /** `Connection.user_id` of the other person. */
   personId?: string;
+  /** Only letters with these people; none for an empty list. */
+  onlyPeople?: string[];
+  /** Leaves out letters with these people. */
+  exceptPeople?: string[];
   kind?: LetterKind;
   direction?: 'sent' | 'received';
   opened?: boolean;
@@ -111,6 +115,9 @@ const UNSEEN_ANSWER = 'mine = 1 AND answer_body IS NOT NULL AND opened_at IS NUL
 
 export interface PersonNames { userId: string; names: string[] }
 
+/** Ids travel as one JSON value: the number of bound values stays small however many there are. */
+const ANY_OF = 'SELECT value FROM json_each(?)';
+
 function where(filters: LetterFilters): { sql: string[]; params: SqlValue[] } {
   const sql: string[] = [];
   const params: SqlValue[] = [];
@@ -119,6 +126,8 @@ function where(filters: LetterFilters): { sql: string[]; params: SqlValue[] } {
     params.push(...values);
   };
   if (filters.personId !== undefined) add('other_id = ?', filters.personId);
+  if (filters.onlyPeople) add(`other_id IN (${ANY_OF})`, JSON.stringify(filters.onlyPeople));
+  if (filters.exceptPeople) add(`other_id NOT IN (${ANY_OF})`, JSON.stringify(filters.exceptPeople));
   if (filters.kind) add('kind = ?', filters.kind);
   if (filters.direction) add('mine = ?', bit(filters.direction === 'sent'));
   if (filters.opened !== undefined) add(filters.opened ? 'opened_at IS NOT NULL' : 'opened_at IS NULL');
@@ -141,9 +150,6 @@ export interface FindOptions {
   /** Sealed letters before the others. The ids are letters that were opened meanwhile and keep their place. */
   sealedFirst?: string[];
 }
-
-/** Ids travel as one JSON value: the number of bound values stays small however many there are. */
-const ANY_OF = 'SELECT value FROM json_each(?)';
 
 /**
  * Newest first. Each word of `query` must appear in the text, the answer or the person's names; of letters and answers
@@ -181,7 +187,7 @@ export async function findLetters(
     }
     conditions.sql.push(match);
   }
-  // Only the mailbox is grouped; everything else keeps the order of the index.
+  // Only the notes are grouped; everything else keeps the order of the index.
   const top = sealedFirst ? `((mine = 0 AND opened_at IS NULL) OR id IN (${ANY_OF}))` : '0';
   if (after) {
     const inGroup = '(sent_ms < ? OR (sent_ms = ? AND id < ?))';

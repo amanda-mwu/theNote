@@ -7,6 +7,7 @@ tags: [speed]
 - extendedWaitUntil: { visible: "I have an account", timeout: 20000 }
 - runFlow: { file: ../helpers/sign-in.yaml, env: { EMAIL: "${NAME}" } }
 - tapOn: "Archive.*"
+- tapOn: "All correspondence"
 - extendedWaitUntil: { visible: ".*Letter ${NEWEST}\\..*", timeout: 600000 }
 - tapOn: "Search"
 - inputText: "zeppelin"

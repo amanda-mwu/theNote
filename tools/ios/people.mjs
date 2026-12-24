@@ -124,7 +124,6 @@ async function rehearse() {
   const question = (await ada('sync_letters')).letters.find((l) => l.kind === 'question');
   await ada('send_answer', { p_letter_id: question.id, p_body: 'You did', p_stationery: 'cloud' });
   await control('answered', { question: 'What made you smile', body: 'You did' });
-  assert.equal((await ada('sync_account')).stamps.giving_days, 1);
   console.log('rehearsed: accounts, codes, invitation, note, question, answer, closed and opened door');
 }
 

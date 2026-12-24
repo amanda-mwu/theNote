@@ -6,17 +6,15 @@ import { AccessibilityInfo, Platform } from 'react-native';
  * So every live region has one of these beside it (a test counts them). Say only what this person did or needs, never
  * anything about somebody else.
  */
-export function announce(message: string, { queue = false }: { queue?: boolean } = {}) {
-  if (Platform.OS !== 'ios') return;
-  if (queue) AccessibilityInfo.announceForAccessibilityWithOptions(message, { queue: true });
-  else AccessibilityInfo.announceForAccessibility(message);
+export function announce(message: string) {
+  if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(message);
 }
 
-/** Says a message when it appears, also when it is there from the start. `queue` waits for what is being said. */
-export function useAnnounce(message: string | undefined, queue = false) {
+/** Says a message when it appears, also when it is there from the start.*/
+export function useAnnounce(message: string | undefined) {
   useEffect(() => {
-    if (message) announce(message, { queue });
-  }, [message, queue]);
+    if (message) announce(message);
+  }, [message]);
 }
 
 /** For what is always on the page: silent at first, because it is read in its place, and said when it changes. */

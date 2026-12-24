@@ -70,7 +70,7 @@ export interface LetterList {
   loadMore: () => void;
 }
 
-export interface Mailbox extends LetterList {
+export interface NoteList extends LetterList {
   /** Puts letters that were opened meanwhile among the others. Call it when the person comes to the list anew. */
   regroup: () => void;
 }
@@ -81,7 +81,7 @@ const PAGE = 30;
  * Pages of letters. When something changes, everything loaded so far is read again from the top, so
  * nothing is missing or shown twice.
  */
-function useLetterPages(filters: LetterFilters, query = '', sealedFirst = false): Mailbox {
+function useLetterPages(filters: LetterFilters, query = '', sealedFirst = false): NoteList {
   const scope = useApp((s) => s.scope);
   const revision = useApp((s) => `${s.revisions.letters}.${query.trim() ? s.revisions.account : 0}`);
   const key = JSON.stringify([filters, query]);
@@ -146,12 +146,9 @@ function useLetterPages(filters: LetterFilters, query = '', sealedFirst = false)
   return { items: shown?.items, hasMore: Boolean(shown?.next), loadMore, regroup };
 }
 
-/**
- * Received letters that are not archived, unless the filters say otherwise. Sealed ones first (`hit.top`); one that is
- * opened now keeps its place until `regroup`.
- */
-export const useMailbox = (filters: LetterFilters = {}): Mailbox =>
-  useLetterPages({ direction: 'received', archived: false, ...filters }, '', true);
+/** Received notes that were not put away. Sealed ones first (`hit.top`); one that is opened now keeps its place until `regroup`. */
+export const useNotes = (people: Pick<LetterFilters, 'personId' | 'onlyPeople' | 'exceptPeople'> = {}): NoteList =>
+  useLetterPages({ kind: 'note', direction: 'received', archived: false, ...people }, '', true);
 
 export type QuestionTab = 'toAnswer' | 'asked' | 'answered';
 const QUESTION_TABS: Record<QuestionTab, LetterFilters> = {
@@ -172,9 +169,6 @@ export const useArchive = (query: string, filters: LetterFilters = {}): LetterLi
 /** Undefined while loading, null when it does not exist (any more). */
 export const useLetter = (id: string): LocalLetter | null | undefined =>
   useLocal(['letters'], id, (scope) => scope.letter(id));
-
-/** A stamp unlocked by a sent letter that was not shown yet. */
-export const useNewStamp = () => useLocal(['outbox', 'settings'], '', (scope) => scope.newStamp()) ?? null;
 
 // ---- Writing ----
 

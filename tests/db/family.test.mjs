@@ -238,7 +238,8 @@ test('the guardian’s export holds what the child wrote and nothing others wrot
   await fails('reauth_required', rpc(withCode(guardian, 11), 'child_export', { p_child_id: kid.id }));
   const data = await rpc(withCode(guardian), 'child_export', { p_child_id: kid.id });
   assert.deepEqual(Object.keys(data).sort(), ['answers', 'appeals', 'connections', 'email', 'exported_at', 'letters', 'preferences',
-    'profile', 'sessions', 'stamps']);
+    'profile', 'sessions']);
+  assert.ok(!('stamp' in data.preferences));
   assert.deepEqual(data.letters.map((l) => l.body), ['written by the child', 'question by the child']);
   assert.deepEqual(data.answers.map((l) => l.body), ['answer by the child']);
   assert.ok(!JSON.stringify(data).includes('of the friend'));

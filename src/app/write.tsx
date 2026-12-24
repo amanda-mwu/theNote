@@ -14,7 +14,7 @@ import { LetterText } from '@/features/letters/LetterText';
 import { Problem, Section } from '@/features/settings/parts';
 import { useTask } from '@/features/settings/useTask';
 import { SafetyPoints } from '@/features/start/SafetyPoints';
-import { newDraftId, addPrompt, resolveStyle, unlockedStamps, useCompose, type LetterDraft } from '@/features/write/compose';
+import { newDraftId, addPrompt, resolveStyle, useCompose, type LetterDraft } from '@/features/write/compose';
 import { EnvelopeChoices } from '@/features/write/EnvelopeChoices';
 import { Sending } from '@/features/write/Sending';
 import { IdeaSheet, RecipientSheet } from '@/features/write/sheets';
@@ -67,7 +67,7 @@ function Compose({ account, initial, draftId, fresh = false }: ComposeProps) {
   const { id, draft, person, change, setKind, keep } = useCompose(firstId, initial);
   const { motion } = useTheme();
   const { kind, body } = draft;
-  const style = resolveStyle(draft.style, account, person);
+  const style = resolveStyle(draft.style, account.preferences, person, id);
   const limit = letterLimit(kind);
 
   const [step, setStep] = useState<'write' | 'envelope' | 'sending'>('write');
@@ -132,7 +132,7 @@ function Compose({ account, initial, draftId, fresh = false }: ComposeProps) {
         router.replace(routes.write({ draft: taken.draftId }));
       } else {
         toast.show({ message: 'It had already been sent.' });
-        router.replace(routes.sent);
+        router.replace(routes.sent());
       }
     }, (code) => {
       toast.show({ message: ERROR_TEXT[code], tone: 'error' });
@@ -155,7 +155,7 @@ function Compose({ account, initial, draftId, fresh = false }: ComposeProps) {
         <Sending
           style={style} name={name} result={result} changing={busy} onDone={back} onChange={() => void takeBack()}
           onAnother={() => router.replace(routes.write({ draft: newDraftId('note') }))}
-          onSeeWaiting={() => router.replace(routes.sent)}
+          onSeeWaiting={() => router.replace(routes.sent())}
         />
         {confirm}
       </>
@@ -175,7 +175,7 @@ function Compose({ account, initial, draftId, fresh = false }: ComposeProps) {
               </>
             }
           >
-            <EnvelopeChoices style={style} name={name} stamps={unlockedStamps(account)} onChange={(patch) => change({ style: { ...draft.style, ...patch } })} />
+            <EnvelopeChoices style={style} name={name} onChange={(patch) => change({ style: { ...draft.style, ...patch } })} />
             <Button variant="secondary" icon="envelopeOpen" label="Read it once more" onPress={() => setSheet('preview')} />
             <Sheet visible={sheet === 'preview'} onClose={() => setSheet(null)} title={`What ${name} will see`}>
               <LetterText

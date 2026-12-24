@@ -1,24 +1,29 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useDeferredValue, useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { useDeferredValue, useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
-import { matchRanges, searchTerms, useArchive } from '@/data';
+import { useArchive } from '@/data';
 import { FilterSheet } from '@/features/archive/FilterSheet';
-import { NO_FILTERS, periodName, SECTIONS, toLetterFilters, type ArchiveSection } from '@/features/archive/filters';
-import { isSealed } from '@/features/letters/format';
+import { NO_FILTERS, periodName, SECTIONS, toLetterFilters, type ArchiveScope, type ArchiveSection } from '@/features/archive/filters';
 import { LetterPages } from '@/features/letters/LetterPages';
 import { usePeople } from '@/features/letters/people';
 import { SyncNotice } from '@/features/letters/status';
-import { Chip, EmptyState, Header, IconButton, Screen, Text, TextField } from '@/ui/components';
+import { Chip, EmptyState, Header, IconButton, Screen, SegmentedControl, TextField } from '@/ui/components';
 import { routes } from '@/ui/routes';
 
+const SCOPES = [
+  { value: 'putAway', label: 'Put away' },
+  { value: 'all', label: 'All correspondence' },
+] as const satisfies readonly { value: ArchiveScope; label: string }[];
+
 /**
- * Every letter there is: read, sent, sealed and put away. "Put away" only takes a letter off Home,
- * so here it is a mark and a filter. The tab stays mounted, which keeps search and position.
+ * What was put away, or all correspondence: read, sent, sealed and put away. Nothing sealed is found by its words, see `findLetters`.
+ * The tab stays mounted, which keeps search and position.
  */
 export default function Archive() {
   const router = useRouter();
   const people = usePeople();
+  const [scope, setScope] = useState<ArchiveScope>('putAway');
   const [section, setSection] = useState<ArchiveSection>('all');
   const [filters, setFilters] = useState(NO_FILTERS);
   const [text, setText] = useState('');
@@ -32,6 +37,7 @@ export default function Archive() {
     setApplied(person);
     if (person) {
       setFilters({ ...NO_FILTERS, person });
+      setScope('all');
       setSection('all');
       setText('');
     }
@@ -40,22 +46,7 @@ export default function Archive() {
     if (person) router.setParams({ person: undefined }); // used up, so the same link works again
   }, [person, router]);
 
-  const found = useArchive(query, toLetterFilters(section, filters));
-  // A word that is only inside a sealed letter must not give away that it is there.
-  const list = useMemo(() => {
-    const terms = searchTerms(query);
-    if (terms.length === 0) return found;
-    const named = (userId: string) => {
-      const person = people.byUser.get(userId);
-      const names = person ? [person.display_name, person.nickname ?? ''] : [];
-      return terms.every((term) => names.some((name) => matchRanges(name, [term]).length > 0));
-    };
-    return { ...found, items: found.items?.filter((i) => !isSealed(i.letter) || named(i.letter.other_id)) };
-  }, [found, query, people]);
-  const { items, hasMore, loadMore } = list;
-  useEffect(() => {
-    if (hasMore && items && items.length < 8) loadMore(); // the page held mostly sealed matches
-  }, [hasMore, items, loadMore]);
+  const list = useArchive(query, toLetterFilters(scope, section, filters));
 
   const active = [
     filters.person && { label: people.name(filters.person), off: { person: null } },
@@ -63,22 +54,34 @@ export default function Archive() {
     filters.answered !== 'any' && section !== 'notes'
       && { label: filters.answered === 'yes' ? 'With an answer' : 'Without an answer', off: { answered: 'any' as const } },
     filters.period !== 'any' && { label: periodName(filters.period), off: { period: 'any' as const } },
-    filters.putAway && { label: 'Put away', off: { putAway: false } },
   ].filter((f) => f !== false && f !== null && f !== '');
-  const narrowed = active.length > 0 || query.trim() !== '';
+  const narrowed = active.length > 0 || section !== 'all' || query.trim() !== '';
   const clear = () => {
     setText('');
     setFilters(NO_FILTERS);
+    setSection('all');
   };
 
-  const empty = narrowed ? (
+  const everywhere = { label: 'Look in all correspondence', onPress: () => setScope('all') };
+  const reset = { label: 'Clear search and filters', onPress: clear };
+  const empty = scope === 'putAway' ? (
+    narrowed ? (
+      <EmptyState
+        illustration="search" title="Nothing you put away matches" message="It may be among your other letters."
+        action={everywhere} secondaryAction={reset}
+      />
+    ) : (
+      <EmptyState
+        illustration="archive" title="Nothing put away yet" message="Choose “Put away” on a letter and it rests here, for as long as you like."
+        action={everywhere}
+      />
+    )
+  ) : narrowed ? (
     <EmptyState
       illustration="search" title="Nothing matches"
-      message="Try fewer words, or look in everything. Search finds words in letters, answers and names."
-      action={{ label: 'Clear search and filters', onPress: () => { clear(); setSection('all'); } }}
+      message="Try fewer words or filters. Search finds words in letters, answers and names."
+      action={reset}
     />
-  ) : section === 'favorites' ? (
-    <EmptyState illustration="archive" title="No favorites yet" message="Tap the heart on a letter you want to find again." />
   ) : (
     <EmptyState
       illustration="archive" title="Your letters will gather here" message="Everything you send and receive is kept, for as long as you like."
@@ -87,34 +90,27 @@ export default function Archive() {
   );
 
   return (
-    <Screen insideTabs scroll={false} padded={false} header={<Header large title="Archive" subtitle="Every letter you have, also the ones on Home" />}>
+    <Screen insideTabs scroll={false} padded={false} header={<Header large title="Archive" subtitle={scope === 'all' ? 'Every letter you received and sent' : 'Letters you put away'} />}>
       <LetterPages
         insideTabs months={query.trim() === ''} list={list} query={query} empty={empty}
         header={
           <>
+            <SegmentedControl label="Which letters" byWords options={SCOPES} value={scope} onChange={setScope} />
             <TextField
               label="Search" icon="search" placeholder="A word or a name" value={text} onChangeText={setText} autoCorrect={false} autoCapitalize="none"
               returnKeyType="search" clearButtonMode="never"
-              trailing={
-                <>
-                  {text ? <IconButton icon="close" label="Clear search" size={20} onPress={() => setText('')} /> : null}
-                  <IconButton icon="filter" label="Filters" selected={active.length > 0} onPress={() => setFiltering(true)} />
-                </>
-              }
+              trailing={text ? <IconButton icon="close" label="Clear search" size={20} onPress={() => setText('')} /> : undefined}
             />
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={styles.strip}>
-              <View accessibilityRole="radiogroup" accessibilityLabel="Show" style={styles.chips}>
-                {SECTIONS.map((s) => <Chip key={s.id} label={s.name} role="radio" selected={section === s.id} onPress={() => setSection(s.id)} />)}
-              </View>
-            </ScrollView>
-            {active.length > 0 ? (
-              <View style={styles.filters}>
-                <Text variant="label" tone="muted">Only:</Text>
-                {active.map((f) => (
-                  <Chip key={f.label} label={f.label} removable onPress={() => setFilters({ ...filters, ...f.off })} />
-                ))}
-              </View>
-            ) : null}
+            {/* All of them wrap: at large text a strip would hide the last ones beyond the edge. */}
+            <View accessibilityRole="radiogroup" accessibilityLabel="Show" style={styles.chips}>
+              {SECTIONS.map((s) => <Chip key={s.id} label={s.name} role="radio" selected={section === s.id} onPress={() => setSection(s.id)} />)}
+            </View>
+            <View style={styles.chips}>
+              <Chip icon="filter" label={active.length > 0 ? `Filters (${active.length})` : 'Filters'} onPress={() => setFiltering(true)} />
+              {active.map((f) => (
+                <Chip key={f.label} label={f.label} removable onPress={() => setFilters({ ...filters, ...f.off })} />
+              ))}
+            </View>
             <SyncNotice />
           </>
         }
@@ -127,7 +123,5 @@ export default function Archive() {
 }
 
 const styles = StyleSheet.create({
-  strip: { marginHorizontal: -16, flexGrow: 0 },
-  chips: { flexDirection: 'row', gap: 8, paddingHorizontal: 16 },
-  filters: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 8 },
 });

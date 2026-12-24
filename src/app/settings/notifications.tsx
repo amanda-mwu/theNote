@@ -119,7 +119,7 @@ function Notifications() {
       </Card>
       <Rows>
         <ListRow
-          title="One person at a time" icon="bellOff" subtitle="Turn on “Quiet” under “Just for you” on someone’s page, and their letters are kept in a section of their own on Home."
+          title="One person at a time" icon="bellOff" subtitle="Turn on “Quiet” under “Just for you” on someone’s page, and their notes wait in a section of their own on Notes."
           accessibilityHint="Opens People" onPress={() => router.navigate(routes.people)}
         />
       </Rows>

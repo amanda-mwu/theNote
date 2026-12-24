@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import {
-  AVATARS, ENVELOPES, PERSON_COLORS, SEALS, STAMPS, STATIONERY,
-  type AvatarId, type EnvelopeId, type PersonColor, type SealId, type StampId, type StationeryId,
+  AVATARS, ENVELOPES, PERSON_COLORS, SEALS, STATIONERY,
+  type AvatarId, type EnvelopeId, type PersonColor, type SealId, type StationeryId,
 } from '../../domain/catalog';
-import { AvatarArt, avatarName, EnvelopeArt, Icon, SealArt, StampArt, StationerySwatch } from '../../art';
+import { AvatarArt, avatarName, EnvelopeArt, Icon, SealArt, StationerySwatch } from '../../art';
 import { useTheme } from '../theme';
 import { Tap } from './Tap';
 import { Text } from './Text';
@@ -75,14 +75,6 @@ export const SealPicker = ({ value, onChange }: PickerProps<SealId>) => (
   <Options
     label="Seal" value={value} onChange={onChange} cell={{ width: 56, height: 56 }}
     options={SEALS.map((s) => ({ ...s, art: <SealArt id={s.id} size={56} /> }))}
-  />
-);
-
-/** Only the stamps that can be used; the others are in the stamp book. */
-export const StampPicker = ({ value, onChange, unlocked }: PickerProps<StampId> & { unlocked: readonly StampId[] }) => (
-  <Options
-    label="Stamp" value={value} onChange={onChange} cell={{ width: 60, height: 73 }}
-    options={STAMPS.filter((s) => unlocked.includes(s.id)).map((s) => ({ id: s.id, name: s.name, art: <StampArt id={s.id} size={60} /> }))}
   />
 );
 

@@ -6,11 +6,12 @@ import { errorCode, practiceAnswer, practiceLetter, useAccount } from '@/data';
 import { ERROR_TEXT } from '@/domain/errors';
 import { LIMITS, type LetterKind } from '@/domain/limits';
 import { cleanText, letterLimit } from '@/domain/text';
-import type { Letter, LetterStyle } from '@/domain/types';
+import { stampFor } from '@/domain/stamps';
+import type { ChosenStyle, Letter } from '@/domain/types';
 import { letterOpening } from '@/features/letters/format';
 import { LetterText } from '@/features/letters/LetterText';
 import { Problem, Section } from '@/features/settings/parts';
-import { resolveStyle, unlockedStamps } from '@/features/write/compose';
+import { newDraftId, resolveStyle } from '@/features/write/compose';
 import { EnvelopeChoices } from '@/features/write/EnvelopeChoices';
 import { KindSwitch, WritingPaper } from '@/features/write/WritingPaper';
 import { Banner, Button, EnvelopeOpening, EnvelopeSealing, Header, Screen, StationeryPicker, Text } from '@/ui/components';
@@ -22,7 +23,7 @@ import { useHaptic } from '@/ui/useRun';
 type Step = 'first' | 'write' | 'envelope' | 'sealing' | 'receive';
 
 /** The first letter anyone can open. It comes from us and says so. */
-const FIRST: Omit<LetterStyle, 'stationery'> = { envelope: 'airmail', stamp: 'moon', seal: 'flower' };
+const FIRST: Omit<ChosenStyle, 'stationery'> = { envelope: 'airmail', seal: 'flower' };
 const FIRST_WORDS =
   'This is how a note arrives. Nobody knows when you open it, and nobody is waiting. Keep it, answer it, or simply enjoy it.';
 
@@ -37,7 +38,8 @@ export default function Practice() {
   const [step, setStep] = useState<Step>(start === 'receive' ? 'first' : 'write');
   const [kind, setKind] = useState<LetterKind>('note');
   const [body, setBody] = useState('');
-  const [picked, setPicked] = useState<Partial<LetterStyle>>({});
+  const [id, setId] = useState(() => newDraftId('note'));
+  const [picked, setPicked] = useState<Partial<ChosenStyle>>({});
   const [letter, setLetter] = useState<Letter>();
   const [opened, setOpened] = useState(false);
   const [answer, setAnswer] = useState('');
@@ -53,7 +55,7 @@ export default function Practice() {
   });
   if (!account) return null;
   const me = account.profile.display_name;
-  const style = resolveStyle(picked, account, null);
+  const style = resolveStyle(picked, account.preferences, null, id);
   const attempt = (task: () => void) => {
     try {
       setProblem(undefined);
@@ -64,6 +66,7 @@ export default function Practice() {
   };
   const again = () => {
     setStep('write');
+    setId(newDraftId('note'));
     setBody('');
     setAnswer('');
     setOpened(false);
@@ -94,7 +97,7 @@ export default function Practice() {
       >
         {reminder}
         <EnvelopeOpening
-          {...FIRST} stationery={stationery} name={me} width={Math.min(300, width - 48)} label="Note from The Note. Sealed." hint="Opens it"
+          {...FIRST} stationery={stationery} stamp={stampFor('first', stationery)} name={me} width={Math.min(300, width - 48)} label="Note from The Note. Sealed." hint="Opens it"
           prompt="Tap to open, whenever you like." onHaptic={haptic} onOpened={() => setOpened(true)}
         >
           <LetterText kind="note" body={FIRST_WORDS} stationery={stationery} caption={letterOpening('note', 'The Note', me)} signature="The Note" />
@@ -144,7 +147,7 @@ export default function Practice() {
         footer={<Button label="Seal it" onPress={() => setStep('sealing')} />}
       >
         {reminder}
-        <EnvelopeChoices style={style} name="Practice" stamps={unlockedStamps(account)} onChange={(patch) => setPicked({ ...picked, ...patch })} />
+        <EnvelopeChoices style={style} name="Practice" onChange={(patch) => setPicked({ ...picked, ...patch })} />
       </Screen>
     );
   }

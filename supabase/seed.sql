@@ -57,21 +57,16 @@ begin
     where user_a = least(v_inviter, v_guest) and user_b = greatest(v_inviter, v_guest) and ended_at is null);
 end $$;
 
--- Writes a letter (with a stamp the writer has earned by then) and moves it, and the giving day it earned, some days into the past.
+-- Writes a letter and moves it some days into the past.
 create function pg_temp.write(p_from text, p_connection uuid, p_kind text, p_body text, p_stationery text,
   p_envelope text, p_stamp text, p_seal text, p_days integer)
 returns uuid language plpgsql as $$
 declare
-  v_id uuid := gen_random_uuid(); v_from uuid := (select id from seed_people where name = p_from);
-  v_day date := private.utc_day(now()) - p_days;
+  v_id uuid := gen_random_uuid();
 begin
   perform pg_temp.act(p_from);
-  -- Frees today, so that every letter counts for its own day.
-  delete from private.giving_days where user_id = v_from and day = private.utc_day(now());
   perform public.send_letter(v_id, p_kind, p_connection, p_body, p_stationery, p_envelope, p_stamp, p_seal);
   update private.letters set sent_at = sent_at - make_interval(days => p_days) where id = v_id;
-  delete from private.giving_days where user_id = v_from and day = v_day;
-  update private.giving_days set day = v_day where user_id = v_from and day = private.utc_day(now());
   return v_id;
 end $$;
 

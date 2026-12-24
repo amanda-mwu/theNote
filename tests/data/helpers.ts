@@ -99,12 +99,11 @@ export function makeAccount(userId: string, band: AgeBand = 'adult', connections
       terms_version: TERMS_VERSION, created_at: '2026-12-01T00:00:00Z',
     },
     preferences: {
-      theme: 'system', stationery: 'meadow', envelope: 'classic', stamp: 'heart', seal: 'flower', animations: true,
+      theme: 'system', stationery: 'meadow', envelope: 'classic', seal: 'flower', animations: true,
       haptics: true, celebrations: true,
     },
     connections, requests_in: [], requests_out: [], invitations: [], blocked: [],
-    stamps: { giving_days: 0, unlocked: [] }, guardian: null, children: [], reports: [],
-  notices: [],
+    guardian: null, children: [], reports: [], notices: [],
   };
 }
 
@@ -197,13 +196,14 @@ export class FakeServer {
       case 'send_letter': {
         const id = args.p_id as string;
         const old = box.letters.get(id);
-        if (old) return { letter: old, new_stamp: null };
+        if (old) return { letter: old };
         this.accepted.push(id);
         const letter = makeLetter({
           id, kind: args.p_kind as Letter['kind'], mine: true, body: args.p_body as string, sent_at: '2026-12-20T09:00:00Z',
-        });
+          stationery: args.p_stationery, envelope: args.p_envelope, stamp: args.p_stamp, seal: args.p_seal,
+        } as Partial<Letter>);
         this.put(user, letter);
-        return { letter, new_stamp: 'crane' };
+        return { letter };
       }
       case 'send_answer': {
         const letter = box.letters.get(args.p_letter_id as string);

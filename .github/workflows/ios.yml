@@ -1,10 +1,12 @@
 # Builds the iPhone app for Apple's simulator, unsigned, and plays the journeys in .maestro/ios against a server on the same Mac.
-# Needs no Apple account. A Mac costs money in a private repository, so nothing runs while it is private. In a public one, macos-26 is a standard
-# runner and free: https://docs.github.com/actions/reference/runners/github-hosted-runners
+# Needs no Apple account. In a public repository macos-26 is a standard runner and free:
+# https://docs.github.com/actions/reference/runners/github-hosted-runners
+# In a private one a Mac uses up the included minutes. Then only "Run workflow" with the box ticked starts it, never a push or a re-run.
 # With a finished build in the cache about 15 minutes, otherwise about 35. Everything a run shows can be read by anybody.
 # "The job was not acquired by Runner" means that GitHub had no Mac free: nothing was tested, and the report on ci-results is still an older one.
 # ios-again.yml puts it in the queue again. Compare the commit in the report.
-# With "store pictures" in the first line or the text of the commit it takes the pictures for the App Store instead (tools/ios/store.sh).
+# With "store pictures" in the text of the commit, or chosen under "Run workflow", it takes the pictures for the App Store instead
+# (tools/ios/store.sh).
 # Only Macs with an Apple chip: every iPhone and iPad has one, and so has every build for the App Store. The Intel build served old
 # Macs' simulators alone and took 55 minutes.
 name: iOS simulator
@@ -24,22 +26,56 @@ on:
       - tools/ios/**
       - .github/workflows/ios.yml
   workflow_dispatch:
+    inputs:
+      store_pictures:
+        description: Take the pictures for the App Store instead of the journeys
+        type: boolean
+        default: false
+      use_included_minutes:
+        description: 'Only while the repository is private: yes, use the included minutes. A Mac costs $0.062 a minute, at most $4.71 of the $12 a month.'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: ios
+  # A run that will do nothing must not stop one that somebody started on purpose.
+  group: ios-${{ (!github.event.repository.private || (github.event_name == 'workflow_dispatch' && inputs.use_included_minutes)) && 'run' || github.run_id }}
   cancel-in-progress: true
 
 jobs:
+  # What a run was told about "private" is as old as its first start. So a small machine asks GitHub again before the Mac starts.
+  # While the repository is private, a push does not even start this one.
+  now:
+    if: ${{ !github.event.repository.private || (github.event_name == 'workflow_dispatch' && inputs.use_included_minutes) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    outputs:
+      visibility: ${{ steps.ask.outputs.visibility }}
+      attempt: ${{ github.run_attempt }}
+    steps:
+      - id: ask
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          visibility=$(gh api "repos/$GITHUB_REPOSITORY" --jq .visibility)
+          echo "The repository is $visibility."
+          echo "visibility=$visibility" >> "$GITHUB_OUTPUT"
+
   simulator:
-    if: ${{ !github.event.repository.private }}
+    needs: now
+    # Public: yes. Private: only the first try of a run started by hand with the box ticked. "Re-run failed jobs" does not ask again and starts
+    # nothing; while the repository is public, use "Re-run all jobs".
+    if: >-
+      ${{ needs.now.outputs.attempt == github.run_attempt && (needs.now.outputs.visibility == 'public'
+      || (github.run_attempt == 1 && github.event_name == 'workflow_dispatch' && inputs.use_included_minutes)) }}
     runs-on: macos-26
-    timeout-minutes: 145
+    timeout-minutes: ${{ needs.now.outputs.visibility == 'public' && 145 || 75 }}
     env:
       # Only yes or no reaches the scripts, never the text itself.
-      STORE: ${{ contains(github.event.head_commit.message, 'store pictures') }}
+      STORE: ${{ inputs.store_pictures || contains(github.event.head_commit.message, 'store pictures') }}
       APP_VARIANT: preview
       EXPO_PUBLIC_VARIANT: preview
       EXPO_PUBLIC_SUPABASE_URL: http://127.0.0.1:55321
@@ -52,6 +88,18 @@ jobs:
     outputs:
       report: ${{ steps.sent.outcome }}
     steps:
+      # This job may have waited for hours. If the repository turned private meanwhile, or GitHub does not say, it ends here.
+      - name: Still allowed
+        id: allowed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ON_PURPOSE: ${{ github.run_attempt == 1 && github.event_name == 'workflow_dispatch' && inputs.use_included_minutes }}
+        run: |
+          visibility=$(gh api "repos/$GITHUB_REPOSITORY" --jq .visibility)
+          case "$visibility $ON_PURPOSE" in
+            "public "* | "private true") echo "The repository is $visibility." ;;
+            *) echo "::error::The repository is no longer public, and nobody chose to use the included minutes."; exit 1 ;;
+          esac
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { persist-credentials: false }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
@@ -134,30 +182,33 @@ jobs:
           if [ "$STORE" = true ]; then bash tools/ios/store.sh "$ID" "$RUNNER_TEMP/maestro/bin/maestro" results store
           else bash tools/ios/journeys.sh "$ID" "$RUNNER_TEMP/maestro/bin/maestro" results; fi
       - name: Report
-        if: always()
+        if: ${{ always() && steps.allowed.outcome == 'success' }}
         run: |
           node tools/ios/report.mjs results report
           if [ "$STORE" = true ] && ls store/*.jpg > /dev/null; then rm -f report/*.jpg; cp store/*.jpg report/; fi
       - name: Stop the server
-        if: always()
+        if: ${{ always() && steps.allowed.outcome == 'success' }}
         run: bash tools/ios/backend.sh stop
       # Only the cleaned report. The raw results hold sign-in codes.
       - id: sent
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: ${{ always() && steps.allowed.outcome == 'success' }}
         with: { name: report, path: report, retention-days: 7 }
 
   # Apart from the build, on a Linux machine: no package of the build ever runs with a token that may write.
   publish:
     needs: simulator
     # Only when there is a report: GitHub sometimes has no machine to give.
-    if: ${{ !github.event.repository.private && !cancelled() && needs.simulator.outputs.report == 'success' }}
+    if: ${{ !cancelled() && needs.simulator.outputs.report == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: write
     steps:
+      # The only checkout that keeps its token: publish.sh pushes with it.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: report, path: "${{ runner.temp }}/report" }
-      - run: bash tools/ios/publish.sh ios "$RUNNER_TEMP/report" "${{ needs.simulator.result }}"
+      - env:
+          RESULT: ${{ needs.simulator.result }}
+        run: bash tools/ios/publish.sh ios "$RUNNER_TEMP/report" "$RESULT"

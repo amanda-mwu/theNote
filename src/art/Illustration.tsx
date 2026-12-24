@@ -198,23 +198,6 @@ const drawings = {
       <Ledge />
     </>
   ),
-  /** Cover of the stamp book. */
-  stampBook: (c) => (
-    <>
-      <Arch fill={c.artGround} />
-      <G transform="translate(150 34) rotate(14) scale(0.62)"><Path d="M0 0h72v88H0Z" fill={k.paper} /><Path d="M8 8h56v72H8Z" fill={k.sage} /><StampFigure id="strawberry" /></G>
-      <G transform="translate(36 52) rotate(-15) scale(0.6)"><Path d="M0 0h72v88H0Z" fill={k.paper} /><Path d="M8 8h56v72H8Z" fill="#3B2A45" /><StampFigure id="planet" /></G>
-      <Path d="M70 44h92a7 7 0 0 1 7 7v100a7 7 0 0 1-7 7H70Z" fill="#6E2540" />
-      <Path d="M76 150h89v5H76Z" fill={k.cream} />
-      <Path d="M70 40h92a7 7 0 0 1 7 7v96a7 7 0 0 1-7 7H70a4 4 0 0 1-4-4V44a4 4 0 0 1 4-4Z" fill={k.berry} />
-      <Path d="M66 44a4 4 0 0 1 4-4h11v110H70a4 4 0 0 1-4-4Z" fill="#7A2A46" />
-      <Rect x={89} y={48} width={72} height={94} rx={4} fill="none" stroke={k.honey} strokeWidth={1.5} strokeDasharray="4 3.5" strokeLinecap="round" />
-      <Rect x={101} y={64} width={48} height={58} rx={3} fill={k.cream} /><Rect x={105} y={68} width={40} height={50} rx={2} fill="none" stroke={k.clay} strokeWidth={1.2} />
-      <Path d="M125 110V92M125 104c-5 0-8-2-9-6 5 0 8 2 9 6ZM125 107c0-4 3-7 8-7 0 4-3 7-8 7Z" stroke={k.moss} strokeWidth={1.7} fill={k.leaf} strokeLinecap="round" strokeLinejoin="round" /><Flower x={125} y={85} r={11} petals={k.rust} />
-      <Path d="M146 150v24l-5-5-5 5v-24Z" fill={k.honey} />
-      <Rect x={14} y={157} width={118} height={7} rx={3.5} fill={k.clay} /><Rect x={150} y={157} width={76} height={7} rx={3.5} fill={k.clay} />
-    </>
-  ),
   /** Onboarding 1: leave a note. */
   leaveNote: (c) => (
     <>

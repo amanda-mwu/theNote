@@ -284,7 +284,7 @@ async function rowHashes(db, manifest, names) {
 }
 
 /** Null when the server's migrations are the backup's, or nobody knows. Otherwise what to do, for someone who has just lost a server. */
-export function otherRules(manifest, have, changes = [], { rows = [], columns = [], links = [] } = {}) {
+export function otherRules(manifest, have, changes = [], { rows = [], columns = [], links = [], dropped = [] } = {}) {
   if (!manifest.migrations || !have) return null;
   const [missing, newer] = [manifest.migrations.filter((v) => !have.includes(v)), have.filter((v) => !manifest.migrations.includes(v))];
   if (missing.length) {
@@ -294,7 +294,9 @@ Start the empty server with the version of this project that the backup was made
   }
   if (!newer.length) return null;
   const names = changes.map((c) => c.split(':')[0]);
-  const second = links.length
+  const second = dropped.length
+    ? `2. --accept-newer cannot be used here: these files removed ${dropped.join(', ')}, and the backup still has data for that.`
+    : links.length
     ? `2. --accept-newer cannot be used here: these files filled ${links.map((l) => `${l.from}, which refers to ${l.to}`).join('; ')}, and the backup replaces that.`
     : `2. Only if you know that these files add no rows to existing tables, fill no columns and change no existing rows: repeat this command with --accept-newer.
    What they did to existing data is not done to the backup's.${rows.length ? `
@@ -302,7 +304,7 @@ Start the empty server with the version of this project that the backup was made
    Look in the files whether they fill these new columns: ${columns.join(', ')}.` : ''}`;
   return `Nothing was loaded; the backup is fine. This server is newer than the backup. It also has these files from supabase/migrations:
   ${newer.join('\n  ')}
-${links.length ? 'Take the first way' : 'Choose one'}:
+${links.length || dropped.length ? 'Take the first way' : 'Choose one'}:
 1. The safe way. Move these files somewhere else, start an empty server without them, and repeat this command. Then put the files back and apply them
    as usual; the pilot does that by itself at the next start.
 ${second}
@@ -656,7 +658,7 @@ export async function checkBackup(path, container, key) {
 
 /**
  * Loads the data into a server that has our migrations and no accounts, in one transaction: all of it or nothing.
- * What the migrations put there (settings with a new hashing key, stamps, limits) is replaced by the backup's.
+ * What the migrations put there (settings with a new hashing key, limits) is replaced by the backup's.
  * A server with migrations from after the backup is refused, unless `newer`; tables that they made and filled then stay as they are, and
  * what else they did and is gone is returned: `rows` (table and how many) and `columns`. New columns of private.settings, such as who may
  * register, keep what this server has: their defaults may be the open ones.
@@ -678,10 +680,12 @@ export async function restore({ container, path, newer = false, key }) {
     const have = await migrationsOf(db);
     const now = await compare(db, manifest, true);
     risk = await atRisk(db, manifest, now.tables);
+    // Loading would stop at the first table or column that is no longer there.
+    risk.dropped = now.rules.filter((r) => /^column private\..*: missing$/.test(r)).map((r) => r.slice('column '.length, -': missing'.length));
     switches = risk.columns.filter((c) => c.startsWith('private.settings.')).map((c) => `"${c.split('.')[2]}"`).join(', ');
     risk.columns = risk.columns.filter((c) => !c.startsWith('private.settings.'));
     const advice = otherRules(manifest, have, now.rules, risk);
-    if (advice && (!newer || risk.links.length || !manifest.migrations.every((v) => have.includes(v)))) throw new Error(advice);
+    if (advice && (!newer || risk.links.length || risk.dropped.length || !manifest.migrations.every((v) => have.includes(v)))) throw new Error(advice);
     tables = (await db.rows(`select format('private.%I', tablename) as name from pg_tables where schemaname = 'private'`)).map((t) => t.name);
     if (advice) {
       const kept = [];

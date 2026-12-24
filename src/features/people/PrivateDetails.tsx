@@ -40,7 +40,7 @@ export function PrivateDetails({ person }: { person: Connection }) {
           ) : null}
           {person.active ? (
             <SwitchRow
-              title="Quiet" subtitle="Their letters wait in a separate Quiet section on Home. We don’t tell them."
+              title="Quiet" subtitle="Their notes wait in a separate Quiet section on Notes. We don’t tell them."
               value={person.muted} onValueChange={(muted) => change({ muted })}
             />
           ) : null}

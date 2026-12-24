@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { useAccount } from '@/data';
 import { monthName, type Month } from '@/features/letters/format';
 import { usePeople } from '@/features/letters/people';
-import { Button, Chip, IconButton, Sheet, SwitchRow, Text, useAnnounceChange } from '@/ui/components';
+import { Button, Chip, IconButton, Sheet, Text, useAnnounceChange } from '@/ui/components';
 
 import { allMonths, monthsOf, nextMonth, NO_FILTERS, periods, type ArchiveFilters, type Period } from './filters';
 
@@ -57,12 +57,6 @@ export function FilterSheet({ visible, value, onChange, onClose, withAnswers }: 
           <MonthStep label="To" value={months[1]} min={months[0]} max={last} onChange={(to) => set({ period: `${months[0]}..${to}` })} />
         </View>
       ) : null}
-      <View style={styles.bleed}>
-        <SwitchRow
-          title="Only letters I put away" subtitle="The ones you took off Home" value={value.putAway}
-          onValueChange={(putAway) => set({ putAway })}
-        />
-      </View>
     </Sheet>
   );
 }
@@ -104,7 +98,6 @@ function Choice<T extends string | null>({ label, value, options, onChange }: Ch
 
 const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 8 },
-  bleed: { marginHorizontal: -16 },
   step: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   month: { flex: 1 },
 });

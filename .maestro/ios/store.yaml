@@ -35,6 +35,8 @@ name: store
 - waitForAnimationToEnd: { timeout: 3000 }
 - takeScreenshot: { path: "shots/store-3-letter" }
 - tapOn: "Back"
+- tapOn: { text: "Questions", index: -1 }
+- tapOn: "Answered"
 - tapOn: "A question from Mina.*"
 - extendedWaitUntil: { visible: "Walk to the lake.*", timeout: 15000 }
 - waitForAnimationToEnd: { timeout: 3000 }
@@ -54,18 +56,18 @@ name: store
 - extendedWaitUntil: { visible: "Your people", timeout: 10000 }
 - waitForAnimationToEnd: { timeout: 2000 }
 - takeScreenshot: { path: "shots/store-6-people" }
-- tapOn: "Home"
+- tapOn: { text: "Notes", index: -1 }
 - tapOn: "Settings"
 - tapOn: "Appearance.*"
 - tapOn: "Dark"
 - waitForAnimationToEnd: { timeout: 2000 }
 - tapOn: "Back"
 - tapOn: "Back"
-- tapOn: "Stamp book"
-- extendedWaitUntil: { visible: "\\d+ giving days? so far", timeout: 10000 }
+- tapOn: "Archive"
+- tapOn: "All correspondence"
+- extendedWaitUntil: { visible: "Every letter you received and sent", timeout: 10000 }
 - waitForAnimationToEnd: { timeout: 2000 }
-- takeScreenshot: { path: "shots/store-5-stamps" }
-- tapOn: "Back"
+- takeScreenshot: { path: "shots/store-5-archive" }
 - tapOn: "Write"
 - tapOn: "Who is it for\\?, Choose"
 - tapOn: "Theo"

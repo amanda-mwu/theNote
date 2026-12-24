@@ -28,7 +28,7 @@ const send = (result: SendingProps['result']) => show(
 
 it('gives the sign of success once the envelope is sealed and the server has the letter', async () => {
   const end = holdAnimations();
-  await send({ status: 'sent', newStamp: null });
+  await send({ status: 'sent' });
   expect(Haptics.notificationAsync).not.toHaveBeenCalled();
   await act(async () => end());
   expect(screen.getByText('Tucked away for Ben.')).toBeOnTheScreen();
@@ -46,7 +46,7 @@ it.each([
 
 // iPhones don't read a changed text by themselves.
 it.each([
-  ['sent', { status: 'sent', newStamp: null }, 'Tucked away for Ben.'],
+  ['sent', { status: 'sent' }, 'Tucked away for Ben.'],
   ['waiting', { status: 'waiting' }, 'Sealed, not sent yet.'],
   ['refused', { status: 'attention', error: 'not_allowed' }, 'This one hasn’t gone out.'],
 ] as const)('says aloud what became of the letter: %s', async (_when, result, words) => {
@@ -59,7 +59,7 @@ it.each([
 it('says nothing before the envelope is sealed', async () => {
   const say = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
   const end = holdAnimations();
-  await send({ status: 'sent', newStamp: null });
+  await send({ status: 'sent' });
   expect(say).not.toHaveBeenCalled();
   await act(async () => end());
   expect(say).toHaveBeenCalledTimes(1);

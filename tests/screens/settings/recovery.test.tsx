@@ -1,4 +1,4 @@
-/** Making a recovery code, the only time it is shown, and the news on Home that one was made. */
+/** Making a recovery code, the only time it is shown, and the news on Notes that one was made. */
 import { left, router, swipeBack } from '../people/natives';
 
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
@@ -217,7 +217,7 @@ describe('the row under Account', () => {
   });
 });
 
-describe('the news on Home that a code was made', () => {
+describe('the news on Notes that a code was made', () => {
   const home = (waiting: object | null, replies = {}) => show(<WaitingCode />, { account: { recovery_waiting: waiting } as object, replies });
   const NEWS = `A recovery code was made for your account. It works from ${day}.`;
 

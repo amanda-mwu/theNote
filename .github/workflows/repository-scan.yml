@@ -1,0 +1,33 @@
+# Looks for keys and passwords in everything that was ever committed. On every push, also one that only changes documents, and on every pull
+# request, also from a copy of the repository: with a token that may only read, and without anything of ours to give away.
+name: Repository scan
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # The whole history: for a pull request that is main and each of its commits, so what a later commit took out again is found, too.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { fetch-depth: 0, persist-credentials: false }
+      # v8.30.1, the index for amd64 and arm64. A new version: docker buildx imagetools inspect ghcr.io/gitleaks/gitleaks:vX.Y.Z
+      # Nothing in the repository may hide something from it: no comment (--ignore-gitleaks-allow), no .gitattributes (the empty tree as their
+      # source), no link that became a file (its own --diff-filter leaves out the t) and no merge (--diff-merges, also not its own way).
+      - run: |
+          set -o pipefail
+          docker run --rm --network none -v "$PWD:/repo:ro" -e GIT_ATTR_SOURCE=4b825dc642cb6eb9a060e54bf8d69288fbee4904 \
+            ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
+            git /repo --redact --no-banner --no-color --ignore-gitleaks-allow \
+            --log-opts="--full-history --all --diff-filter=uxdb --diff-merges=first-parent" \
+            2>&1 | tee "$RUNNER_TEMP/scan.txt"
+          # It also ends well, with "no leaks found", when git could not read the history.
+          if grep -q ' ERR ' "$RUNNER_TEMP/scan.txt" || ! grep -qE ' [1-9][0-9]* commits scanned' "$RUNNER_TEMP/scan.txt"; then
+            echo "The history was not read, or not all of it."; exit 1
+          fi

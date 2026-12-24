@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs';
 
 import { ageBand } from '@/domain/age';
-import { CODE_ALPHABET, NOTE_ID_PATTERN, STAMPS } from '@/domain/catalog';
+import { CODE_ALPHABET, NOTE_ID_PATTERN, STAMPS, STATIONERY } from '@/domain/catalog';
 import { ERROR_TEXT, SERVER_ERRORS } from '@/domain/errors';
 import { EMAIL_CODE_LENGTH, LIMITS } from '@/domain/limits';
 import { PROMPT_CATEGORIES, PROMPTS } from '@/domain/prompts';
+import { PAPER_STAMPS, stampFor } from '@/domain/stamps';
 import { checkText, cleanText, textLength, visibleCount } from '@/domain/text';
 
 describe('ageBand', () => {
@@ -81,10 +82,19 @@ describe('catalogues', () => {
     expect(new Set(PROMPTS.map((p) => p.category))).toEqual(new Set(PROMPT_CATEGORIES.map((c) => c.id)));
     for (const p of PROMPTS) expect(checkText(p.text, LIMITS.question)).toBeNull();
   });
-  it('unlocks stamps in rising order', () => {
-    const days = STAMPS.map((s) => s.givingDays);
-    expect(days).toEqual([...days].sort((a, b) => a - b));
-    expect(days.filter((d) => d === 0)).toHaveLength(3);
+  it('gives every paper stamps that go with it, and leaves none out', () => {
+    expect(new Set(Object.values(PAPER_STAMPS).flat())).toEqual(new Set(STAMPS));
+    for (const { id } of STATIONERY) {
+      expect(new Set(PAPER_STAMPS[id]).size).toBe(PAPER_STAMPS[id].length);
+      // Ids as the app makes them differ in little; still each of the stamps comes about as often as the others.
+      const drawn = Array.from({ length: 400 }, (_, i) => stampFor(`note:mc${(1_000_000 + i).toString(36)}-${i % 3}`, id));
+      for (const stamp of PAPER_STAMPS[id]) expect(drawn.filter((s) => s === stamp).length).toBeGreaterThan(50);
+      expect(drawn.every((stamp) => PAPER_STAMPS[id].includes(stamp))).toBe(true);
+    }
+  });
+  it('gives one draft on one paper the same stamp every time, in every version of the app', () => {
+    // Fixed values: a changed rule would change the stamp of a draft between two looks at it.
+    expect(['note', 'question', 'note:mc0a1b2-1', 'ü'].map((id) => stampFor(id, 'meadow'))).toEqual(['sprout', 'strawberry', 'wildflower', 'strawberry']);
   });
   it('avoids look-alike characters in codes', () => {
     expect(CODE_ALPHABET).not.toMatch(/[01OILU]/);

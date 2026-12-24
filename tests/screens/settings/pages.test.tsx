@@ -147,10 +147,10 @@ describe('every row leads to a page that exists', () => {
   it('Settings', async () => {
     await show(<SettingsScreen />);
     const led = await walk();
-    expect(Object.keys(led).length).toBeGreaterThanOrEqual(10);
+    expect(Object.keys(led).length).toBeGreaterThanOrEqual(9);
     expect(Object.entries(led).filter(([, href]) => !exists(href))).toEqual([]);
     expect(new Set(Object.values(led)).size).toBe(Object.keys(led).length);
-    expect(led).toMatchObject({ Me: '/settings/account', Personalize: '/personalize', 'Stamp book': '/stamps', 'Help and contact': '/help' });
+    expect(led).toMatchObject({ Me: '/settings/account', Personalize: '/personalize', 'Help and contact': '/help' });
   });
 
   it('Privacy, also to the open invitations', async () => {

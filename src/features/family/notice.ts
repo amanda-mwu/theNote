@@ -3,7 +3,7 @@
  * consent: change the version whenever a word changes. A lawyer has to approve the text before
  * accounts for 12-year-olds are opened.
  */
-export const NOTICE_VERSION = '2026-12-3';
+export const NOTICE_VERSION = '2026-12-4';
 
 export const NOTICE: readonly { title: string; text: string }[] = [
   {
@@ -12,7 +12,7 @@ export const NOTICE: readonly { title: string; text: string }[] = [
   },
   {
     title: 'What we would collect',
-    text: 'Your child’s email address, the name and picture they choose, their age group, the date it changes (which shows the month and year of birth), the age range the phone’s app store shares, if it does, the letters and answers they write, the people they connect with, their settings and stamps, reports they make, and sign-in details such as device type, times and internet address. We don’t collect their exact birthday, location, contacts or photos.',
+    text: 'Your child’s email address, the name and picture they choose, their age group, the date it changes (which shows the month and year of birth), the age range the phone’s app store shares, if it does, the letters and answers they write, the people they connect with, their settings, reports they make, and sign-in details such as device type, times and internet address. We don’t collect their exact birthday, location, contacts or photos.',
   },
   {
     title: 'What we use it for',

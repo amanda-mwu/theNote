@@ -124,6 +124,7 @@ it('opens each of two drafts for the same question', async () => {
 it.each(['ben', 'sunny', 'ben sunny'])('a sealed letter is found by “%s”, name and nickname alike', async (query) => {
   const [ben] = makeAccount(ANA).connections;
   const t = await show(<Archive />, { account: { connections: [{ ...ben!, nickname: 'Sunny' }] } });
+  await fireEvent.press(screen.getByRole('radio', { name: 'All correspondence' }));
   await act(async () => {
     t.server.put(ANA, makeLetter({ body: 'secret' }));
     await t.runtime.scope().sync();

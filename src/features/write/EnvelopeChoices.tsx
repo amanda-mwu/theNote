@@ -1,22 +1,20 @@
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { EnvelopeArt } from '@/art';
-import type { StampId } from '@/domain/catalog';
-import type { LetterStyle } from '@/domain/types';
+import type { ChosenStyle, LetterStyle } from '@/domain/types';
 import { Section } from '@/features/settings/parts';
-import { EnvelopePicker, SealPicker, StampPicker } from '@/ui/components';
+import { EnvelopePicker, SealPicker } from '@/ui/components';
 import { MAX_CONTENT_WIDTH } from '@/ui/theme';
 
 export interface EnvelopeChoicesProps {
   style: LetterStyle;
   /** Written on the front. */
   name: string;
-  stamps: StampId[];
-  onChange: (patch: Partial<LetterStyle>) => void;
+  onChange: (patch: Partial<ChosenStyle>) => void;
 }
 
-/** Envelope, stamp and seal, with the result from both sides on top. */
-export function EnvelopeChoices({ style, name, stamps, onChange }: EnvelopeChoicesProps) {
+/** Envelope and seal, with the result from both sides on top. */
+export function EnvelopeChoices({ style, name, onChange }: EnvelopeChoicesProps) {
   const { width } = useWindowDimensions();
   const side = Math.min(260, (Math.min(width, MAX_CONTENT_WIDTH) - 32 - 14) / 2);
   const part = { width: side, stationery: style.stationery, envelope: style.envelope };
@@ -28,9 +26,6 @@ export function EnvelopeChoices({ style, name, stamps, onChange }: EnvelopeChoic
       </View>
       <Section title="Envelope">
         <EnvelopePicker value={style.envelope} stationery={style.stationery} onChange={(envelope) => onChange({ envelope })} />
-      </Section>
-      <Section title="Stamp">
-        <StampPicker value={style.stamp} unlocked={stamps} onChange={(stamp) => onChange({ stamp })} />
       </Section>
       <Section title="Seal">
         <SealPicker value={style.seal} onChange={(seal) => onChange({ seal })} />

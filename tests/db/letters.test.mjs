@@ -16,8 +16,7 @@ test('a letter arrives with its style, and both see it from their own side', asy
   const [x, y] = await Promise.all([adult(), adult()]);
   const c = await connect(x, y);
   const args = letterArgs(c, { p_body: '  Cafe\u0301 \u{1F98A}\n', p_stationery: 'sunset', p_envelope: 'kraft', p_stamp: 'moon', p_seal: 'leaf' });
-  const { letter, new_stamp } = await rpc(x, 'send_letter', args);
-  assert.equal(new_stamp, 'crane');
+  const { letter } = await rpc(x, 'send_letter', args);
   assert.match(letter.sent_at, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/);
   const { sent_at, ...rest } = letter;
   assert.deepEqual(rest, { id: args.p_id, kind: 'note', mine: true, other_id: y.id, body: 'Caf\u00e9 \u{1F98A}', stationery: 'sunset',
@@ -58,7 +57,7 @@ test('the same id again returns the stored letter; another person cannot take or
   const args = letterArgs(ab, { p_body: 'Once' });
   const first = await rpc(a, 'send_letter', args);
   const again = await rpc(a, 'send_letter', { ...args, p_body: 'Changed' });
-  assert.deepEqual(again, { letter: first.letter, new_stamp: null });
+  assert.deepEqual(again, { letter: first.letter });
   await fails('invalid_input', rpc(b, 'send_letter', args));
   assert.equal((await sync(b)).letters.filter((l) => l.id === args.p_id).length, 1);
 });
@@ -151,46 +150,37 @@ test('private state: validated, idempotent and carried to one’s other devices'
   assert.ok((await sync(phone, cursor)).removed.includes(l.id));
 });
 
-test('stamps unlock at their thresholds, one giving day per UTC date, and cannot be claimed', async () => {
-  const thresholds = await sql('select stamp::text, giving_days as days from private.stamps where giving_days > 0 order by 2');
+test('every stamp design is free for everybody from the first letter, and an unknown one is refused', async () => {
   const [x, y] = await Promise.all([adult(), adult()]);
   const c = await connect(x, y);
-  const setDays = async (n) => {
-    await sql('delete from private.giving_days where user_id = $1', [x.id]);
-    await sql('insert into private.giving_days select $1, private.utc_day(now()) - i from generate_series(1, $2::int) i', [x.id, n]);
-  };
-  for (const { stamp, days } of thresholds) {
-    await setDays(days - 1);
-    await sql('delete from private.unlocked_stamps where user_id = $1 and stamp = $2', [x.id, stamp]);
-    await sql('delete from private.rate_events where user_id = $1', [x.id]);
-    await fails('stamp_locked', rpc(x, 'send_letter', letterArgs(c, { p_stamp: stamp })));
-    assert.equal((await rpc(x, 'send_letter', letterArgs(c))).new_stamp, stamp);
-    assert.equal((await rpc(x, 'send_letter', letterArgs(c, { p_stamp: stamp, p_kind: 'question' }))).new_stamp, null, 'one day counts once');
-    assert.equal((await account(x)).stamps.giving_days, days);
+  const designs = await value('select enum_range(null::private.stamp)::text[]');
+  assert.equal(designs.length, 12);
+  for (const [i, stamp] of designs.entries()) {
+    const reply = await rpc(x, 'send_letter', letterArgs(c, { p_stamp: stamp, p_kind: i % 2 ? 'question' : 'note' }));
+    assert.deepEqual(Object.keys(reply), ['letter'], 'nothing is announced');
+    assert.equal(reply.letter.stamp, stamp);
   }
-  await setDays(9);
-  assert.equal((await rpc(x, 'send_letter', letterArgs(c))).new_stamp, null, 'no stamp between thresholds');
-  assert.equal((await account(x)).stamps.unlocked.length, 12);
-  // Receiving and answering earn nothing.
-  await answer(y, (await question(x, c)).id);
-  assert.deepEqual([(await account(y)).stamps.giving_days, (await account(y)).stamps.unlocked.length], [0, 3]);
+  assert.deepEqual((await sync(y)).letters.map((l) => l.stamp), designs);
+  for (const bad of ['dragon', 'Heart', ' heart', '', null]) await fails('invalid_input', rpc(x, 'send_letter', letterArgs(c, { p_stamp: bad })));
+  assert.equal((await sync(y)).letters.length, designs.length);
 });
 
-test('yesterday, one millisecond before midnight UTC, was another giving day', async () => {
+test('a letter keeps its stamp, whatever comes later', async () => {
   const [x, y] = await Promise.all([adult(), adult()]);
-  const c = await connect(x, y);
-  await sql(`insert into private.giving_days values ($1, private.utc_day(date_trunc('day', now(), 'UTC') - interval '1 millisecond'))`, [x.id]);
-  await send(x, c);
-  assert.equal((await account(x)).stamps.giving_days, 2);
-  assert.equal(await value('select max(day) = private.utc_day(max(l.sent_at)) from private.giving_days g join private.letters l on l.sender_id = g.user_id where user_id = $1', [x.id]), true);
+  const args = letterArgs(await connect(x, y), { p_stamp: 'planet', p_kind: 'question' });
+  await rpc(x, 'send_letter', args);
+  assert.equal((await rpc(x, 'send_letter', { ...args, p_stamp: 'cat' })).letter.stamp, 'planet');
+  await answer(y, args.p_id);
+  await setState(y, args.p_id, { opened: true, favorite: true, archived: true });
+  for (const who of [x, y]) assert.equal((await sync(who)).letters[0].stamp, 'planet');
 });
 
-test('stamps and giving days survive the deletion of the letters that earned them', async () => {
-  const [x, y] = await Promise.all([adult(), adult()]);
-  const l = await send(x, await connect(x, y));
-  for (const who of [x, y]) await setState(who, l.id, { deleted: true });
-  const { stamps } = await account(x);
-  assert.deepEqual([stamps.giving_days, stamps.unlocked.map((s) => s.stamp).includes('crane')], [1, true]);
+test('nothing in the database counts or collects any more', async () => {
+  assert.deepEqual(await sql(`select c.relname as name from pg_class c where relnamespace = 'private'::regnamespace and relname ~ 'giving|unlock|stamp'
+    union all select relname || '.' || attname from pg_attribute join pg_class c on c.oid = attrelid where relnamespace = 'private'::regnamespace
+      and relkind = 'r' and not attisdropped and attname ~ 'giving|unlock|stamp' order by 1`), [{ name: 'letters.stamp' }]);
+  assert.deepEqual(await sql(`select oid::regprocedure::text as name from pg_proc where pronamespace in ('public'::regnamespace, 'private'::regnamespace, 'app'::regnamespace)
+    and prosrc ~ 'giving_day|unlocked_stamp|private\\.stamps|stamp_locked|new_stamp'`), []);
 });
 
 test('limits: 60 letters an hour, 200 a day, 60 answers an hour; repeats are free', async () => {

@@ -1,4 +1,3 @@
-import type { StampId } from '@/domain/catalog';
 import type { Account, AccountState } from '@/domain/types';
 
 import type { Sql } from './db';
@@ -14,8 +13,6 @@ export interface Settings {
   minVersion: string;
   lastSyncedAt: string;
   reminder: ReminderSetting;
-  /** A stamp unlocked by a letter, shown once even if the app was closed when it arrived. */
-  newStamp: StampId;
 }
 
 export async function readSetting<K extends keyof Settings>(sql: Sql, key: K): Promise<Settings[K] | null> {

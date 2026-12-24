@@ -5,10 +5,14 @@ tags: [gallery]
 - launchApp: { clearState: true, clearKeychain: true }
 - extendedWaitUntil: { visible: "I have an account", timeout: 20000 }
 - runFlow: { file: ../helpers/sign-in.yaml, env: { EMAIL: "mina@example.com" } }
+- extendedWaitUntil: { visible: "A note from.*Ada.*", timeout: 15000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: { path: "shots/${NAME}-notes" }
+# An answer
+- tapOn: { text: "Questions.*", index: -1 }
 - extendedWaitUntil: { visible: "An answer from.*Theo.*", timeout: 15000 }
 - waitForAnimationToEnd: { timeout: 1500 }
-- takeScreenshot: { path: "shots/${NAME}-home" }
-# An answer
+- takeScreenshot: { path: "shots/${NAME}-questions" }
 - tapOn: "An answer from.*Theo.*"
 - extendedWaitUntil: { visible: "Answer from Theo\\. Sealed\\.", timeout: 8000 }
 - waitForAnimationToEnd: { timeout: 1500 }
@@ -19,6 +23,7 @@ tags: [gallery]
 - takeScreenshot: { path: "shots/${NAME}-answer-open" }
 - tapOn: "Back"
 # A note
+- tapOn: { text: "Notes.*", index: -1 } # the lowest one is the tab: the Archive has a "Notes" of its own
 - scrollUntilVisible: { element: "A note from.*Ada.*" }
 - tapOn: "A note from.*Ada.*"
 - extendedWaitUntil: { visible: "Note from Ada\\. Sealed\\.", timeout: 8000 }
@@ -39,9 +44,8 @@ tags: [gallery]
 - extendedWaitUntil: { visible: "What’s wrong\\?", timeout: 8000 }
 - waitForAnimationToEnd: { timeout: 1500 }
 - takeScreenshot: { path: "shots/${NAME}-report" }
-- runFlow: { file: gallery-page.yaml, env: { PAGE: "questions", SEEN: "Questions", SHOT: "questions" } }
-- openLink: "thenote:///"
 # A question
+- openLink: "thenote://questions"
 - scrollUntilVisible: { element: "A question from.*Theo.*", direction: UP }
 - tapOn: "A question from.*Theo.*"
 - tapOn: "Question from Theo\\. Sealed\\."
@@ -94,13 +98,29 @@ tags: [gallery]
 # Pages
 - runFlow: { file: gallery-page.yaml, env: { PAGE: "drafts", SEEN: "Drafts", SHOT: "drafts" } }
 - runFlow: { file: gallery-page.yaml, env: { PAGE: "sent", SEEN: "Sent", SHOT: "sent-list" } }
-- runFlow: { file: gallery-page.yaml, env: { PAGE: "archive", SEEN: "Archive", SHOT: "archive" } }
+- runFlow: { file: gallery-page.yaml, env: { PAGE: "archive", SEEN: "Archive", SHOT: "archive-empty" } }
+- tapOn: "All correspondence"
+- extendedWaitUntil: { visible: "Every letter you received and sent", timeout: 8000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: { path: "shots/${NAME}-archive-all" }
 - tapOn: "Search"
 - inputText: "soup"
 - hideKeyboard
 - waitForAnimationToEnd: { timeout: 2000 }
 - takeScreenshot: { path: "shots/${NAME}-archive-search" }
 - tapOn: "Clear search"
+# One is put away
+- scrollUntilVisible: { element: "A note from.*Ada.*" }
+- tapOn: "A note from.*Ada.*"
+- scrollUntilVisible: { element: "Put away" }
+- tapOn: "Put away"
+- extendedWaitUntil: { visible: "Put away\\. You’ll find it in the Archive\\.", timeout: 8000 }
+- extendedWaitUntil: { notVisible: "Dismiss|Undo", timeout: 12000 }
+- scrollUntilVisible: { element: "All correspondence", direction: UP }
+- tapOn: { text: "Put away", index: 0 }
+- extendedWaitUntil: { visible: "Letters you put away", timeout: 8000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- takeScreenshot: { path: "shots/${NAME}-archive" }
 - runFlow: { file: gallery-page.yaml, env: { PAGE: "people", SEEN: "Your people", SHOT: "people" } }
 - tapOn: { text: "Theo.*", index: 0 }
 - extendedWaitUntil: { visible: "Write to Theo", timeout: 8000 }
@@ -117,7 +137,6 @@ tags: [gallery]
 - waitForAnimationToEnd: { timeout: 1500 }
 - takeScreenshot: { path: "shots/${NAME}-request" }
 - back
-- runFlow: { file: gallery-page.yaml, env: { PAGE: "stamps", SEEN: ".*giving days? so far", SHOT: "stamps" } }
 - runFlow: { file: gallery-page.yaml, env: { PAGE: "personalize", SEEN: "Paper", SHOT: "personalize" } }
 - runFlow: { file: gallery-page.yaml, env: { PAGE: "settings", SEEN: "Personalize.*", SHOT: "settings" } }
 - runFlow: { file: gallery-page.yaml, env: { PAGE: "settings/account", SEEN: "Account", SHOT: "account" } }

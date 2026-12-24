@@ -16,6 +16,9 @@ import { SOMEONE, nameOf, usePeople } from './people';
 type Unsent = Extract<OutboxItem, { kind: 'letter' | 'answer' }>;
 export const isUnsent = (item: OutboxItem): item is Unsent => item.kind === 'letter' || item.kind === 'answer';
 
+/** An answer belongs to its question. */
+export const unsentKind = (item: Unsent) => (item.kind === 'answer' ? 'question' : item.letter.kind);
+
 /** Something written here that the server does not have yet, with what can be done about it. */
 export function UnsentItem({ item }: { item: Unsent }) {
   const router = useRouter();

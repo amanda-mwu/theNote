@@ -1,28 +1,25 @@
 import { useState } from 'react';
 
 import { actions, draftSlot, useAccount, useDraft, type DraftContent } from '@/data';
-import { STAMPS, type StampId } from '@/domain/catalog';
 import type { LetterKind } from '@/domain/limits';
-import type { Account, Connection, LetterStyle } from '@/domain/types';
+import { stampFor } from '@/domain/stamps';
+import type { ChosenStyle, Connection, LetterStyle, Preferences } from '@/domain/types';
 
 let made = 0;
 /** Every new letter gets its own draft, so starting one never replaces another. */
 export const newDraftId = (kind: LetterKind) => `${draftSlot(kind)}:${Date.now().toString(36)}-${++made}`;
 
-export const unlockedStamps = (account: Account): StampId[] => [
-  ...STAMPS.filter((s) => s.givingDays === 0).map((s) => s.id),
-  ...account.stamps.unlocked.map((s) => s.stamp),
-];
-
-/** What was picked for this letter, then what suits the person, then one's own favorites. */
-export function resolveStyle(picked: Partial<LetterStyle>, account: Account, person: Connection | null): LetterStyle {
-  const { stationery, envelope, stamp, seal } = account.preferences;
-  const wanted = picked.stamp ?? stamp;
+/**
+ * What was picked for this letter, then what suits the person, then one's own usual look. The stamp follows from the
+ * draft and its paper.
+ */
+export function resolveStyle(picked: Partial<ChosenStyle>, preferences: Preferences, person: Connection | null, draftId: string): LetterStyle {
+  const stationery = picked.stationery ?? person?.stationery ?? preferences.stationery;
   return {
-    stationery: picked.stationery ?? person?.stationery ?? stationery,
-    envelope: picked.envelope ?? envelope,
-    stamp: unlockedStamps(account).includes(wanted) ? wanted : 'heart',
-    seal: picked.seal ?? seal,
+    stationery,
+    envelope: picked.envelope ?? preferences.envelope,
+    stamp: stampFor(draftId, stationery),
+    seal: picked.seal ?? preferences.seal,
   };
 }
 
@@ -35,7 +32,7 @@ export interface LetterDraft {
   kind: LetterKind;
   connectionId: string | null;
   body: string;
-  style: Partial<LetterStyle>;
+  style: Partial<ChosenStyle>;
 }
 
 /** One letter being written. Every change is saved on this device by itself. */

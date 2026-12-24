@@ -54,7 +54,7 @@ export default function RootLayout() {
 
 /** Screens that need an open account. A route that is not listed here is reachable by anyone. */
 const ACCOUNT_SCREENS = [
-  '(tabs)', 'letter/[id]', 'answer/[id]', 'practice', 'drafts', 'sent', 'person/[id]', 'just-for-you/[id]', 'add-person', 'stamps', 'personalize',
+  '(tabs)', 'letter/[id]', 'answer/[id]', 'practice', 'drafts', 'sent', 'person/[id]', 'just-for-you/[id]', 'add-person', 'personalize',
   'report', 'settings/index', 'settings/account', 'settings/devices', 'settings/appearance', 'settings/notifications',
   'settings/accessibility', 'settings/privacy', 'settings/blocked', 'settings/export', 'settings/delete', 'settings/reports',
   'settings/email', 'settings/recovery-code',

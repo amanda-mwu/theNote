@@ -2,21 +2,20 @@ import { useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type R
 import { ActivityIndicator, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 
-import { ENVELOPE_RATIO, FLAP_RATIO, STAMP_RATIO } from '@/art';
-import { actions, usePreferences, useSyncStatus, type SendResult } from '@/data';
-import { STAMPS, type StampId } from '@/domain/catalog';
+import { ENVELOPE_RATIO, FLAP_RATIO } from '@/art';
+import { useSyncStatus, type SendResult } from '@/data';
+import type { StampId } from '@/domain/catalog';
 import { ERROR_TEXT } from '@/domain/errors';
 import type { LetterStyle } from '@/domain/types';
-import { Button, EnvelopeSealing, Screen, StampUnlock, Text, useAnnounce } from '@/ui/components';
+import { Button, EnvelopeSealing, Screen, Text, useAnnounce } from '@/ui/components';
 import { useTheme } from '@/ui/theme';
 import { useHaptic } from '@/ui/useRun';
 
 /** The part of each result that this page needs. */
 type Shown<S extends SendResult['status'], K extends keyof Extract<SendResult, { status: S }>> = Pick<Extract<SendResult, { status: S }>, 'status' | K>;
 
-/** The words come in once the envelope is nearly in its place, a new stamp once they can be read. */
+/** The words come in once the envelope is nearly in its place. */
 const WORDS_AFTER = 280;
-const STAMP_AFTER = WORDS_AFTER + 480;
 const BUSY = 'Almost there…';
 
 export interface SendingProps {
@@ -26,7 +25,7 @@ export interface SendingProps {
   /** Default `letter`. */
   what?: 'letter' | 'answer';
   /** Undefined until the server answered or the letter was put aside. */
-  result: Shown<'sent', 'newStamp'> | Shown<'waiting', 'status'> | Shown<'attention', 'error'> | undefined;
+  result: Shown<'sent', 'status'> | Shown<'waiting', 'status'> | Shown<'attention', 'error'> | undefined;
   onDone: () => void;
   /** Offers to write another one. */
   onAnother?: () => void;
@@ -115,7 +114,6 @@ export function Sending({ style, name, what = 'letter', result, onDone, onAnothe
             </View>
           </Rise>
         ) : null}
-        {shown && result?.status === 'sent' && result.newStamp ? <NewStamp id={result.newStamp} /> : null}
       </View>
     </Screen>
   );
@@ -160,39 +158,9 @@ function Rise({ children }: { children: ReactNode }) {
   return <Animated.View style={[styles.rise, style]}>{children}</Animated.View>;
 }
 
-const STAMP_SIZE = 104;
-
-function NewStamp({ id }: { id: StampId }) {
-  const celebrate = usePreferences()?.celebrations ?? true;
-  const { reducedMotion } = useTheme();
-  const haptic = useHaptic();
-  const name = STAMPS.find((s) => s.id === id)?.name ?? '';
-  const [landed, setLanded] = useState(reducedMotion);
-  useEffect(() => {
-    actions.dismissNewStamp().catch(() => undefined); // shown here, so not again on Home
-    const timer = setTimeout(() => setLanded(true), STAMP_AFTER);
-    return () => clearTimeout(timer);
-  }, []);
-  return (
-    <View style={styles.words}>
-      {/* Its room is there from the start, so nothing moves when it lands. */}
-      <View style={styles.stamp}>
-        {landed ? <StampUnlock stamp={id} label={`New stamp: ${name}`} size={STAMP_SIZE} celebrate={celebrate} onHaptic={celebrate ? haptic : undefined} /> : null}
-      </View>
-      <Rise>
-        <View style={styles.words}>
-          <Text variant="subheading" align="center">A little something for your collection.</Text>
-          <Text tone="muted" align="center">{name}</Text>
-        </View>
-      </Rise>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   page: { alignItems: 'center', gap: 22 },
   busy: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   words: { alignItems: 'center', gap: 6, maxWidth: 420 },
   rise: { gap: 6 },
-  stamp: { minHeight: (STAMP_SIZE / STAMP_RATIO) * 1.35, justifyContent: 'center' },
 });

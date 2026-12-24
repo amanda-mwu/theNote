@@ -625,7 +625,7 @@ describe('practice', () => {
 });
 
 it('maps server failures to codes', () => {
-  expect(toErrorCode({ message: 'stamp_locked', code: 'P0001' }, 400)).toBe('stamp_locked');
+  expect(toErrorCode({ message: 'too_long', code: 'P0001' }, 400)).toBe('too_long');
   expect(toErrorCode({ message: 'TypeError: fetch failed' }, 0)).toBe('offline');
   expect(toErrorCode({ message: 'JWT expired', code: 'PGRST303' }, 401)).toBe('not_signed_in');
   expect(toErrorCode({ message: 'permission denied', code: '42501' }, 403)).toBe('not_allowed');

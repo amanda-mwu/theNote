@@ -174,7 +174,6 @@ export const actions = {
   /** For a draft whose kind, and so its id, changes: the text is always in one of the two. */
   moveDraft: (from: string, to: string, content: DraftContent) => app().scope().moveDraft(from, to, content),
   deleteDraft: (id: string) => app().scope().deleteDraft(id),
-  dismissNewStamp: () => app().scope().dismissNewStamp(),
   /** Pull to refresh. The outcome is in `useSyncStatus`. */
   sync: () => app().scope().sync(),
 

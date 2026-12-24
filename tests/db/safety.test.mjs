@@ -285,6 +285,7 @@ test('export needs a fresh code, holds one’s own mailbox, and is limited to 5 
   await fails('reauth_required', rpc({ ...a, amr: [{ method: 'password', timestamp: Math.floor(Date.now() / 1000) }] }, 'export_my_data'));
   const data = await rpc(withCode(a, 9), 'export_my_data');
   assert.deepEqual(data.letters.map((l) => l.body), ['mine', 'theirs, sent to me']);
+  assert.deepEqual(Object.keys(data).sort(), ['account', 'appeals', 'email', 'exported_at', 'letters', 'reports_made', 'sessions', 'terms_accepted_at']);
   assert.equal(data.account.profile.id, a.id);
   assert.ok(!JSON.stringify(data).includes('secret nickname'));
   for (let i = 0; i < 4; i += 1) await rpc(withCode(a), 'export_my_data');

@@ -1,5 +1,5 @@
 import type { LetterKind } from '@/domain/limits';
-import type { LetterStyle } from '@/domain/types';
+import type { ChosenStyle } from '@/domain/types';
 
 import type { Sql } from './db';
 import { toIso } from './time';
@@ -11,7 +11,7 @@ export interface DraftContent {
   /** The question being answered, for answers. */
   letterId: string | null;
   body: string;
-  style: Partial<LetterStyle>;
+  style: Partial<ChosenStyle>;
 }
 export interface Draft extends DraftContent { id: string; updatedAt: string }
 
@@ -25,7 +25,7 @@ const toDraft = (row: Row): Draft => ({
   connectionId: row.connection_id,
   letterId: row.letter_id,
   body: row.body,
-  style: JSON.parse(row.style) as Partial<LetterStyle>,
+  style: JSON.parse(row.style) as Partial<ChosenStyle>,
   updatedAt: toIso(row.updated_at),
 });
 
