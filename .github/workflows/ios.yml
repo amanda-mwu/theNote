@@ -4,6 +4,7 @@
 # With a finished build in the cache about 15 minutes, otherwise about 35. Everything a run shows can be read by anybody.
 # "The job was not acquired by Runner" means that GitHub had no Mac free: nothing was tested, and the report on ci-results is still an older one.
 # ios-again.yml puts it in the queue again. Compare the commit in the report.
+# With "store pictures" in the first line or the text of the commit it takes the pictures for the App Store instead (tools/ios/store.sh).
 # Only Macs with an Apple chip: every iPhone and iPad has one, and so has every build for the App Store. The Intel build served old
 # Macs' simulators alone and took 55 minutes.
 name: iOS simulator
@@ -37,6 +38,8 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 145
     env:
+      # Only yes or no reaches the scripts, never the text itself.
+      STORE: ${{ contains(github.event.head_commit.message, 'store pictures') }}
       APP_VARIANT: preview
       EXPO_PUBLIC_VARIANT: preview
       EXPO_PUBLIC_SUPABASE_URL: http://127.0.0.1:55321
@@ -105,7 +108,8 @@ jobs:
         run: |
           read -r id name < <(xcrun simctl list devices available -j | node -e '
             const { devices } = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
-            const phone = Object.entries(devices).flatMap(([system, list]) => list.map((d) => ({ ...d, system: system.split(".").pop() }))).find((d) => d.name.startsWith("iPhone"));
+            const phones = Object.entries(devices).flatMap(([system, list]) => list.map((d) => ({ ...d, system: system.split(".").pop() }))).filter((d) => d.name.startsWith("iPhone"));
+            const phone = (process.env.STORE === "true" && phones.find((d) => d.name.endsWith("Pro Max"))) || phones[0];
             console.log(phone.udid, phone.name, phone.system);')
           echo "ID=$id" >> "$GITHUB_ENV"
           echo "$name" | tee -a results/versions.txt
@@ -127,10 +131,13 @@ jobs:
         timeout-minutes: 45
         run: |
           export JAVA_HOME="${JAVA_HOME_21_arm64:-$(/usr/libexec/java_home -v 17+)}"
-          bash tools/ios/journeys.sh "$ID" "$RUNNER_TEMP/maestro/bin/maestro" results
+          if [ "$STORE" = true ]; then bash tools/ios/store.sh "$ID" "$RUNNER_TEMP/maestro/bin/maestro" results store
+          else bash tools/ios/journeys.sh "$ID" "$RUNNER_TEMP/maestro/bin/maestro" results; fi
       - name: Report
         if: always()
-        run: node tools/ios/report.mjs results report
+        run: |
+          node tools/ios/report.mjs results report
+          if [ "$STORE" = true ] && ls store/*.jpg > /dev/null; then rm -f report/*.jpg; cp store/*.jpg report/; fi
       - name: Stop the server
         if: always()
         run: bash tools/ios/backend.sh stop

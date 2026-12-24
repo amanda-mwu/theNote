@@ -1,0 +1,73 @@
+# The six pictures of docs/STORE_LISTING.md on an iPhone, and the icon on the home screen. Played by tools/ios/store.sh with freshly seeded people.
+appId: ${APP_ID}
+name: store
+---
+- launchApp: { clearState: true, clearKeychain: true }
+- extendedWaitUntil: { visible: "I have an account", timeout: 120000 }
+- tapOn: "I have an account"
+- tapOn: { text: "Email", index: 1 }
+- inputText: "theo@example.com"
+- tapOn: "Email me a code"
+- extendedWaitUntil: { visible: "Check your email", timeout: 20000 }
+- runScript: { file: ../helpers/code.js, env: { EMAIL: "theo@example.com" } }
+- tapOn: "Code from the email, 8 digits"
+- inputText: ${output.code}
+- extendedWaitUntil: { visible: "Good (morning|afternoon|evening), Theo", timeout: 30000 }
+- extendedWaitUntil: { visible: "A note from Mina.*Sealed", timeout: 30000 }
+- tapOn: { text: "Dismiss", optional: true }
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: { path: "shots/store-1-mailbox" }
+- tapOn: "Write"
+- tapOn: "Who is it for\\?, Choose"
+- tapOn: "Mina"
+- extendedWaitUntil: { visible: "For Mina, Change", timeout: 10000 }
+- tapOn: "Your note.*"
+- inputText: "There is soup in the fridge, and your scarf is by the door. Take your time today."
+- hideKeyboard: { optional: true }
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: { path: "shots/store-2-write" }
+- tapOn: "Close"
+- extendedWaitUntil: { visible: "Good (morning|afternoon|evening), Theo", timeout: 10000 }
+- tapOn: "A note from Mina.*Sealed"
+- extendedWaitUntil: { visible: "Note from Mina\\. Sealed\\.", timeout: 10000 }
+- tapOn: "Note from Mina\\. Sealed\\."
+- extendedWaitUntil: { visible: ".*first train ride.*", timeout: 15000 }
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: { path: "shots/store-3-letter" }
+- tapOn: "Back"
+- tapOn: "A question from Mina.*"
+- extendedWaitUntil: { visible: "Walk to the lake.*", timeout: 15000 }
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: { path: "shots/store-4-question" }
+- launchApp: { clearState: true, clearKeychain: true }
+- extendedWaitUntil: { visible: "I have an account", timeout: 60000 }
+- tapOn: "I have an account"
+- tapOn: { text: "Email", index: 1 }
+- inputText: "mina@example.com"
+- tapOn: "Email me a code"
+- extendedWaitUntil: { visible: "Check your email", timeout: 20000 }
+- runScript: { file: ../helpers/code.js, env: { EMAIL: "mina@example.com" } }
+- tapOn: "Code from the email, 8 digits"
+- inputText: ${output.code}
+- extendedWaitUntil: { visible: "Good (morning|afternoon|evening), Mina", timeout: 30000 }
+- tapOn: "People"
+- extendedWaitUntil: { visible: "Your people", timeout: 10000 }
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: { path: "shots/store-6-people" }
+- tapOn: "Home"
+- tapOn: "Settings"
+- tapOn: "Appearance.*"
+- tapOn: "Dark"
+- waitForAnimationToEnd: { timeout: 2000 }
+- tapOn: "Back"
+- tapOn: "Back"
+- tapOn: "Stamp book"
+- extendedWaitUntil: { visible: "\\d+ giving days? so far", timeout: 10000 }
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: { path: "shots/store-5-stamps" }
+- pressKey: Home
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: { path: "shots/store-7-home" }
+- swipe: { direction: LEFT }
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: { path: "shots/store-8-home" }
