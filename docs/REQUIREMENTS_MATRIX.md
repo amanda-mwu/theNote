@@ -15,6 +15,8 @@ and brought up to date the same day, last on `d642cc3` (later: only the rows nam
 Seven rows were changed after that by the project itself. I checked them on `1a858ce` against their pictures and logs: five stand, "app switcher" and
 "external keyboard" went back to open. No tests were run again for this.
 
+**2026-12-24:** the project itself brought 12 requirements up to date, marked **[project]**. The auditor has not checked those.
+
 What I ran: the app tests (576 passed, 0 skipped, no server); `npm audit` on `a97e699`, the libraries are the same. "Pictures of the running app"
 are those of the gallery, taken shortly before this commit; I looked at 32 of 118.
 What I didn't run, with the results the project gives: typecheck and lint (clean), live tests (16 of 16), database tests (215 of 215), script tests
@@ -26,31 +28,28 @@ Paths without a folder are in `src/`; `db/`, `data/`, `screens/`, `domain/` foll
 
 ## Open items
 
-All 32 rows that are not Verified; 4 of them are left out on purpose. The number is the section below, where the evidence stands. "Us" means engineering
+All 29 rows that are not Verified; 4 of them are left out on purpose. The number is the section below, where the evidence stands. "Us" means engineering
 work that needs nobody else. Pilot: two invited adults with Android phones and a computer at home.
 
 | Requirement | Status | Depends on | Private pilot | Public release | Owner decides |
 |---|---|---|---|---|---|
 | Android adaptive and one-colour icon (7) | Built, not verified | Us: a picture with themed icons on | Small | Looks only | – |
 | Brand mark (7) | Built, not verified | Us: a picture of the opening page | None | Looks only | – |
-| Privacy policy before joining (10) | Built, not verified | Us: tap the links in a pilot build | Two adults should be able to read it | Blocks: needs hosted pages | – |
-| Privacy policy, terms, guidelines (24) | Built, not verified | Us: the same check | As above | Blocks: needs hosted pages | – |
-| Invitation link (11) | Partial | Us: the web page, tested locally. Then a domain | None: the code is enough | Harder to invite people | Domain, later |
+| Privacy policy, terms, guidelines (24) | Built, not verified | The owner's facts and a lawyer. The pages open in the pilot app [project] | Two adults can read them | Blocks: needs hosted pages | – |
+| Invitation link (11) | Partial | A domain. The web page is built [project] | None: the code is enough | Harder to invite people | Domain, later |
 | Favourite (17) | Built, not verified | Us: a check with motion on | None | Feel only | – |
 | Button feedback (17) | Built, not verified | Us: a check with motion on | None | Feel only | – |
 | Loading (17) | Built, not verified | Us: a check with motion on | None | Feel only | – |
-| External keyboard (25) | Built, not verified | Us: one letter written and opened by keys | None | Accessibility | – |
-| Letter hidden in the app switcher (21) | Partial | Us: older Android and iPhone tried. Then a choice | Someone holding the unlocked phone can see the open letter | The same | Accept, or block it and screenshots too? |
-| Every primary screen (26) | Partial | Us: pictures of the rare pages | None | Faults there may go unseen | – |
-| CI: install, types, lint, tests, config, bundles, database, secret scan (28) | Built, not verified | Us: look at a finished run | None | Faults could slip in | – |
+| External keyboard (25) | Built, not verified | Us: a letter typed, sent and opened by keys; the way there works [project] | None | Accessibility | – |
+| Letter hidden in the app switcher (21) | Partial | Older Android and iPhone tried. Then a choice | Someone holding the unlocked phone can see the open letter | The same | Accept, or block it and screenshots too? |
 | Costs for 100 to 100,000 people, all items (31) | Built, not verified | Us: prices checked at the source | None: $0 at home | Budget | Any paid plan |
-| Recovery when the mailbox is lost (10) | Partial | Us: what is safe without a person. Then a rule for support | None at home: the codes stay on the computer | People could lose their letters | How support checks who is asking |
-| iPhone (25) | Built, not verified | Us: a simulator with a test server. Then a real iPhone | iPhones can't take part | Blocks iPhone | Mac minutes on GitHub; Apple account |
-| iPhone pictures (30) | Partial | Us, once the simulator has letters | None | Blocks the App Store | – |
+| Recovery when the mailbox is lost (10) | Partial | A rule for support, for people without a recovery code [project] | None at home: the codes stay on the computer | People without a code could lose their letters | How support checks who is asking |
+| iPhone (25) | Built, not verified | A real iPhone. The simulator with a test server is done [project] | iPhones can't take part | Blocks iPhone | Mac minutes on GitHub; Apple account |
+| iPhone pictures (30) | Partial | Us: the simulator has letters now; pictures in the store's size are to be taken | None | Blocks the App Store | – |
 | iPhone icons (7) | Built, not verified | Us: the simulator's home screen | None | Looks only | – |
 | Order of focus, listening to it (25) | Built, not verified | A person who listens to TalkBack; VoiceOver needs an iPhone | Only for people who use one | Accessibility | Who listens |
 | Slower phones (17) | Built, not verified | A real, older phone | The two phones will show it | Feel on cheap phones | – |
-| Encryption on the way (21) | Blocked externally | Us for the pilot. For the release a hosted server | Letters cross the Wi-Fi readable until it is done | Blocks | When to open a hosted server |
+| Encryption on the way (21) | Blocked externally | A hosted server | None: the pilot is encrypted since the third round [project] | Blocks | When to open a hosted server |
 | Signed bundle (30) | Blocked externally | Expo and Google accounts | None: the pilot app has its own key | Blocks Google Play | Accounts, final app id |
 | Signed iPhone build, TestFlight (30) | Blocked externally | Apple developer account, paid | No iPhone in the pilot | Blocks iPhone | Account, yearly fee |
 | Official rules checked (22) | Built, not verified | A lawyer | None: invited adults only | Blocks | Lawyer |
@@ -119,10 +118,10 @@ work that needs nobody else. Pilot: two invited adults with Android phones and a
 | Create account, sign in, code, stay signed in | Verified | [record] journey 01; [run] `data/device.test.ts:231-314`, `runtime.test.ts:20-49` | |
 | Never tells whether an address has an account | Verified | [record] `data/live.test.ts:292` | The sign-in service itself can be probed (SECURITY, finding 7) |
 | Account recovery with a code | Verified | [run] a new sign-in brings everything back, `data/sync.test.ts:16` | |
-| Recovery when the mailbox is lost | Partial | The address can be changed in time, with a code from both mailboxes: `app/settings/email.tsx`; [run] `screens/settings/email.test.tsx:29-69`, `data/device.test.ts:322`; [record] `data/live.test.ts:436` | Once the mailbox is lost, only a person can help. How that person checks who is asking is for the owner to decide |
+| Recovery when the mailbox is lost | Partial | The address can be changed in time, with a code from both mailboxes: `app/settings/email.tsx`; [run] `screens/settings/email.test.tsx:29-69`, `data/device.test.ts:322`; [record] `data/live.test.ts:436`. [project] A recovery code works from 7 days after it was made: `db/recovery.test.mjs` | Whoever has neither mailbox nor code needs a person. How that person checks who is asking is for the owner to decide |
 | Sign out | Verified | [run] `data/runtime.test.ts:121-156` | |
 | Terms, also after a change | Verified | [record] `data/live.test.ts:321`; `app/(start)/terms.tsx`; `screens/shared/doors.test.tsx` | |
-| Privacy policy before joining | Built, not verified | `app/(start)/profile.tsx:137-145`: the links are always there | They open only when the build has a website address. The pilot serves the pages itself. A tap in Help opened the browser, but the picture shows the browser's own welcome page, not the policy |
+| Privacy policy before joining | Verified | `app/(start)/profile.tsx:137-145`: the links are always there; [project] tapped in the pilot app on Android 16, terms, guidelines and policy each open | They open only when the build has a website address. The pilot serves the pages itself |
 | Neutral age question before the address | Verified | [run] `screens/start/age.test.tsx:19-39`; [record] journey 01 | |
 | No notification or contacts request | Verified | [record] journeys 01, 07; permission list in QA_RESULTS | |
 | Name, avatar, favourite paper | Verified | [record] journey 01; `profile.tsx:118-134` | |
@@ -138,7 +137,7 @@ work that needs nobody else. Pilot: two invited adults with Android phones and a
 | Exact lookup, adults only | Verified | [record] `db/people.test.mjs:14,63`; DECISIONS 7 | |
 | No directory, no enumeration, limits | Verified | [record] `db/people.test.mjs:14,63,118`, `promise.test.mjs:199` | |
 | One-time invitation code | Verified | [record] `db/people.test.mjs:83`, `concurrency.test.mjs:84` | |
-| Invitation link | Partial | [record] journey 06; [run] the shared text begins with the code and works without the link, `screens/people/together.test.tsx:37-51`; DECISIONS 24 | Only `thenote://`. A web link needs a domain; the page for it can be built now |
+| Invitation link | Partial | [record] journey 06; [run] the shared text begins with the code and works without the link, `screens/people/together.test.tsx:37-51`; DECISIONS 24 | Only `thenote://`. [project] The page for a web link is built, `site/invite.html`; it needs a domain |
 | QR code (first brief) | Verified | [run] read back from what is drawn, without the library that made it, `screens/people/qr.test.tsx:71` | No real camera has scanned it |
 | Both accept | Verified | [record] `db/people.test.mjs:141`; journey 06 | |
 | Pending list, take back, decline | Verified | [record] `db/people.test.mjs:49,74` | |
@@ -265,11 +264,11 @@ work that needs nobody else. Pilot: two invited adults with Android phones and a
 |---|---|---|---|
 | Envelope opening and letter reveal | Verified | [run] `screens/letters/opening.test.tsx:63-131`; `ui/components/EnvelopeOpening.tsx`, 2.36 s in all | How smooth it is was not measured |
 | Folding, seal, stamp | Verified | [run] `screens/letters/sealing.test.tsx:86-126`; 3 s in all | How smooth it is was not measured |
-| Favourite | Built, not verified | `Celebrate.tsx:85`; [run] outline or solid, `screens/shared/controls.test.tsx:86` | The movement has no test and no record |
+| Favourite | Built, not verified | `Celebrate.tsx:85`; [run] outline or solid, `screens/shared/controls.test.tsx:86`; [project] the movement, `screens/shared/motion.test.tsx` | Nobody has judged its smoothness on a real phone |
 | Collectible | Verified | [run] `screens/settings/switches.test.tsx:134-141`; `Celebrate.tsx` | |
 | Archive transition | Verified | [run] `screens/letters/letter.test.tsx:89`; [record] journey 08; `ui/components/PutAway.tsx` | The movement itself was read, not looked at |
-| Button feedback | Built, not verified | Colour change in `Button.tsx:52`, slight shrink of cards in `LetterCard.tsx` | No test, no record |
-| Loading | Built, not verified | `States.tsx:67`; [run] says "Loading" once, `screens/shared/controls.test.tsx:125` | The movement has no test and no record |
+| Button feedback | Built, not verified | Colour change in `Button.tsx:52`, slight shrink of cards in `LetterCard.tsx`; [project] the movement, `screens/shared/motion.test.tsx` | Nobody has judged its smoothness on a real phone |
+| Loading | Built, not verified | `States.tsx:67`; [run] says "Loading" once, `screens/shared/controls.test.tsx:125`; [project] the movement, `screens/shared/motion.test.tsx` | Nobody has judged its smoothness on a real phone |
 | 200 to 550 ms, skippable | Verified | As decided (DECISIONS 32): the opening takes 2.4 s, the sealing 3. [run] one tap ends them within 550 ms: `opening.test.tsx:110`, `sealing.test.tsx:103` | Petals drift for 1.1 s |
 | Reduced motion, animations off, vibration off | Verified | [run] `screens/settings/switches.test.tsx:114,124`, `opening.test.tsx:123` | |
 | Interrupted | Verified | [run] `opening.test.tsx:91-110`, `sealing.test.tsx:116`, `choices.test.tsx:51`; [record] app left while a letter opens, `.maestro/extra/disturbed.yaml` | |
@@ -322,7 +321,7 @@ work that needs nobody else. Pilot: two invited adults with Android phones and a
 | Session expiry and revocation | Verified | [record] `data/live.test.ts:307`, `db/access.test.mjs:104-129` | |
 | Safe recovery | Verified | [record] `db/security.test.mjs:49-198` | See "mailbox is lost" in 10 |
 | Input checks, limits | Verified | [record] `db/letters.test.mjs:28-46,196`, `concurrency.test.mjs:92` | |
-| Encryption on the way | Blocked externally | Production refuses plain http: [run] `device.test.ts:414` | Hosted server |
+| Encryption on the way | Blocked externally | Production refuses plain http: [run] `device.test.ts:414`. [project] The pilot speaks TLS 1.2 or newer only, with its own authority: [QA_RESULTS.md](QA_RESULTS.md) | Hosted server |
 | Errors and logs without private text | Verified | [run] `device.test.ts:499`; [record] phone log read | |
 | Dependency review | Verified | [run] `npm audit --omit=dev --audit-level=critical` passes: 24 entries, 2 high, none critical; the same in CI. Reviewed in SECURITY, "Libraries" | High ones don't stop CI |
 | Export | Verified | [record] `data/live.test.ts:495`, `db/safety.test.mjs:275` | |
@@ -406,17 +405,17 @@ work that needs nobody else. Pilot: two invited adults with Android phones and a
 | Strong contrast on every paper | Verified | [run] `domain/contrast.test.ts:27-66` | |
 | Not by colour alone | Verified | [run] `screens/shared/controls.test.tsx:82` | |
 | Errors read out | Verified | [run] `screens/shared/controls.test.tsx:103`, `screens/letters/sending.test.tsx:48` | Nobody has listened to it |
-| External keyboard | Built, not verified | Focus ring in `Tap.tsx`; [run] looked at pictures: Tab marks "Questions" in the bar clearly, Enter opens it | Only the bar was tried. Nobody has opened a letter, written, sent or closed a dialog with keys alone |
+| External keyboard | Built, not verified | Focus ring in `Tap.tsx`; [run] looked at pictures: Tab marks "Questions" in the bar clearly, Enter opens it; [project] person, idea, envelope and dialogs by keys alone, Escape repaired (`plugins/escape-closes-dialogs.js`) | A letter typed, sent and opened by keys alone |
 | Slow connection | Verified | [record] journey 02 at EDGE speed; [run] `data/runtime.test.ts:135` | |
 | Long names, long notes | Verified | [record] looked at: a name of 40, a note of 1,500 characters, also at 200% text | |
-| iPhone | Built, not verified | `.github/workflows/ios.yml`, `.maestro/ios/first-pages.yaml`; [record] on `23e6289` it compiled, opened in the simulator, was tapped through to the email page and opened again after closing | Nothing behind the sign-in was ever used on iOS |
+| iPhone | Built, not verified | `.github/workflows/ios.yml`, `.maestro/ios`; [project] nine journeys with a server and the check of the files passed in the simulator on `8c8aa07` | A real iPhone |
 
 ## 26. Visual review
 
 | Requirement | Status | Evidence | What is missing |
 |---|---|---|---|
 | Running app looked at, one refinement round | Verified | [record] `AGENT_REVIEWS.md`, "Visual refinement" | |
-| Every primary screen | Partial | [record] `docs/gallery`: 59 screens, light and dark, taken on the final build; [run] looked at 32 of the 118 pictures, in the set before | Not in it: a paused account, missing permission, terms, writing in practice, a refused letter |
+| Every primary screen | Verified | [project] `docs/gallery`: 69 screens, light and dark, now also the rare ones; [run] looked at 32 of the 118 pictures of an earlier set | |
 | Dead links, idle controls | Verified | [run] read: every row in settings and help leads somewhere or says why not | |
 
 ## 27. Required tests
@@ -451,7 +450,7 @@ work that needs nobody else. Pilot: two invited adults with Android phones and a
 |---|---|---|---|
 | Independent code clean-up | Verified | [record] `AGENT_REVIEWS.md`, typecheck, lint; [run] app tests pass after it | |
 | One source for limits, colours, errors, routes | Verified | [record] `db/parity.test.mjs`; `domain/`, `ui/theme/`, `ui/routes.ts` | |
-| CI: install, types, lint, tests, config, bundles, database, secret scan | Built, not verified | `.github/workflows/ci.yml`; since the first audit also script tests, the pilot server, known weaknesses, and live tests that may not skip | I couldn't look at the runs from here |
+| CI: install, types, lint, tests, config, bundles, database, secret scan | Verified | `.github/workflows/ci.yml`; since the first audit also script tests, the pilot server, known weaknesses, and live tests that may not skip | [project] green on `8c8aa07`: [CI](https://github.com/amanda-mwu/theNote/actions/runs/51562459248), [secrets](https://github.com/amanda-mwu/theNote/actions/runs/51562459325) |
 
 ## 30. Release
 
@@ -463,7 +462,7 @@ work that needs nobody else. Pilot: two invited adults with Android phones and a
 | Signed bundle | Blocked externally | `RELEASE.md` | Expo and Google accounts |
 | iPhone simulator build | Verified | [record] GitHub's run on `23e6289`: compiled unsigned, opened in the simulator of a Mac with an Apple chip | Failed on the Intel Mac while installing libraries |
 | Signed iPhone build, TestFlight | Blocked externally | `RELEASE.md:24-31` | Apple developer account |
-| iPhone pictures | Partial | `STORE_LISTING.md` | The simulator could take them, but the one on GitHub has no server with letters. Needs a Mac or the hosted server |
+| iPhone pictures | Partial | `STORE_LISTING.md` | [project] The simulator on GitHub has letters now; the pictures in the store's size are still to be taken |
 | Texts, keywords, release notes, walkthrough, privacy and rating drafts | Built, not verified | `STORE_LISTING.md` | |
 | Android pictures from the real app | Verified | [run] six files in `assets/store/android`, made by `.maestro/extra/store*.yaml` | Taken before the last changes to the screens; take them again |
 | Six public pages | Partial | `site/`: privacy, terms, guidelines, support, delete-account, child-safety | 11 kinds of facts only the owner has (`site/README.md`), a lawyer, a host |

@@ -22,8 +22,8 @@ Needed for every `eas-cli` command below. Not run yet.
 - Internal test: upload the bundle to Internal testing, add testers by email, share the opt-in link.
 
 ## iPhone
-- Without an Apple account: `.github/workflows/ios.yml` builds the app for the simulator and plays the main journeys. It is started by hand,
-  because it uses up Mac minutes. It does not show that the app can be installed on an iPhone.
+- Without an Apple account: `.github/workflows/ios.yml` builds the app for the simulator and plays the main journeys. It runs with a push while the
+  repository is public, where it costs nothing; while it is private it does not run at all. It does not show that the app can be installed on an iPhone.
 - A build for a real iPhone needs macOS or EAS, and signing. From Windows: `npx eas-cli build --profile development --platform ios` (simulator) or `production` (signed, needs an
   Apple Developer membership).
 - Requirements: Xcode 26 and iOS 26 SDK, age rating questions, App Privacy, export compliance.

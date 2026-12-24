@@ -1,6 +1,6 @@
 # Test results
 
-2026-12-23, on the app and server code of `286e905`; later commits only change the iPhone check and documents. Local server only, no real people.
+2026-12-24, on the app and server code of `8c8aa07`, unless a row names another commit; later commits only change documents. Local server only, no real people.
 How to repeat each check: [TESTING.md](TESTING.md). GitHub repeats the automated ones, also the live tests, when code is pushed:
 <https://github.com/amanda-mwu/theNote/actions>.
 
@@ -8,18 +8,19 @@ How to repeat each check: [TESTING.md](TESTING.md). GitHub repeats the automated
 
 | Check | Passed | Failed | Skipped |
 |---|---|---|---|
-| App tests: rules, storage, sync, outbox, search, screens | 576 | 0 | 0 |
-| App against the real local server | 16 | 0 | 0 |
-| Database: access, functions, concurrency, retention, attacks | 215 | 0 | 0 |
-| Backup and restore scripts | 12 | 0 | 0 |
+| App tests: rules, storage, sync, outbox, search, screens | 823 | 0 | 0 |
+| App against the real local server (locally on `d4e930d`, one small step earlier; at GitHub on `8c8aa07`) | 17 | 0 | 0 |
+| Database: access, functions, concurrency, retention, attacks (locally on `221092b`, no server change since; at GitHub on `8c8aa07`) | 271, three full runs | 0 | 0 |
+| Scripts: backup, restore, pilot, workflows | 39 | 0 | 0 |
 | Types, lint, database lint | clean | – | – |
 | Expo configuration check | 20 | 0 | 0 |
-| Secret scan of the history | no finding | – | – |
+| Secret scan of the whole history, all branches | no finding | – | – |
 
-One full run of the app tests on this day had a single failure whose name was not recorded. More than 20 full runs since were clean.
+One full run of the app tests on 2026-12-23 had a single failure whose name was not recorded. It has not been seen again.
+One database test failed once on 2026-12-24: it counted rows that other tests were writing at the same time. It now counts only its own, and still notices a deliberate trace.
 
 ## On a phone
-Virtual Pixel 7, Android 16 (API 36), release build (SHA-256 `e5eee821…d75311`). **No physical phone has been used.**
+Virtual Pixel 7, Android 16 (API 36), release build of `d4e930d` (SHA-256 `5fe13d84…26565b`), one small step before the final code. GitHub played all ten on the final code, see below. **No physical phone has been used.**
 
 | Journey | Result |
 |---|---|
@@ -31,18 +32,26 @@ Virtual Pixel 7, Android 16 (API 36), release build (SHA-256 `e5eee821…d75311`
 | 06 Invitation link, request, accept, block; the blocked person sees no sign of it | Passed |
 | 07 Reminder asks for permission only when turned on, and is scheduled | Passed |
 | 08 Open, favourite, put away, find by a word; the same on an empty phone; the earned stamp is in the book | Passed |
-| 09 Keep a question for later, answer it offline, the asker reads the answer | Passed |
+| 09 Keep a question for later, answer it offline, the asker reads the answer | Not repeated here, the computer ran short of memory. Passed on `0a7f319`, and at GitHub on the final code |
 | 10 Parent gives test permission, the child joins with the code, writes with the parent, permission is taken back | Passed |
 | CAPTCHA with Cloudflare's test key (separate, earlier build) | Passed |
 
 | Look | Result |
 |---|---|
-| 59 screens in light and dark | [Gallery](gallery/index.html) |
+| 69 screens in light and dark | [Gallery](gallery/index.html) |
 | Tablet upright and sideways, phone sideways, small phone, 200% text; longest name, longest note | Readable, nothing cut off |
 | Phone turned, or app left, while a letter opens | The letter is there afterwards |
-| Start-up picture, light and dark; Tab and Enter on a keyboard | Fine |
+| Start-up picture, light and dark | Fine |
+| External keyboard alone (Android 16): choose a person and an idea, reach the envelope, read the letter once more, open and leave the send dialog | Works, focus comes back to the button. Escape in a dialog left its button dead: fixed and tried again. Not typed letter by letter, not sent by key |
 | App switcher (Android 16) | Blank once the app was left; shows an open letter to whoever goes there straight from it |
-| Letters in the app's files, phone log | No letter text, name or address; checked on an earlier build (`5b7f4f4`) |
+| Letters in the app's files, phone log | No letter text, name, address or token: Android 7 on `221092b`, Android 16 on `0a7f319`. A planted file was found each time |
+| Links to a page that does not exist, Help from a closed app, the tap after a double tap on "Sign out" | Fine on Android 7 (`221092b`) and 16 (`86ce3b3`); 0 of 3 taps lost |
+
+| Other Android versions | Result |
+|---|---|
+| Android 7 (API 24) | 02 passed on `d4e930d`, 09 on `221092b`; the pilot app of the final code: account made and deleted. The six main journeys on an older build |
+| Android 11 (API 30) | The six main journeys passed on an older build (`c95c63d`) |
+| Android 14 (API 34), at GitHub | All 10 journeys passed on `8c8aa07` ([run 51562459089](https://github.com/amanda-mwu/theNote/actions/runs/51562459089)) |
 
 ## Archive speed on the phone
 The real app with its **encrypted** database on the virtual Pixel 7 (Android 16, 3 GB of memory, drawing without a graphics card), the server on the same computer.
@@ -71,8 +80,10 @@ On this computer (Intel i5-14400F, Windows 11, Node 24, SQLite without encryptio
 | Check | Result |
 |---|---|
 | Unsigned release build for the simulator, on GitHub's Macs | Builds; app has its privacy manifest and code |
-| Install, open, still running after 25 s in the simulator | Passed on `23e6289` |
-| Tap from the welcome pages through the birth date to the email page; closed and opened again | Passed on `23e6289`, Mac with an Apple chip. There is no server in this run, so nothing behind the sign-in has ever been used on iOS. The Intel Mac failed while installing libraries, before our code |
+| Nine journeys with a server and a second person, on `8c8aa07` ([run 51562459058](https://github.com/amanda-mwu/theNote/actions/runs/51562459058)): account, invitation code, note, reading, question and answer, archive and search, stamp book, writing offline, another person on the same phone | Passed on a virtual iPhone 17 Pro, iOS 26.4, Mac with an Apple chip |
+| Files on the phone, after the first person and after the second | The database cannot be opened without its key; no reply, address, token or cookie in any file |
+| Four old cache files planted, app started | Deleted. Nobody has shown that they would stay without our code; without it, though, new replies did stay (`02cfac9`) |
+| Names of the controls for a screen reader on three pages | Present, in a sensible order. Nobody has listened to VoiceOver |
 | Signed build, real iPhone, VoiceOver | Not run: needs an Apple developer account |
 
 ## Pilot, backup, store
@@ -80,6 +91,9 @@ On this computer (Intel i5-14400F, Windows 11, Node 24, SQLite without encryptio
 |---|---|
 | Pilot server: start, safety checks, two made-up people write to each other, stop | Passed |
 | Pilot app: built for the address in the Wi-Fi, signed with its own key; key survives `erase` | Passed |
+| Terms, guidelines and privacy page, tapped before joining in the pilot app of the final code (Android 16) | Each opens; what only the owner can fill in is marked |
+| The pilot app on a virtual phone, over the encrypted Wi-Fi address: invitation, code, account, deletion | Passed on Android 7 (final code) and 16 (`99ffc25`) |
+| An app made for another server, led to this one | Refused the certificate and sent nothing (Android 16) |
 | Backup, server erased, restored from the folder alone, everything compared | Passed; 17 of 17 deliberate faults noticed |
 | Android App Bundle, the format Google Play takes, test variant | Builds (earlier commit) |
 | Production build without real values | Refused, as intended |
@@ -87,7 +101,7 @@ On this computer (Intel i5-14400F, Windows 11, Node 24, SQLite without encryptio
 ## Not executed
 | What | Why |
 |---|---|
-| A physical phone, older Android versions | None connected |
+| A physical phone | None connected |
 | Hosted server, real email delivery, a backup of the hosted server | No hosted project yet |
 | Real CAPTCHA key, consent provider, store age signals | Need the owner's accounts |
 | Listening to TalkBack and VoiceOver | Needs a person; labels, order and announcements are covered by tests |

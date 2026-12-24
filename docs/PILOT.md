@@ -5,7 +5,7 @@ For two people on different networks there is a plan with a hosted server: [PRIV
 
 ## Before you start
 - A Windows computer with [Docker Desktop](https://www.docker.com/products/docker-desktop), [Node.js 24](https://nodejs.org) and [Git](https://git-scm.com).
-- One or two Android phones (Android 7 or newer) in the **same Wi-Fi** as the computer. There is no iPhone version to install yet.
+- One or two Android phones (Android 7 or newer, 64-bit; a few old or very cheap ones are not and refuse the app) in the **same Wi-Fi** as the computer. There is no iPhone version to install yet.
 - The project's folder inside your own user folder (`C:\Users\<you>\…`), where other accounts of this computer can't look.
 - Read this together first: **whoever runs the computer can read the letters and the sign-in codes of both of you**, and so could sign in as the other. So can
   anybody who uses the same Windows account, an administrator of the computer, and whoever gets hold of the disk (unless it is encrypted with BitLocker) or of

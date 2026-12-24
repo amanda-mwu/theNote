@@ -42,3 +42,5 @@
 | 38 | Backups are encrypted, kept 7 days in both places, and run daily through Windows once the owner switches it on | Longer would break the promise that deleted letters leave the backups after 7 days |
 | 39 | The pilot has its own certificate authority, which only the test app trusts | A home address can't get a public certificate; switching the check off was never an option |
 | 40 | Used sign-in tokens stay 90 days | They reveal a copied sign-in. Costs about 27 KB a person for each hour of daily use |
+| 41 | The owner made the repository public for the tests around 2026-12-24; it goes back to private when they are done | Standard machines at GitHub, also Macs, are free for public repositories. The history and everything published was searched for secrets and personal data. Once it is private again, no old iPhone run may be started with "Re-run": it may still count as public and use a paid Mac |
+| 42 | Signing out takes the session off the phone first and tells the server afterwards | The library's own way waits for the network, up to half a minute, and then ends whatever session is there by then |

@@ -2,8 +2,8 @@
 
 Checkpoint for resuming work. Update it with every milestone.
 
-**State:** the app is built, reviewed and tested on a local server and a virtual Android phone, and opens in Apple's iPhone simulator. A pilot for two
-people in one home is ready ([PILOT.md](PILOT.md)). It is not hosted and not published. The code this describes is the latest commit on `main`.
+**State:** the app is built, reviewed and tested on a local server, a virtual Android phone and Apple's iPhone simulator. A pilot for two
+people in one home is ready ([PILOT.md](PILOT.md)). It is not hosted and not published. The app code this describes is `8c8aa07`; later commits change documents only.
 **Next action:** the owner's steps below. Results of every check are in [QA_RESULTS.md](QA_RESULTS.md).
 
 | Phase | State |
@@ -12,8 +12,8 @@ people in one home is ready ([PILOT.md](PILOT.md)). It is not hosted and not pub
 | Database, security rules, server functions | done on the local server |
 | Design system, artwork, screens, offline storage and sync | done |
 | Security reviews, independent behaviour review, code cleanup, visual refinement | done three times, see [AGENT_REVIEWS.md](AGENT_REVIEWS.md) |
-| Android test build and phone journeys | done on a virtual phone; repeated by GitHub on another Android version while the repository is public |
-| iPhone: compiles unsigned, opens in the simulator, journeys with a server | [QA_RESULTS.md](QA_RESULTS.md) says how far |
+| Android test build and phone journeys | done on a virtual phone; repeated by GitHub on Android 14, see [QA_RESULTS.md](QA_RESULTS.md) |
+| iPhone: compiles unsigned, journeys with a server in the simulator, nothing readable left in its files | done in the simulator, see [QA_RESULTS.md](QA_RESULTS.md) |
 | iPhone: a real phone, TestFlight | waits for an Apple account |
 | Backup and restore | encrypted, daily if switched on, seven days, a second place if chosen ([RECOVERY.md](RECOVERY.md)); practised with made-up data; hosted: not yet |
 | Lost mailbox | recovery code, works from 7 days after it was made |

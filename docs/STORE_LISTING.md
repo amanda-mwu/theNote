@@ -100,8 +100,8 @@ Made-up people and letters only.
 | 6 | People and safety options | Only people you know |
 
 The Android pictures are in `assets/store/android` (1080 × 2160, taken on a virtual phone with `.maestro/extra/store.yaml` and `store-mina.yaml`).
-**The iPhone pictures are missing.** Apple accepts them from the simulator, but the free one on GitHub has no server with letters to show. Take them on
-a Mac, or once the hosted server exists.
+**The iPhone pictures are missing.** Apple accepts them from the simulator. The one on GitHub has a server with letters now (`tools/ios`), but
+it runs only while the repository is public, and the pictures would have to be taken in the store's sizes.
 
 Confirm sizes in each console. Google Play also asks for a feature graphic: an envelope on ivory with the name.
 

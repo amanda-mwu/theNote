@@ -14,7 +14,7 @@ This is the only list. Other documents point here.
 | A written security program with a named coordinator | Every release |
 | Store age signals tested with real App Store and Google Play accounts. Built, but only tried with made-up signals | **Any US production release**: Texas now, California from 2027-01-01 |
 | A lawyer's view on teens in Tennessee, Nebraska and Virginia ([CHILD_SAFETY.md](CHILD_SAFETY.md)) | US release to people under 18 |
-| A signed iPhone build on a real iPhone. So far the app ran only in Apple's simulator, up to the email page | iPhone release |
+| A signed iPhone build on a real iPhone. So far the app ran only in Apple's simulator, there with a server ([QA_RESULTS.md](QA_RESULTS.md)) | iPhone release |
 | Any real phone at all: feel of the animations, vibration, TalkBack and VoiceOver by ear, battery | Every release |
 | A backup of the hosted server, restored once | Every release |
 | A parental consent provider, and a lawyer's approval of the notice to parents. The server refuses test consent in production | Age 12 only, which stays closed until then |
@@ -37,6 +37,7 @@ This is the only list. Other documents point here.
 - **An app that is too old** still shows its letters, but sends and fetches nothing until it is updated.
 - **Unsent drafts are lost** when the account is signed out from another device, because the phone's copy is erased.
 - **The word filter for names knows English only.**
+- **The terms are enforced by the app, not by the server.** Somebody who calls the server directly could use an account without agreeing to new terms.
 - **No push notifications.** New letters appear when the app is opened. The only notification is the optional daily reminder.
 - **English only.**
 - **The browser preview is not a product**: its storage is not encrypted.
