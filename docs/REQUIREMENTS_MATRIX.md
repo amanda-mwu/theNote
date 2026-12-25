@@ -26,12 +26,12 @@ Paths without a folder are in `src/`; `db/`, `data/`, `screens/`, `domain/` foll
 
 ## Open items
 
-All 27 rows that are not Verified; 4 of them are left out on purpose. The number is the section below, where the evidence stands. "Us" means engineering
+All 26 rows that are not Verified; 4 of them are left out on purpose. The number is the section below, where the evidence stands. "Us" means engineering
 work that needs nobody else. Pilot: two invited adults with Android phones and a computer at home.
 
 | Requirement | Status | Depends on | Private pilot | Public release | Owner decides |
 |---|---|---|---|---|---|
-| Privacy policy, terms, guidelines (24) | Built, not verified | The owner's facts and a lawyer. In the pilot app the privacy policy was seen open; terms and guidelines were tapped, but no picture proves that they opened [project] | Two adults can read them | Blocks: needs hosted pages | – |
+| Privacy policy, terms, guidelines (24) | Built, not verified | The owner's facts and a lawyer. In the pilot app all three were seen open on Android 16 [project] | Two adults can read them | Blocks: needs hosted pages | – |
 | Invitation link (11) | Partial | A domain. The web page is built [project] | None: the code is enough | Harder to invite people | Domain, later |
 | Favourite (17) | Built, not verified | A real phone: the movement is seen on a virtual one [project] | None | Feel only | – |
 | Button feedback (17) | Built, not verified | A look at it on a phone; so far only a test covers the movement [project] | None | Feel only | – |
@@ -40,7 +40,6 @@ work that needs nobody else. Pilot: two invited adults with Android phones and a
 | Costs for 100 to 100,000 people, all items (31) | Built, not verified | Real use: how much people write is assumed. Prices were read at the source, what is required and what is only recommended stands apart [project] | None: $0 at home | Budget | Any paid plan |
 | Recovery when the mailbox is lost (10) | Partial | Nothing: the owner decided against recovery by hand (DECISIONS 37) [project] | None at home: the codes stay on the computer | Whoever has neither mailbox nor a working recovery code loses the account | – |
 | iPhone (25) | Built, not verified | A real iPhone. The simulator with a test server is done [project] | iPhones can't take part | Blocks iPhone | Mac minutes on GitHub; Apple account |
-| Android pictures (30) | Partial | Us: the six show earlier screens, one of them the stamp book. New ones: TODO-FINAL | None | Blocks Google Play | – |
 | iPhone icons (7) | Built, not verified | Us: the simulator's home screen | None | Looks only | – |
 | External keyboard (25) | Built, not verified | Us: writing, sealing, sending and opening a letter by keys alone was reported, but no record was kept; repeat it [project] | Only for people who use one | Accessibility | – |
 | Order of focus, listening to it (25) | Built, not verified | A person who listens to TalkBack; VoiceOver needs an iPhone | Only for people who use one | Accessibility | Who listens |
@@ -117,7 +116,7 @@ work that needs nobody else. Pilot: two invited adults with Android phones and a
 | Recovery when the mailbox is lost | Partial | The address can be changed in time, with a code from both mailboxes: `app/settings/email.tsx`; [run] `screens/settings/email.test.tsx:29-69`, `data/device.test.ts:323`; [record] `data/live.test.ts:447`. [project] A recovery code works from 7 days after it was made: `db/recovery.test.mjs` | Whoever has neither mailbox nor a working code can't get back in. Decided so by the owner: support gives no account back by hand (DECISIONS 37) |
 | Sign out | Verified | [run] `data/runtime.test.ts:121-156` | |
 | Terms, also after a change | Verified | [record] `data/live.test.ts:322`; `app/(start)/terms.tsx`; `screens/shared/doors.test.tsx` | |
-| Privacy policy before joining | Verified | `app/(start)/profile.tsx:138-146`: the links are always there; [project] the policy opened in the pilot app on Android 16; terms and guidelines were tapped, not proven to open | They open only when the build has a website address. The pilot serves the pages itself |
+| Privacy policy before joining | Verified | `app/(start)/profile.tsx:138-146`: the links are always there; [project] policy, terms and guidelines opened in the pilot app on Android 16 | They open only when the build has a website address. The pilot serves the pages itself |
 | Neutral age question before the address | Verified | [run] `screens/start/age.test.tsx:19-39`; [record] journey 01 | |
 | No notification or contacts request | Verified | [record] journeys 01, 07; permission list in QA_RESULTS | |
 | Name, avatar, favourite paper | Verified | [record] journey 01; `profile.tsx:119-135` | |
@@ -397,14 +396,14 @@ work that needs nobody else. Pilot: two invited adults with Android phones and a
 | External keyboard | Built, not verified | Focus ring in `Tap.tsx`; [run] looked at pictures: Tab marks "Questions" in the bar clearly, Enter opens it; [project] Escape repaired, `plugins/escape-closes-dialogs.js`, `tests/pilot/escape.test.ts` | No record was kept of a letter written, sealed, sent and opened by keys alone; repeat it |
 | Slow connection | Verified | [record] journey 02 at EDGE speed; [run] `data/runtime.test.ts:135` | |
 | Long names, long notes | Verified | [record] looked at: a name of 40, a note of 1,500 characters, also at 200% text | |
-| iPhone | Built, not verified | `.github/workflows/ios.yml`, `.maestro/ios`; [project] nine journeys with a server and the check of the files passed in the simulator on an earlier version (`5cef534`); on the final one: TODO-FINAL | A real iPhone |
+| iPhone | Built, not verified | `.github/workflows/ios.yml`, `.maestro/ios`; [project] nine journeys with a server and the check of the files passed in the simulator on the final app code (`926f14c`, run 51707913180) | A real iPhone |
 
 ## 26. Visual review
 
 | Requirement | Status | Evidence | What is missing |
 |---|---|---|---|
 | Running app looked at, one refinement round | Verified | [record] `AGENT_REVIEWS.md`, "Visual refinement" | |
-| Every primary screen | Verified | [project] `docs/gallery`, light and dark, also the rare ones; pictures of the final version: TODO-FINAL; [run] looked at 32 pictures of an earlier set | |
+| Every primary screen | Verified | [project] `docs/gallery`, light and dark, also the rare ones; 70 screens of the final app code (`926f14c`), all looked at; [run] looked at 32 pictures of an earlier set | |
 | Dead links, idle controls | Verified | [run] read: every row in settings and help leads somewhere or says why not | |
 
 ## 27. Required tests
@@ -453,7 +452,7 @@ work that needs nobody else. Pilot: two invited adults with Android phones and a
 | Signed iPhone build, TestFlight | Blocked externally | `RELEASE.md`, "iPhone" | Apple developer account |
 | iPhone pictures | Verified | [project] six in `assets/store/ios`, 1320 × 2868, taken in the simulator on 2026-12-24 (run 51702091715) and looked at: they show the present screens, the Archive as picture 5 | |
 | Texts, keywords, release notes, walkthrough, privacy and rating drafts | Built, not verified | `STORE_LISTING.md` | |
-| Android pictures from the real app | Partial | [run] six files in `assets/store/android`, made by `.maestro/extra/store*.yaml` | They show earlier screens, one of them the stamp book. The new set: TODO-FINAL |
+| Android pictures from the real app | Verified | [project] six files in `assets/store/android`, made by `.maestro/extra/store*.yaml` from the final app code (`926f14c`); all looked at | |
 | Six public pages | Partial | `site/`: privacy, terms, guidelines, support, delete-account, child-safety | 11 kinds of facts only the owner has (`site/README.md`), a lawyer, a host |
 
 ## 31 to 33. Costs, documents, progress

@@ -28,14 +28,14 @@ counted rows that other tests were writing; it now counts only its own.
 | Journeys 01 to 10 at GitHub, Android 14 (API 34) | All ten passed on `926f14c`, run 51707913104 |
 | Journeys on the virtual phone here, Android 16 | Journey 02 passed 10 of 10 times. The other nine passed with an earlier build (file checksum begins with `10276a67`) only |
 | Journeys on Android 7, 9 and 10 | Not run, and no longer possible: the app forbids screenshots there, and the test tool needs them |
-| Nine iPhone journeys and the check of the app's files, simulator at GitHub | On `926f14c`, run 51707913180: TODO-FINAL |
+| Nine iPhone journeys and the check of the app's files, simulator at GitHub | On `926f14c`, run 51707913180: all nine passed; the app's files hold nothing readable, also after a change of person (iPhone 17 Pro, iOS 26.4) |
 | App switcher on Android, open letter and recovery code | Blank in every kept picture seen; one gap while the finger is down on Android 10. Table below |
 | App switcher on the iPhone | The cover is built in and runs. A swipe in the simulator did not open the switcher; the picture iOS keeps: TODO-FINAL |
 | Next tap after a double tap, which was sometimes lost | Fixed: a dialog, sheet or message leaves only when no finger is on it, at most 700 ms later. Covered by app tests and journey 02 |
 | App ends at its start on Android 14 | Seen once in 80 starts of an earlier build, on a virtual phone. The cause, Android's sampled memory check, was on in 7 of 600 starts before the fix and in 0 of 600 after it. This counts the check, not crashes |
-| Every screen in light and dark ([gallery](gallery/index.html)) | TODO-FINAL |
+| Every screen in light and dark ([gallery](gallery/index.html)) | 70 screens, 140 pictures, Android 16, app code `926f14c`; all looked at |
 | Store pictures, iPhone | Six in `assets/store/ios`, 1320 × 2868, taken on `337f980`, run 51702091715; all six looked at |
-| Store pictures, Android | TODO-FINAL |
+| Store pictures, Android | Six in `assets/store/android`, Android 16, app code `926f14c`; all looked at |
 
 ### App switcher on Android
 Virtual phones, 2026-12-24, one build of `926f14c` for all, with an open letter and with a recovery code. The page was back afterwards everywhere, and nothing crashed.
@@ -117,9 +117,9 @@ On this computer (Intel i5-14400F, Windows 11, Node 24, SQLite without encryptio
 ## Pilot, backup, store
 | Check | Result |
 |---|---|
-| Pilot server: start, safety checks, two made-up people write to each other, stop | Passed on an earlier version; final code: TODO-FINAL |
+| Pilot server: start, safety checks, two made-up people write to each other, stop | Passed with the final code on a trial server. The final pilot app (`3806745`) on Android 16 reached the owner's server over the encrypted connection; an address without an invitation got no code and no account |
 | Pilot app: built for the address in the Wi-Fi, signed with its own key; key survives `erase` | Passed on an earlier version |
-| Privacy page, tapped before joining in the pilot app of `8c8aa07` (Android 16) | Opens; what only the owner can fill in is marked. Terms and guidelines were tapped too, but the pictures kept show the privacy page: not proven |
+| Information pages in the pilot app (Android 16) | Privacy opens (`8c8aa07`), Terms and Guidelines open (`3806745`). What only the owner can fill in is marked in them |
 | The pilot app on a virtual phone, over the encrypted Wi-Fi address: invitation, code, account, deletion | Passed on Android 16 and 7 on earlier versions |
 | The same app with the phone's clock set forward by an hour and by two, so that the sign-in is renewed again and again; closed and opened in between | 40 renewals in a row accepted, still signed in |
 | An app made for another server, led to this one | Refused the certificate and sent nothing (Android 16) |

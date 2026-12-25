@@ -101,7 +101,7 @@ Made-up people and letters only.
 
 The Android pictures belong in `assets/store/android` (1080 × 2160, taken on a virtual phone with `.maestro/extra/store.yaml` and `store-mina.yaml`). The iPhone
 pictures (1320 × 2868) come from Apple's simulator at GitHub: start `.github/workflows/ios.yml` by hand with "store pictures" (`.maestro/ios/store.yaml`).
-The iPhone set in `assets/store/ios` shows the present screens (2026-12-24). The Android set still shows earlier ones; new: TODO-FINAL.
+The iPhone set in `assets/store/ios` and the Android set in `assets/store/android` show the present screens (2026-12-24).
 
 Confirm sizes in each console. Google Play also asks for a feature graphic: an envelope on ivory with the name.
 
