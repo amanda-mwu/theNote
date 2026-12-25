@@ -6,7 +6,13 @@ name: store
 - extendedWaitUntil: { visible: "I have an account", timeout: 120000 }
 - tapOn: "I have an account"
 - tapOn: { text: "Email", index: 1 }
+# A busy Mac sometimes loses keys of the test tool. Then it types once more, here and below, as in journeys/1-begin.yaml.
 - inputText: "theo@example.com"
+- runFlow:
+    when: { notVisible: "theo@example.com" }
+    commands:
+      - eraseText: 30
+      - inputText: "theo@example.com"
 - tapOn: "Email me a code"
 - extendedWaitUntil: { visible: "Check your email", timeout: 20000 }
 - runScript: { file: ../helpers/code.js, env: { EMAIL: "theo@example.com" } }
@@ -23,6 +29,11 @@ name: store
 - extendedWaitUntil: { visible: "For Mina, Change", timeout: 10000 }
 - tapOn: "Your note.*"
 - inputText: "There is soup in the fridge, and your scarf is by the door. Take your time today."
+- runFlow:
+    when: { notVisible: "There is soup in the fridge, and your scarf is by the door. Take your time today." }
+    commands:
+      - eraseText: 100
+      - inputText: "There is soup in the fridge, and your scarf is by the door. Take your time today."
 - hideKeyboard: { optional: true }
 - waitForAnimationToEnd: { timeout: 2000 }
 - takeScreenshot: { path: "shots/store-2-write" }
@@ -46,6 +57,11 @@ name: store
 - tapOn: "I have an account"
 - tapOn: { text: "Email", index: 1 }
 - inputText: "mina@example.com"
+- runFlow:
+    when: { notVisible: "mina@example.com" }
+    commands:
+      - eraseText: 30
+      - inputText: "mina@example.com"
 - tapOn: "Email me a code"
 - extendedWaitUntil: { visible: "Check your email", timeout: 20000 }
 - runScript: { file: ../helpers/code.js, env: { EMAIL: "mina@example.com" } }
@@ -78,6 +94,11 @@ name: store
 # The app switcher, from the home screen by a slow swipe that stops half way. The words may not be readable there, and are back afterwards.
 # Whether the swipe opened it is for a person to see; tools/ios/switcher.sh then checks the picture that iOS keeps.
 - inputText: "Nobody reads this over your shoulder."
+- runFlow:
+    when: { notVisible: "Nobody reads this over your shoulder." }
+    commands:
+      - eraseText: 60
+      - inputText: "Nobody reads this over your shoulder."
 - pressKey: Home
 - waitForAnimationToEnd: { timeout: 3000 }
 - swipe: { start: "50%,99%", end: "50%,50%", duration: 2500 }
