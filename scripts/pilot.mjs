@@ -520,6 +520,12 @@ function signApp() {
   if (r.status !== 0) stopWith('The app was built but could not be signed:', (r.stderr + r.stdout).trim().split('\n').slice(-3).join('\n'));
 }
 
+/** The commit the sources are at. New files count as changes too: they can be built in. */
+function sources() {
+  const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+  return `${git('rev-parse', '--short', 'HEAD')}${git('status', '--porcelain') ? '-dirty' : ''}`;
+}
+
 async function build() {
   await checkTools();
   const state = prepare();
@@ -527,6 +533,7 @@ async function build() {
   certificates(address);
   say(`Building the Android test app for ${address}. This takes about 5 minutes, the first time about 20 …`);
   const log = join(home, 'build.log');
+  const before = sources();
   const r = run(process.execPath, ['scripts/build-android.mjs', `https://${address}:${PORT}`], {
     env: {
       ...process.env, PILOT_CA_FILE: CA[1], EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: state.key, EXPO_PUBLIC_CAPTCHA_SITE_KEY: '',
@@ -537,7 +544,7 @@ async function build() {
   writeFileSync(log, `${r.stdout}\n${r.stderr}`);
   if (r.status !== 0) stopWith('The app could not be built. The full record is in:', `  ${log}`);
   signApp();
-  const commit = execFileSync('git', ['describe', '--always', '--dirty', '--exclude', '*'], { cwd: root, encoding: 'utf8' }).trim();
+  const commit = before === sources() ? before : `${before.replace('-dirty', '')}-dirty`;
   state.build = { address, ca: fingerprint(authority().cert), commit, at: new Date().toISOString() };
   saveState(state);
   say('Done. Now run START-THE-NOTE.ps1; it says how to get the app onto the phones.');

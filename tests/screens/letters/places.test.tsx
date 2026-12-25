@@ -1,5 +1,5 @@
 /** Where a letter can be found: on Notes, on Questions, in the Archive or under Sent. Every one of them, in every state it can be in. */
-import { params } from './natives';
+import { params, router } from './natives';
 
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { useEffect, type ReactNode } from 'react';
@@ -14,6 +14,7 @@ import type { Connection, Letter } from '@/domain/types';
 import { putAwayHint } from '@/features/letters/format';
 import { usePeople } from '@/features/letters/people';
 import { setAppForTests } from '@/state/app';
+import { routes } from '@/ui/routes';
 
 import { ANA, BEN, CAM, makeAccount, makeLetter, tick } from '../../data/helpers';
 import { show } from '../people/render';
@@ -296,6 +297,35 @@ it('the quiet people keep their order when names change, so the lists that leave
   await show(<Probe />, { account: { connections } });
   expect(people!.all.map((c) => c.user_id)).toEqual([CAM, BEN]); // by name
   expect(people!.quiet).toEqual([BEN, CAM]);
+});
+
+it('leads from Notes to the notes one sent and began, also when nothing is there', async () => {
+  const { t } = await open();
+  await tap('notes', 'button', 'Sent');
+  expect(router.push).toHaveBeenLastCalledWith(routes.sent('note'));
+  await tap('notes', 'button', 'Drafts');
+  expect(router.push).toHaveBeenLastCalledWith(routes.drafts('note'));
+
+  const draft = (kind: 'note' | 'question' | 'answer', letterId: string | null = null) =>
+    act(() => t.runtime.scope().moveDraft(kind, kind, { kind, connectionId: null, letterId, body: 'Begun', style: {} }));
+  await draft('note');
+  await draft('question');
+  await draft('answer', 'some-question');
+  await settle();
+  await tap('notes', 'button', 'Drafts (1)');
+  expect(router.push).toHaveBeenLastCalledWith(routes.drafts('note'));
+  for (const tab of ['For you', 'Asked', 'Answered']) {
+    await tap('questions', 'radio', tab);
+    router.push.mockClear();
+    await tap('questions', 'button', 'Drafts (2)'); // a question and an answer
+    expect(router.push).toHaveBeenLastCalledWith(routes.drafts('question'));
+  }
+});
+
+it('hands out a new answer without its words', async () => {
+  const { t, deliver } = await open();
+  await deliver([makeLetter({ mine: true, kind: 'question', opened_at: null, answer: { body: 'By the lake', stationery: 'cloud', answered_at: OPENED } })]);
+  expect(await t.runtime.scope().newAnswers([], 3)).toMatchObject([{ answer: { body: '' } }]);
 });
 
 it('Sent shows one kind, or both', async () => {
