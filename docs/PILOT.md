@@ -83,6 +83,14 @@ computer still has to be on.
 | No code arrives | Run `node scripts/pilot.mjs status` first: the app can't tell you when the sign-in service is down, because it gets the same answer at once for every address. The status notices it and stops the server; then start it again. Otherwise look at the mailbox address on the computer, not on the phone. Codes work for ten minutes. If there is none: the address is not invited, its invitation is used up, or the person said they are not an adult. The app doesn't say so, because then a stranger could find out who is invited |
 | "Too many tries" | Wait a few minutes. All devices in your network share this limit. "The server is busy" from the scripts means the same; the server goes on |
 
+### Reporting a problem
+Write down, without any text of a letter, code or address: the phone and its Android version; what you did, step by step; what you saw and what you expected; how often it
+happens; and which app it was: `Get-FileHash .pilot\the-note-pilot\www\the-note.apk` on the computer, as long as that is the file you installed.
+
+- A problem is repeated first and corrected afterwards, each under its own number.
+- Lost letters, anything that shows a letter or tells what somebody did, and an app that doesn't start are handled at once, each alone. Everything else is collected into one new version.
+- A correction is tried on the affected Android version and the ones next to it; all versions once, before a release.
+
 ## What is reachable, and what is not
 
 | Port | Who reaches it | What is there |
