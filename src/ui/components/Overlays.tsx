@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, View, type GestureResponderEvent } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -11,25 +11,46 @@ import { PrivacyCover } from './PrivacyCover';
 import { Tap } from './Tap';
 import { Text } from './Text';
 
+/** Longer than a tap, and short enough if the phone never tells that the finger is gone. */
+const FINGER_LIMIT = 700;
+
 /**
- * Keeps a modal mounted until its closing animation has ended. `p` goes 0 to 1.
- * Put `touch` on what can be tapped: a finger on a button that disappears is never seen to lift, and the app then ignores the
- * next tap. For the same reason a page that changes on confirm keeps its dialog in place.
+ * Keeps a modal mounted until its closing animation has ended and no finger is on it. `p` goes 0 to 1.
+ * A finger on something that disappears is never seen to lift, and the app then ignores the next tap. So `fingers` goes on a view around
+ * everything, `touch` on what can be tapped, and a page that changes on confirm keeps its dialog in place.
  */
 function usePresence(visible: boolean) {
   const { motion, reducedMotion } = useTheme();
   const [mounted, setMounted] = useState(visible);
   const p = useSharedValue(0);
+  const down = useRef(false);
+  const waiting = useRef<ReturnType<typeof setTimeout>>(undefined);
   if (visible && !mounted) setMounted(true);
   useEffect(() => {
-    if (!mounted) return;
+    if (!mounted) {
+      down.current = false;
+      return;
+    }
+    const leave = () => {
+      if (down.current) waiting.current = setTimeout(setMounted, FINGER_LIMIT, false);
+      else setMounted(false);
+    };
     const duration = reducedMotion ? motion.quick : visible ? motion.gentle : motion.quick;
     p.value = withTiming(visible ? 1 : 0, { duration, easing: Easing.out(Easing.cubic) }, (done) => {
-      if (done && !visible) scheduleOnRN(setMounted, false);
+      if (done && !visible) scheduleOnRN(leave);
     });
+    return () => {
+      clearTimeout(waiting.current);
+      waiting.current = undefined;
+    };
   }, [visible, mounted, p, motion, reducedMotion]);
   const touch = { pointerEvents: visible ? 'box-none' : 'none' } as const;
-  return { mounted, p, reducedMotion, touch };
+  const lifted = (event: GestureResponderEvent) => {
+    down.current = event.nativeEvent.touches.length > 0;
+    if (waiting.current !== undefined && !down.current) setMounted(false);
+  };
+  const fingers = { collapsable: false, onTouchStart: () => { down.current = true; }, onTouchEnd: lifted, onTouchCancel: lifted };
+  return { mounted, p, reducedMotion, touch, fingers };
 }
 
 export interface SheetProps {
@@ -46,7 +67,7 @@ export interface SheetProps {
 export function Sheet({ visible, onClose, title, children, footer }: SheetProps) {
   const { colors, radii, shadows } = useTheme();
   const insets = useSafeAreaInsets();
-  const { mounted, p, reducedMotion, touch } = usePresence(visible);
+  const { mounted, p, reducedMotion, touch, fingers } = usePresence(visible);
   const scrim = useAnimatedStyle(() => ({ opacity: p.value }));
   const panel = useAnimatedStyle(() => (reducedMotion
     ? { opacity: p.value, transform: [{ translateY: 0 }] }
@@ -54,22 +75,24 @@ export function Sheet({ visible, onClose, title, children, footer }: SheetProps)
   if (!mounted) return null;
   return (
     <Modal transparent visible animationType="none" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
-      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }, scrim, touch]}>
-        <Pressable style={styles.fill} onPress={onClose} accessible={false} focusable={false} importantForAccessibility="no" />
-      </Animated.View>
-      <KeyboardAvoidingView behavior="padding" style={[styles.sheetWrap, touch]}>
-        <Animated.View
-          accessibilityViewIsModal
-          style={[styles.sheet, { marginTop: insets.top + 24, paddingBottom: Math.max(insets.bottom, 16), backgroundColor: colors.background, borderTopLeftRadius: radii.sheet, borderTopRightRadius: radii.sheet, boxShadow: shadows.floating }, panel]}
-        >
-          <View style={styles.sheetHead}>
-            <Text variant="heading" style={styles.fill}>{title}</Text>
-            <IconButton icon="close" label="Close" onPress={onClose} />
-          </View>
-          <ScrollView keyboardShouldPersistTaps="handled" style={styles.sheetScroll} contentContainerStyle={styles.sheetBody}>{children}</ScrollView>
-          {footer ? <View style={styles.sheetFoot}>{footer}</View> : null}
+      <View style={StyleSheet.absoluteFill} {...fingers}>
+        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }, scrim, touch]}>
+          <Pressable style={styles.fill} onPress={onClose} accessible={false} focusable={false} importantForAccessibility="no" />
         </Animated.View>
-      </KeyboardAvoidingView>
+        <KeyboardAvoidingView behavior="padding" style={[styles.sheetWrap, touch]}>
+          <Animated.View
+            accessibilityViewIsModal
+            style={[styles.sheet, { marginTop: insets.top + 24, paddingBottom: Math.max(insets.bottom, 16), backgroundColor: colors.background, borderTopLeftRadius: radii.sheet, borderTopRightRadius: radii.sheet, boxShadow: shadows.floating }, panel]}
+          >
+            <View style={styles.sheetHead}>
+              <Text variant="heading" style={styles.fill}>{title}</Text>
+              <IconButton icon="close" label="Close" onPress={onClose} />
+            </View>
+            <ScrollView keyboardShouldPersistTaps="handled" style={styles.sheetScroll} contentContainerStyle={styles.sheetBody}>{children}</ScrollView>
+            {footer ? <View style={styles.sheetFoot}>{footer}</View> : null}
+          </Animated.View>
+        </KeyboardAvoidingView>
+      </View>
       <PrivacyCover />
     </Modal>
   );
@@ -95,31 +118,33 @@ export function ConfirmDialog({
   visible, title, message, confirmLabel, cancelLabel = 'Cancel', tone = 'default', loading = false, onConfirm, onCancel, children,
 }: ConfirmDialogProps) {
   const { colors, radii, shadows } = useTheme();
-  const { mounted, p, reducedMotion, touch } = usePresence(visible);
+  const { mounted, p, reducedMotion, touch, fingers } = usePresence(visible);
   const scrim = useAnimatedStyle(() => ({ opacity: p.value }));
   const panel = useAnimatedStyle(() => ({ opacity: p.value, transform: [{ scale: reducedMotion ? 1 : 0.94 + p.value * 0.06 }] }));
   const cancel = () => { if (!loading) onCancel(); };
   if (!mounted) return null;
   return (
     <Modal transparent visible animationType="none" onRequestClose={cancel} statusBarTranslucent navigationBarTranslucent>
-      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }, scrim, touch]}>
-        <Pressable style={styles.fill} onPress={cancel} accessible={false} focusable={false} importantForAccessibility="no" />
-      </Animated.View>
-      <View style={[styles.dialogWrap, touch]}>
-        <Animated.View
-          accessibilityViewIsModal accessibilityRole="alert"
-          style={[styles.dialog, { backgroundColor: colors.background, borderRadius: radii.lg, boxShadow: shadows.floating }, panel]}
-        >
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.dialogBody}>
-            <Text variant="heading">{title}</Text>
-            <Text tone="muted">{message}</Text>
-            {children}
-            <View style={styles.dialogButtons}>
-              <Button label={confirmLabel} variant={tone === 'danger' ? 'danger' : 'primary'} loading={loading} onPress={onConfirm} />
-              <Button label={cancelLabel} variant="quiet" disabled={loading} onPress={onCancel} />
-            </View>
-          </ScrollView>
+      <View style={StyleSheet.absoluteFill} {...fingers}>
+        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }, scrim, touch]}>
+          <Pressable style={styles.fill} onPress={cancel} accessible={false} focusable={false} importantForAccessibility="no" />
         </Animated.View>
+        <View style={[styles.dialogWrap, touch]}>
+          <Animated.View
+            accessibilityViewIsModal accessibilityRole="alert"
+            style={[styles.dialog, { backgroundColor: colors.background, borderRadius: radii.lg, boxShadow: shadows.floating }, panel]}
+          >
+            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.dialogBody}>
+              <Text variant="heading">{title}</Text>
+              <Text tone="muted">{message}</Text>
+              {children}
+              <View style={styles.dialogButtons}>
+                <Button label={confirmLabel} variant={tone === 'danger' ? 'danger' : 'primary'} loading={loading} onPress={onConfirm} />
+                <Button label={cancelLabel} variant="quiet" disabled={loading} onPress={onCancel} />
+              </View>
+            </ScrollView>
+          </Animated.View>
+        </View>
       </View>
       <PrivacyCover />
     </Modal>
@@ -180,12 +205,12 @@ const toastIcon: Record<NonNullable<ToastOptions['tone']>, IconName> = { neutral
 function Toast({ toast, visible, onHide, bottomOffset }: { toast: ToastOptions; visible: boolean; onHide: () => void; bottomOffset: number }) {
   const { colors, radii, shadows } = useTheme();
   const insets = useSafeAreaInsets();
-  const { mounted, p, reducedMotion, touch } = usePresence(visible);
+  const { mounted, p, reducedMotion, touch, fingers } = usePresence(visible);
   const slide = useAnimatedStyle(() => ({ opacity: p.value, transform: [{ translateY: reducedMotion ? 0 : (1 - p.value) * 24 }] }));
   if (!mounted) return null;
   const { action } = toast;
   return (
-    <View style={[styles.toastWrap, touch, { bottom: insets.bottom + bottomOffset + 14 }]}>
+    <View {...fingers} style={[styles.toastWrap, touch, { bottom: insets.bottom + bottomOffset + 14 }]}>
       <Animated.View accessibilityLiveRegion="polite" style={[styles.toast, { backgroundColor: colors.ink, borderRadius: radii.md, boxShadow: shadows.floating }, slide]}>
         <Icon name={toastIcon[toast.tone ?? 'neutral']} color={colors.background} size={21} />
         <Text variant="label" color={colors.background} style={styles.toastText}>{toast.message}</Text>
