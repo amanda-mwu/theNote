@@ -1,17 +1,17 @@
 == Run
-commit 7db85a12c2, run 51621244461, 2026-12-24T16:43:10.590Z
+commit aeb8701c24, run 51691922052, 2026-12-25T00:46:43.691Z
 
 == Steps (seconds)
-01-first-start	passed	69
+01-first-start	passed	67
 02-send-a-note	passed	122
-03-question-and-answer	passed	137
-04-offline	passed	70
-05-delete-account	passed	89
-06-connect-and-block	passed	225
-07-reminder	passed	44
-08-keep-and-find	passed	214
-09-answer-later	passed	191
-10-parent-and-child	passed	463
+03-question-and-answer	passed	130
+04-offline	passed	85
+05-delete-account	passed	87
+06-connect-and-block	passed	221
+07-reminder	passed	43
+08-keep-and-find	FAILED	148
+09-answer-later	passed	182
+10-parent-and-child	passed	441
 
 == Versions
 v24.22.3
@@ -20,14 +20,32 @@ openjdk version "17.0.21.1" 2026-11-17
 Android 14 (API 34), virtual
 
 == Journeys
-passed  01-first-start  63.509
-passed  02-send-a-note  116.335
-passed  03-question-and-answer  130.04
-passed  04-offline  63.818
-passed  05-delete-account  82.143
-passed  06-connect-and-block  218.57
-passed  07-reminder  38.071
-passed  08-keep-and-find  207.178
-passed  09-answer-later  185.211
-passed  10-parent-and-child  457.176
+passed  01-first-start  60.533
+passed  02-send-a-note  116.849
+passed  03-question-and-answer  123.864
+passed  04-offline  78.876
+passed  05-delete-account  82.299
+passed  06-connect-and-block  213.869
+passed  07-reminder  37.011
+FAILED  08-keep-and-find  141.516
+        Assertion is false: "I have an account" is visible
+passed  09-answer-later  176.269
+passed  10-parent-and-child  435.368
+
+== What was on the screen when it failed
+08-keep-and-find, step 78: Assertion is false: "I have an account" is visible
+    Back 207x126
+    Overview 208x126
+    Home 210x126
+    12:36 AM = 12:36 108x127
+    Android System notification: 58x127
+    Wifi signal full. 39x39
+    Phone signal full. 39x58
+    Battery charging, 100 percent. 20x127
+
+== Last lines of 08-keep-and-find
+Waiting for flows to complete...
+[Failed] 08-keep-and-find (2m 22s) (Assertion is false: "I have an account" is visible)
+
+1/1 Flow Failed
 
