@@ -1,8 +1,8 @@
 == Run
-commit 7db85a12c2, run 51621244339, 2026-12-24T17:29:39.527Z
+commit aeb8701c24, run 51691922030, 2026-12-25T00:45:24.458Z
 
 == Steps (seconds)
-store-pictures	passed	517
+store-pictures	FAILED	699
 
 == Versions
 ProductName:		macOS
@@ -12,10 +12,60 @@ Xcode 26.6
 Build version 17F113
 v24.24.0
 iPhone 17 Pro Max iOS-26-4
-The simulator started in 134 s
+The simulator started in 141 s
 
 == Journeys
-passed  store  304.775
+FAILED  store  331.132
+        Assertion is false: "For Theo, Change" is visible
+
+== What was on the screen when it failed
+store, step 80: Assertion is false: "For Theo, Change" is visible
+    The Note (Preview) 440x956
+    Close 48x48
+    Write 376x27
+    Write 376x27
+    Your note Something small is enough… 358x180
+    Vertical scroll bar, 1 page = 0% 30x180
+    Horizontal scroll bar, 1 page = 0% 358x30
+    Paper 408x28
+    Paper 408x28
+    Stationery 440x172
+    Meadow = radio button, checked 96x164
+    Sunset = radio button, unchecked 96x164
+    Midnight = radio button, unchecked 96x164
+    Sunday Morning = radio button, unchecked 96x164
+    Little Garden = radio button, unchecked 96x164
+    Vertical scroll bar, 1 page = 0% 30x172
+    Vertical scroll bar, 1 page = 0% 30x172
+    Vertical scroll bar, 3 pages = 66% 30x392
+    Horizontal scroll bar, 1 page = 0% 440x30
+    Vertical scroll bar, 3 pages = 66% 30x392
+    Horizontal scroll bar, 1 page = 0% 440x30
+    Choose an envelope 408x54
+    Typing Predictions 440x44
+    I 146x44
+    The 147x44
+    I’m 147x44
+    Q 43x56
+    W 44x56
+    E 43x56
+    R 43x56
+    T 44x56
+    Y 43x56
+    U 43x56
+    I 44x56
+    O 43x56
+    P 43x56
+    A 43x56
+    S 43x56
+    D 44x56
+    F 43x56
+
+== Last lines of store-pictures
+Waiting for flows to complete...
+[Failed] store (5m 31s) (Assertion is false: "For Theo, Change" is visible)
+
+1/1 Flow Failed
 
 == backend
 backend: database
