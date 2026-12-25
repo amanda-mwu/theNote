@@ -61,7 +61,11 @@ try {
     }
   }));
   try {
-    while (refused === 0) await sleep(50);
+    const until = Date.now() + 30_000;
+    while (refused === 0) {
+      assert.ok(Date.now() < until, 'the limit was not used up within 30 seconds');
+      await sleep(50);
+    }
     // The limit lets two requests a second through, and now and then those are the pilot's own. Then it has nothing to say.
     let said = false;
     for (const command of ['status', 'start', 'status', 'status', 'status']) {

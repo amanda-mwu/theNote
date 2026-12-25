@@ -218,41 +218,41 @@ describe('the row under Account', () => {
 });
 
 describe('the news on Notes that a code was made', () => {
-  const home = (waiting: object | null, replies = {}) => show(<WaitingCode />, { account: { recovery_waiting: waiting } as object, replies });
+  const news = (waiting: object | null, replies = {}) => show(<WaitingCode />, { account: { recovery_waiting: waiting } as object, replies });
   const NEWS = `A recovery code was made for your account. It works from ${day}.`;
 
   it('is still there for somebody who comes when the code works already, with the same two answers', async () => {
     const late = { ...WAITING, works_from: '2025-03-05T12:00:00Z' };
-    await home(late);
+    await news(late);
     expect(await screen.findByText('A recovery code was made for your account. It has worked since March 5, 2025.')).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'It wasn’t me' })).toBeOnTheScreen();
     await press('It was me');
     await screen.unmount();
-    await home(late);
+    await news(late);
     expect(screen.queryByText(/recovery code was made/)).toBeNull();
   });
   it('is there while it waits, and not without a code', async () => {
-    await home(WAITING);
+    await news(WAITING);
     expect(await screen.findByText(NEWS)).toBeOnTheScreen();
     await screen.unmount();
-    await home(null);
+    await news(null);
     expect(screen.queryByText(/recovery code/)).toBeNull();
   });
   it('is hidden for this code by "It was me", also after a restart, but not for the next one', async () => {
-    await home(WAITING);
+    await news(WAITING);
     await press('It was me');
     expect(screen.queryByText(NEWS)).toBeNull();
     await screen.unmount();
-    await home(WAITING);
+    await news(WAITING);
     expect(screen.queryByText(NEWS)).toBeNull();
     await screen.unmount();
     // Made on the same day by somebody else.
-    await home({ ...WAITING, id: 'two' });
+    await news({ ...WAITING, id: 'two' });
     expect(await screen.findByText(NEWS)).toBeOnTheScreen();
   });
   it('undoes it with one button: the devices first, then the code', async () => {
     const calls: string[] = [];
-    const t = await home(WAITING, {
+    const t = await news(WAITING, {
       revoke_other_sessions: () => void calls.push('devices'),
       remove_recovery_code: () => void calls.push('code'),
     });
@@ -266,7 +266,7 @@ describe('the news on Notes that a code was made', () => {
     await waitFor(() => expect(screen.queryByText(NEWS)).toBeNull());
   });
   it('stays, with a reason, when that failed', async () => {
-    await home(WAITING, { remove_recovery_code: () => { throw new AppError('offline'); } });
+    await news(WAITING, { remove_recovery_code: () => { throw new AppError('offline'); } });
     await press('It wasn’t me');
     await press('Remove it and sign out my other devices');
     expect(await screen.findByText(ERROR_TEXT.offline)).toBeOnTheScreen();

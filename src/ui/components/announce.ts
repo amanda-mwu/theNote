@@ -10,7 +10,7 @@ export function announce(message: string) {
   if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(message);
 }
 
-/** Says a message when it appears, also when it is there from the start.*/
+/** Says a message when it appears, also when it is there from the start. */
 export function useAnnounce(message: string | undefined) {
   useEffect(() => {
     if (message) announce(message);

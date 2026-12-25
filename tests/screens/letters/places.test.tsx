@@ -2,14 +2,17 @@
 import { params } from './natives';
 
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import Archive from '@/app/(tabs)/archive';
 import Notes from '@/app/(tabs)/index';
 import Questions from '@/app/(tabs)/questions';
+import LetterScreen from '@/app/letter/[id]';
 import Sent from '@/app/sent';
 import type { Connection, Letter } from '@/domain/types';
+import { putAwayHint } from '@/features/letters/format';
+import { usePeople } from '@/features/letters/people';
 import { setAppForTests } from '@/state/app';
 
 import { ANA, BEN, CAM, makeAccount, makeLetter, tick } from '../../data/helpers';
@@ -55,7 +58,9 @@ function mailbox(): Letter[] {
     const n = letters.length;
     // Mixed, so that no page holds only one kind or one person. Some at the same moment.
     const day = String(1 + ((n * 7) % 28)).padStart(2, '0');
-    letters.push(makeLetter({ ...patch, sent_at: `2026-11-${day}T10:00:00Z`, favorite: n % 5 === 0, later: n % 7 === 0 }));
+    // Answers come in another order than the questions were asked, each at a moment of its own.
+    const answer = patch.answer && { ...patch.answer, answered_at: new Date(Date.UTC(2026, 11, 6) + ((n * 37) % 1000) * 60_000).toISOString() };
+    letters.push(makeLetter({ ...patch, ...(answer ? { answer } : {}), sent_at: `2026-11-${day}T10:00:00Z`, favorite: n % 5 === 0, later: n % 6 === 4 }));
   };
   for (const [other_id] of PEOPLE) {
     for (const mine of yesNo) for (const opened of yesNo) for (const archived of yesNo) {
@@ -64,17 +69,21 @@ function mailbox(): Letter[] {
       add({ ...state, kind: 'question' });
       add({ ...state, kind: 'question', answer: { body: 'Yes', stationery: 'cloud', answered_at: OPENED } });
     }
+    // More new answers than fit on top, more than half of them to questions that were put away.
+    for (let i = 0; i < 5; i++) add({ other_id, mine: true, kind: 'question', archived: i % 2 === 0, answer: { body: 'Yes', stationery: 'cloud', answered_at: OPENED } });
     for (let i = 0; i < 35; i++) add({ other_id, kind: i % 4 === 3 ? 'question' : 'note', opened_at: i % 3 === 0 ? OPENED : null });
   }
   return letters;
 }
 
+const isNew = (l: Letter) => l.mine && l.answer !== null && l.opened_at === null;
 /** What belongs where, said without the app's own filters. */
 const belongs = {
   notes: (l: Letter) => l.kind === 'note' && !l.mine && !l.archived,
   'For you': (l: Letter) => l.kind === 'question' && !l.mine && !l.archived && !l.answer,
   Asked: (l: Letter) => l.kind === 'question' && l.mine && !l.archived && !l.answer,
-  Answered: (l: Letter) => l.kind === 'question' && !l.archived && l.answer !== null,
+  Answered: (l: Letter) => l.kind === 'question' && l.answer !== null && (!l.archived || isNew(l)),
+  'Kept for later': (l: Letter) => l.kind === 'question' && !l.mine && !l.answer && l.later,
 };
 
 const page = (name: string) => within(screen.getByTestId(name));
@@ -95,7 +104,7 @@ async function all(name: string): Promise<string[]> {
 const sorted = (list: string[]) => [...list].sort();
 const which = (letters: Letter[], rule: (l: Letter) => boolean) => sorted(letters.filter(rule).map((l) => l.id));
 
-async function open() {
+async function open(more?: ReactNode) {
   const [ben] = makeAccount(ANA).connections;
   const connections: Connection[] = PEOPLE.map(([user_id, display_name]) => ({ ...ben!, id: `conn-${display_name}`, user_id, display_name, muted: user_id === QUIET }));
   // Like the tabs: all of them stay where they are while another one is used.
@@ -103,6 +112,7 @@ async function open() {
     <>
       <View testID="notes"><Notes /></View><View testID="questions"><Questions /></View><View testID="archive"><Archive /></View>
       <View testID="sent"><Sent /></View>
+      {more}
     </>,
     { account: { connections } },
   );
@@ -138,11 +148,18 @@ async function lookEverywhere(letters: Letter[]) {
   }
   await tap('notes', 'radio', 'Everyone');
 
+  const newest = letters.filter((l) => isNew(l) && l.other_id !== QUIET).sort((a, b) => Date.parse(b.answer!.answered_at) - Date.parse(a.answer!.answered_at));
   for (const tab of ['For you', 'Asked', 'Answered'] as const) {
     await tap('questions', 'radio', tab);
+    expect(ids('questions', 'answer')).toEqual(newest.slice(0, 3).map((l) => l.id));
     expectList(await all('questions'), belongs[tab]);
   }
   await tap('questions', 'radio', 'For you');
+  await fireEvent.press(page('questions').getByRole('checkbox', { name: 'Kept for later' }));
+  await settle();
+  expectList(await all('questions'), belongs['Kept for later']);
+  await fireEvent.press(page('questions').getByRole('checkbox', { name: 'Kept for later' }));
+  await settle();
 
   await tap('archive', 'radio', 'All kinds');
   await tap('archive', 'radio', 'Put away');
@@ -167,6 +184,7 @@ async function lookEverywhere(letters: Letter[]) {
 afterEach(() => {
   delete params.kind;
   delete params.person;
+  delete params.id;
   setAppForTests(null);
 });
 
@@ -207,6 +225,77 @@ it('new answers stand on top of Questions, also for questions put away, but not 
   expect(sorted(ids('questions', 'answer'))).toEqual(sorted([plain.id, away.id]));
   expect(ids('notes', 'answer')).toEqual([]);
   expect(ids('notes')).toEqual([]);
+});
+
+it('every new answer is under Answered, however many there are, until it was looked at', async () => {
+  const { t, deliver } = await open();
+  const letters = Array.from({ length: 5 }, (_, i) => makeLetter({
+    mine: true, kind: 'question', other_id: BEN, archived: true, sent_at: `2026-11-0${i + 1}T10:00:00Z`,
+    answer: { body: 'Yes', stationery: 'cloud', answered_at: `2026-12-0${5 - i}T10:00:00Z` }, // the oldest question has the newest answer
+  }));
+  const quiet = makeLetter({ mine: true, kind: 'question', other_id: QUIET, archived: true, answer: { body: 'Yes', stationery: 'cloud', answered_at: '2026-12-20T10:00:00Z' } });
+  await deliver([...letters, quiet]);
+  expect(ids('questions', 'answer')).toEqual(letters.slice(0, 3).map((l) => l.id));
+  await tap('questions', 'button', 'More new answers are under Answered');
+  expect(page('questions').getByRole('radio', { name: 'Answered' })).toBeChecked();
+  expect(page('questions').queryByRole('button', { name: /^More new answers/ })).toBeNull();
+  expect(sorted(ids('questions'))).toEqual(sorted([...letters, quiet].map((l) => l.id)));
+
+  const look = (seen: Letter[]) => act(async () => {
+    for (const l of seen) await t.runtime.scope().patch((o) => o.setLetterState(l.id, { opened: true }));
+    await tick(25);
+  });
+  await look([letters[0]!, letters[4]!]);
+  expect(ids('questions', 'answer')).toEqual([letters[1]!.id, letters[2]!.id, letters[3]!.id]);
+  await tap('questions', 'radio', 'Asked');
+  expect(page('questions').queryByRole('button', { name: /^More new answers/ })).toBeNull(); // three are all of them
+  await look(letters);
+  await tap('questions', 'radio', 'Answered');
+  // Only the quiet person's is left: in the list, but on no card. And "Answers will gather here" is not said while there is one.
+  expect(ids('questions', 'answer')).toEqual([]);
+  expect(ids('questions')).toEqual([quiet.id]);
+  expect(page('questions').queryByText('Answers will gather here')).toBeNull();
+  await look([quiet]);
+  expect(ids('questions')).toEqual([]);
+  expect(page('questions').getByText('Answers will gather here')).toBeOnTheScreen();
+  expect(ids('archive')).toHaveLength(6);
+});
+
+it('a question that was put away and is then kept for later is where the message says', async () => {
+  const question = makeLetter({ kind: 'question', opened_at: OPENED, archived: true });
+  params.id = question.id;
+  const { t, deliver } = await open(<View testID="page of the letter"><LetterScreen /></View>);
+  await deliver([question]);
+  await tap('page of the letter', 'button', 'Keep for later');
+  expect(screen.getByText('Kept for later. You’ll find it in Questions.')).toBeOnTheScreen();
+  await fireEvent.press(page('questions').getByRole('checkbox', { name: 'Kept for later' }));
+  await settle();
+  expect(ids('questions')).toEqual([question.id]);
+  expect(t.server.mailboxes.get(ANA)!.letters.get(question.id)).toMatchObject({ later: true, archived: true });
+});
+
+it('what "Put away" says about a question is true', () => {
+  const answer = { body: 'Yes', stationery: 'cloud', answered_at: OPENED } as const;
+  expect(putAwayHint(makeLetter({ kind: 'question', opened_at: OPENED }))).toMatch(/^It leaves Questions/);
+  expect(putAwayHint(makeLetter({ kind: 'question', opened_at: OPENED, later: true }))).toMatch(/stays under “Kept for later”$/);
+  expect(putAwayHint(makeLetter({ kind: 'question', mine: true, answer }))).toMatch(/until you open the answer$/);
+  expect(putAwayHint(makeLetter({ kind: 'question', mine: true, answer, opened_at: OPENED, later: true }))).toMatch(/^It leaves Questions/);
+});
+
+it('the quiet people keep their order when names change, so the lists that leave them out stay as they are', async () => {
+  const [ben] = makeAccount(ANA).connections;
+  const connections = [[BEN, 'Zoe'], [CAM, 'Amy']].map(([user_id, display_name]) => ({ ...ben!, id: `conn-${display_name}`, user_id: user_id!, display_name: display_name!, muted: true }));
+  let people: ReturnType<typeof usePeople> | undefined;
+  const Probe = () => {
+    const now = usePeople();
+    useEffect(() => {
+      people = now;
+    });
+    return null;
+  };
+  await show(<Probe />, { account: { connections } });
+  expect(people!.all.map((c) => c.user_id)).toEqual([CAM, BEN]); // by name
+  expect(people!.quiet).toEqual([BEN, CAM]);
 });
 
 it('Sent shows one kind, or both', async () => {

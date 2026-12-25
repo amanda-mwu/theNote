@@ -16,12 +16,14 @@ if ! cmp -s package-lock.json /work/installed-lock.json; then
 fi
 # The native project is generated again only when something that shapes it changed; compiled code is kept otherwise.
 # Release builds for the store should set FRESH=1.
-native=$( (cat app.config.ts package-lock.json plugins/private-recents.js; find assets/images -type f -exec sha256sum {} + | sort; echo "$APP_VARIANT ${EXPO_PUBLIC_SUPABASE_URL%%:*}") | sha256sum)
+native=$( (cat app.config.ts package-lock.json plugins/*.js; find assets/images -type f -exec sha256sum {} + | sort; echo "$APP_VARIANT ${EXPO_PUBLIC_SUPABASE_URL%%:*}") | sha256sum)
 if [ "${FRESH:-0}" = 1 ] || [ ! -d android ] || [ "$native" != "$(cat /work/native.sum 2>/dev/null)" ]; then
   rm -f /work/native.sum
   CI=1 npx expo prebuild --platform android --no-install --clean
   echo "$native" > /work/native.sum
 fi
 cd android
+# Gradle does not see the EXPO_PUBLIC_ values, which are written into the app's JavaScript: with the same sources it would keep the old address.
+rm -rf app/build/generated/assets/react
 ./gradlew ":app:$TASK" "-PreactNativeArchitectures=$ABIS" --console=plain --no-daemon --build-cache --max-workers="${WORKERS:-4}"
 find app/build/outputs \( -name '*.apk' -o -name '*.aab' \) -exec cp -v {} /out/ \;

@@ -117,7 +117,7 @@ hardware. Instagram [removed its optional encryption on 2026-05-08](https://www.
 8. **Stores.** Encryption that isn't Apple's own changes our export answer: [a French declaration](https://developer.apple.com/help/app-store-connect/reference/app-information/export-compliance-documentation-for-encryption/) if sold there, perhaps a US report.
 
 **What users would lose with C:** getting everything back with just an email code, help from support with lost letters, a word check that
-can't be bypassed, and some simplicity (a key to save, codes to compare). Search, deletion, stamps and offline reading stay.
+can't be bypassed, and some simplicity (a key to save, codes to compare). Search, deletion and offline reading stay.
 
 ## Recommendation
 

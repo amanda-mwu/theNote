@@ -7,9 +7,9 @@ For two people on different networks there is a plan with a hosted server: [PRIV
 - A Windows computer with [Docker Desktop](https://www.docker.com/products/docker-desktop), [Node.js 24](https://nodejs.org) and [Git](https://git-scm.com).
 - One or two Android phones (Android 7 or newer, 64-bit; a few old or very cheap ones are not and refuse the app) in the **same Wi-Fi** as the computer. There is no iPhone version to install yet.
 - The project's folder inside your own user folder (`C:\Users\<you>\…`), where other accounts of this computer can't look.
-- Read this together first: **whoever runs the computer can read the letters and the sign-in codes of both of you**, and so could sign in as the other. So can
-  anybody who uses the same Windows account, an administrator of the computer, and whoever gets hold of the disk (unless it is encrypted with BitLocker) or of
-  the backups together with their key. The connection is encrypted, but this is a test and **not a place for sensitive letters**. Don't write anything you
+- Read this together first: **the computer controls the mailbox in which the sign-in codes of both of you arrive. Whoever runs it can sign in as either of you**, and
+  can read every letter. So can anybody who uses the same Windows account, an administrator of the computer, and whoever gets hold of the disk (unless it is encrypted with BitLocker) or of
+  the backups together with their key. The connection is encrypted, but the letters are **not end-to-end encrypted**. This is a test and **not a place for sensitive letters**. Don't write anything you
   couldn't bear to lose or to have read.
 
 ## Start
@@ -42,12 +42,11 @@ For a quick look without a phone: `powershell -ExecutionPolicy Bypass -File STAR
 
 | Step | How | What you should see |
 |---|---|---|
-| **Two accounts** | Each on their own phone: *Create an account* with the invited address. The code is in the mailbox the start script names, on the computer | Home, with your name |
+| **Two accounts** | Each on their own phone: *Create an account* with the invited address. The code is in the mailbox the start script names, on the computer | The page Notes, with a greeting and your name |
 | **Connect** | One: People → invite → show the code. The other: People → enter the code. The first one then accepts the request | You see each other under People |
-| **Send a note** | Write, choose paper and stamp, seal it | "Tucked away". The other phone does **not** buzz; the letter is there when they next open the app |
-| **Exchange questions** | Write a question. The other answers, or keeps it for later | The answer appears with the question. You never see whether it was opened |
-| **Archive and search** | On an open letter: put it away. Find it again under Archive, by a word in it, a person or a favourite | Only your own mailbox changes |
-| **Stamps** | Send letters on different days. The first new stamp comes with your first day of giving; days need not follow each other | The stamp book; nothing is ever lost |
+| **Send a note** | Write, choose paper, envelope and seal, send it. The stamp comes by itself | "Tucked away". The other phone does **not** buzz; the letter is there when they next open the app |
+| **Exchange questions** | Write a question. The other finds it under Questions, and answers it or keeps it for later | The answer stands on top of your Questions page, and stays with the question. You never see whether yours was opened |
+| **Archive and search** | On an open letter: put it away. The Archive opens on what was put away; *All correspondence* there holds everything. Search by a word, a person or a favourite | Only your own mailbox changes |
 | **Synchronisation** | Turn on flight mode, write and send, close the app, turn flight mode off, open the app | "Waiting to send", then sent once |
 | **Stop and start again** | `STOP-THE-NOTE.ps1`, write a letter on a phone, `START-THE-NOTE.ps1`, open the app | The old letters are there, the new one goes out |
 | **Blocking** | People → the person → block, later unblock | The blocked person is told nothing |
@@ -62,7 +61,7 @@ Things worth telling each other afterwards: Did you miss a letter? Did the silen
 | **A phone leaves the Wi-Fi** | The same as above, for that phone only | Nothing. You can write on the train; it goes out when the app is opened at home |
 | **A phone loses its connection** while sending | The letter waits and is sent again later. The server recognises it, so it arrives once | Nothing |
 | **The computer's address changes** (new router, other Wi-Fi) | The app looks for the old address and works as if the computer were off. Nothing is lost | `START-THE-NOTE.ps1` says so and renews the server's certificate. Run `BUILD-ANDROID-TEST.ps1` and install the app over the old one. To avoid it, give the computer a fixed address in your router |
-| **A phone is replaced** or the app was deleted | Install the app, sign in with the same address and a new code: letters, favourites, archive, stamps and settings are back. Drafts and letters still waiting are not; they live only on the phone they were written on | Before you give a phone away: open the app at home so that waiting letters go out, then sign out |
+| **A phone is replaced** or the app was deleted | Install the app, sign in with the same address and a new code: letters, favourites, archive and settings are back. Drafts and letters still waiting are not; they live only on the phone they were written on | Before you give a phone away: open the app at home so that waiting letters go out, then sign out |
 
 The address is part of the app and of what the app checks, so that no other computer can pose as yours. That is why a new address needs a new app.
 
@@ -114,6 +113,8 @@ knowledge. Only made-up people belong there. Stop it with `supabase stop` when y
 - **When the server rules change:** new rule files are applied by themselves at the next start, after a backup. If a file that was already
   applied has been edited, or a new one belongs before one that was applied, the start stops and changes nothing. During a pilot, only add new files at
   the end of `supabase/migrations`.
+- **After a new version of this project, bring server and phones up to date together:** `START-THE-NOTE.ps1`, `BUILD-ANDROID-TEST.ps1`, then install the app over the old
+  one on both phones. An app built before `45ba746` (24 December 2026) does not fit the server that no longer collects stamps.
 - **Daily clean-up:** while the server runs, it removes at each start, and then once a day, what [DATABASE.md](DATABASE.md) keeps for a time only.
 - **Size:** `node scripts/pilot.mjs usage` shows how full the database is.
 - **Reports** are stored, but nobody watches them in a pilot. Talk to each other.

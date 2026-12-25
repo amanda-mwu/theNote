@@ -1,11 +1,12 @@
 # Privacy: what we hold and why
 
 Source for `site/privacy.html` and the store forms. `purge_expired()` applies the periods, but on a hosted server **nothing runs it until the
-daily job is scheduled** (`DEPLOYMENT.md`); the pilot runs it by itself. It runs once a day, so data goes at the first run after its period. Checked against the code 2026-12-23.
+daily job is scheduled** (`DEPLOYMENT.md`); the pilot runs it by itself. It runs once a day, so data goes at the first run after its period. Checked against the code 2026-12-23, and on 2026-12-24 for what is no longer kept.
 
 ## Encryption, stated honestly
 Content is encrypted in transit, at rest by the host, and inside the database on the phone. It is **not end-to-end
 encrypted**: the service operator can technically read stored content. Never write "only you two can read this".
+It is not meant for sensitive correspondence. In the pilot at home the computer also controls the mailboxes of both people, so whoever runs it can sign in as either.
 
 ## Data inventory
 
@@ -16,14 +17,13 @@ encrypted**: the service operator can technically read stored content. Never wri
 | Age group and, under 18, the date it changes | Apply age rules. **For a minor that date reveals the month and year of birth** | Database | Life of the account | Account deletion |
 | Store age signal: the highest age the store's range allows | Lower access when the store says younger | Sent to the server, not stored. When it lowers somebody, the earlier age group and its date are | Life of the account | Account deletion |
 | Display name, picture choice | Show who a letter is from | Database, connected phones | Life of the account | Account deletion |
-| Notes, questions, answers, styling | The service | Database, both phones | Until both delete, or the writer's account is deleted | Either event |
+| Notes, questions, answers, styling (names of the paper, envelope, stamp and seal) | The service | Database, both phones | Until both delete, or the writer's account is deleted | Either event |
 | Opened, favourite, archived, later | The owner's own mailbox | Database, own phone | With the letter | Same |
 | Connections, nicknames, labels, colours | Decide who can write; private organising | Database | Until either account is deleted. After a removal or block: as long as either person has letters from the other, and at least 30 days | Account deletion or purge |
 | Requests, also whom one was meant for when it could not arrive | Connect people; keep the sender from learning why | Database | 30 days | Expiry |
 | Note IDs a person had before | Keep them from being given to someone else, and hide that the ID changed | Database | Life of the account | Account deletion |
 | Invitations (hash only) | Connect people | Database | Valid 7 days, removed 30 days after expiry | Purge |
 | Blocks | Safety | Database | Until unblocked | Unblock or deletion |
-| Stamps and sending days | Unlock stamps | Database | Life of the account | Account deletion |
 | Sessions: device type, times, IP address | Security, session list | Auth | Until signed out | Sign-out or deletion |
 | Rate-limit counters | Prevent abuse | Database | 7 days | Purge |
 | Reports with a copy of the reported letter | Safety | Database, restricted | 180 days after closing, unless on hold | Purge |
@@ -44,14 +44,14 @@ encrypted**: the service operator can technically read stored content. Never wri
 | Used sign-in tokens, no longer valid | Notice when somebody comes back with a stolen one | Auth | 90 days, or until sign-out or deletion of the account | Purge |
 | Recovery codes (keyed hash) and the day each was made; the time of the last recovery | Get back into the account without the old mailbox | Database | Until used, replaced or removed; the time for the life of the account | The person, or account deletion |
 | Address of a person invited to a private server (keyed hash) | Let only invited people in | Database | Until the account is made or the invitation is withdrawn | Use or withdrawal |
-| Host logs | Security | Supabase | 7 days on Pro ([pricing](https://supabase.com/pricing)) | Automatic |
-| Backups | Recovery | Supabase | 7 days on Pro (same page) | Automatic |
+| Host logs | Security | Supabase | 1 day on the free plan, 7 days on Pro ([pricing](https://supabase.com/pricing)) | Automatic |
+| Backups of a hosted server | Recovery | Free plan: the owner's computer and a second place, encrypted. Pro: also Supabase | 7 days | Automatic once the hosted backup exists; it is not built yet |
 | Backups of a private pilot, encrypted | Recovery | The owner's computer, and a second place the owner chooses | 7 days while the server runs. Longer on a disk that is not connected, or while the pilot is stopped: old ones go with the next backup | Automatic; the owner deletes them at the end |
 
 **Not collected:** day of birth, contacts, location, photos, advertising identifiers, analytics events, push tokens.
 
 ## Deletion
-- Deleting an account removes the profile, sessions, connections, preferences, stamps and every letter and answer that
+- Deleting an account removes the profile, sessions, connections, preferences and every letter and answer that
   person wrote, **from both mailboxes**. Answers to their questions go with the questions.
 - A phone that is offline removes its copy when it next connects.
 - Reports and audit rows stay, unlinked from the profile, for the periods above. The exception is a child-safety report: it keeps
@@ -60,6 +60,7 @@ encrypted**: the service operator can technically read stored content. Never wri
   The same goes for an account that the store's age range lowered from adult to teen, and for the earlier address when such an account changes it. Adults' earlier addresses are not kept.
   It only stops that address from joining as someone older. Whoever holds the key can still test an address they already know.
 - Copies someone saved another way, such as a screenshot or export, are outside our control. We say so.
+- A lost mailbox: a recovery code starts to work 7 days after it was made. Whoever has neither can't get back in; support decides nobody's identity by hand.
 - People who no longer have the app use `site/delete-account.html`. The operator confirms control of the email first.
 
 ## Who can access what
@@ -70,7 +71,7 @@ encrypted**: the service operator can technically read stored content. Never wri
 | The other person | Letters sent to them; name and picture. Never whether a letter was opened, saved or reported. A warning or a removed letter can hint at a report |
 | Guardian of a 12-year-old | People and pending requests; pause sending, withdraw, export, delete. Tell the child the export includes what they wrote |
 | Moderator | Only a reported letter. Every view is logged |
-| Service operator | Technically everything in the database. Limit to named people with two-step sign-in |
+| Service operator | Technically everything in the database. Limit to named people with two-step sign-in. In the pilot: whoever runs the computer, who can also sign in as either person |
 | Supabase | Hosts the data ([data processing addendum](https://supabase.com/legal/customer-resources/data-processing-addendum)) |
 | Email sender | Email address and the sign-in code |
 | Cloudflare (Turnstile) | Only when asking for a code or signing in: IP address and device signals, to tell people from scripts. No email address, account or letter. Our processor for the check, but on its own account for improving Turnstile ([its terms](https://www.cloudflare.com/turnstile-privacy-policy/)) |

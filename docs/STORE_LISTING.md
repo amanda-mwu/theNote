@@ -42,7 +42,7 @@ Leave a little something. Open it in your own time.
 The Note is a quiet place to leave a note, or one good question, for someone you already know. They open it when they’re ready. You don’t see when, and that’s the point.
 
 WRITE SOMETHING WORTH KEEPING
-Choose your paper, envelope, stamp and seal. Write a few words or a whole page. It arrives as a letter, not one more message in a pile.
+Choose your paper, envelope and seal. Write a few words or a whole page. It arrives as a letter, not one more message in a pile.
 
 ASK A QUESTION
 Some things are easier to ask on paper. Send one question and leave room for one answer, whenever it comes.
@@ -57,7 +57,7 @@ JUST YOUR PEOPLE
 There is no public directory and no feed. Connect with an invitation you share yourself. Adults can also turn on a Note ID for people who have it. Teens can only connect by invitation.
 
 KEEP WHAT MATTERS
-Save favorites, put letters away for later, and search the ones you’ve kept. Collect new stamps as you write. Missing a day never costs you anything.
+Save favorites, put letters away in the Archive, and search the ones you’ve kept.
 
 IN YOUR HANDS
 • Block or report someone at any time
@@ -72,7 +72,7 @@ For partners, friends, families and anyone you’d leave a note on the kitchen t
 
 **Release notes, 1.0** (Google Play; Apple has no "What's New" for a first version)
 ```release
-Hello! This is the first release of The Note. Leave a note or a question for someone you know, choose the paper, stamp and seal, and let them open it in their own time.
+Hello! This is the first release of The Note. Leave a note or a question for someone you know, choose the paper, envelope and seal, and let them open it in their own time.
 ```
 
 **Feature text** (for editorial requests)
@@ -92,16 +92,16 @@ Made-up people and letters only.
 
 | # | Screen | Caption |
 |---|---|---|
-| 1 | Sealed envelope in the mailbox | Leave a little something |
+| 1 | Sealed envelope on Notes | Leave a little something |
 | 2 | Composer with paper choices | Make it feel like you |
 | 3 | Opening a letter | Open it when you’re ready |
 | 4 | Question with one answer | Ask what’s hard to say |
-| 5 | Stamp collection, dark mode | Collect stamps, never streaks |
+| 5 | Archive, all correspondence, dark mode | Keep what matters |
 | 6 | People and safety options | Only people you know |
 
-The Android pictures are in `assets/store/android` (1080 × 2160, taken on a virtual phone with `.maestro/extra/store.yaml` and `store-mina.yaml`).
-**The iPhone pictures are missing.** Apple accepts them from the simulator. The one on GitHub has a server with letters now (`tools/ios`), but
-it runs only while the repository is public, and the pictures would have to be taken in the store's sizes.
+The Android pictures belong in `assets/store/android` (1080 × 2160, taken on a virtual phone with `.maestro/extra/store.yaml` and `store-mina.yaml`). The iPhone
+pictures (1320 × 2868) come from Apple's simulator at GitHub: start `.github/workflows/ios.yml` by hand with "store pictures" (`.maestro/ios/store.yaml`).
+Both sets for the present screens: TODO-FINAL.
 
 Confirm sizes in each console. Google Play also asks for a feature graphic: an envelope on ivory with the name.
 
@@ -113,8 +113,8 @@ into the stores' review forms.
 > The Note lets people who know each other exchange short letters. There is no feed, public profile or list of people. Nobody can
 > write to someone who has not accepted them. Adults can turn on a Note ID; whoever has that exact ID can ask to connect.
 > 1. Choose "I have an account", enter [OWNER TO CONFIRM: review address] and, in place of the code, the password in this form.
-> 2. Mailbox: open the sealed letter.
-> 3. Write: choose a person, paper, stamp and seal, then send.
+> 2. Notes: open the sealed note. Questions: open a question and answer it.
+> 3. Write: choose a person, paper, envelope and seal, then send.
 > 4. Report or block: from an open letter, or from the person's page.
 > 5. Filter: a letter with abusive words is refused before sending.
 > 6. Delete the account: in Settings. It asks for a fresh code; for this account, the password.

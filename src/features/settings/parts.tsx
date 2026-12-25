@@ -52,13 +52,12 @@ export function Rows({ children }: { children: ReactNode }) {
 export interface SectionProps {
   title: string;
   subtitle?: string | undefined;
-  action?: { label: string; onPress: () => void } | undefined;
   children: ReactNode;
 }
 
-export const Section = ({ title, subtitle, action, children }: SectionProps) => (
+export const Section = ({ title, subtitle, children }: SectionProps) => (
   <View style={styles.section}>
-    <SectionHeader title={title} subtitle={subtitle} action={action} />
+    <SectionHeader title={title} subtitle={subtitle} />
     {children}
   </View>
 );

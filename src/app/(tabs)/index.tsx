@@ -33,7 +33,7 @@ export default function Notes() {
   const [person, setPerson] = useState<string>();
   const [quietOpen, setQuietOpen] = useState(false);
   const [quietShown, setQuietShown] = useState(QUIET_STEP);
-  const quietIds = person ? [] : people.all.filter((c) => c.muted).map((c) => c.user_id).sort();
+  const quietIds = person ? [] : people.quiet;
   const hasQuiet = quietIds.length > 0;
   const { items, hasMore, loadMore, regroup } = useNotes(person ? { personId: person } : { exceptPeople: quietIds });
   const quiet = useNotes({ onlyPeople: quietOpen ? quietIds : [] });

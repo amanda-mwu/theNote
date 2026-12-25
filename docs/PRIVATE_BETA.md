@@ -17,7 +17,7 @@ For 2 to 10 invited adults in different places. It needs accounts, so **nothing 
 | How | Both phones and the computer join a private network such as [Tailscale](https://tailscale.com/pricing) (free for up to 6 people, not for business). Nothing is open to the internet | A hosted project in a US region |
 | Accounts to open | Tailscale | Supabase, Turnstile |
 | Sign-in codes | Mailbox on the computer: its owner passes the code on | Real email. For a handful of people an ordinary mailbox of the owner can send it ([own SMTP sender](https://supabase.com/docs/guides/auth/auth-smtp), 30 an hour) |
-| Works when | The computer is on. Written letters wait on the phone until then | Always, but pauses after about a week without use. It can be started again for a year |
+| Works when | The computer is on. Written letters wait on the phone until then | Always, but may pause after a week of little use; a warning comes a week before. It can be started again for a year |
 | Backups | Automatic, on the computer; set up a copy elsewhere once | None by the host. Somebody makes an encrypted dump every day; our scripts cannot do that yet for a hosted project ([RECOVERY.md](RECOVERY.md#hosted-project)) |
 | Who can read the letters | The computer's owner | Whoever has the hosting account, and the host |
 | App | One Android build for the fixed private address | Android; iPhone needs an Apple membership ($8.25 a month) |
@@ -25,8 +25,8 @@ For 2 to 10 invited adults in different places. It needs accounts, so **nothing 
 
 **Recommendation:** A for two people, because everything but the private network is already tested. B when more people join or the computer cannot stay on.
 
-Optional: a domain (about $1 a month) with Resend Free, so that codes come from their own address; Supabase Pro ($25) if nobody will look after backups.
-That is the one safeguard not to save on. Supabase's own sender is no way out: it reaches only the project's team.
+Optional: a domain (about $1 a month) with Resend Free, so that codes come from their own address; and Supabase Pro ($25).
+The daily backup is the one safeguard not to save on: if nobody looks after one of our own, Pro is required, not optional. Supabase's own sender is no way out: it reaches only the project's team.
 
 ## Steps for way B
 1. **Owner:** decide who takes part (adults; no strangers), and open the accounts for Supabase, the email sender and Cloudflare. Use

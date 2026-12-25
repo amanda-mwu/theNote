@@ -128,6 +128,24 @@ test('what a run by hand can cost at most is what its box says', () => {
   assert.equal(start('ios.yml', {}).limit, 145);
 });
 
+test('what starts anything at all: no clock, no other workflow than these, and a push only on main', () => {
+  const starts = Object.fromEntries(Object.entries(files).map(([file, { on }]) => [file, Object.keys(on).sort().join()]));
+  assert.deepEqual(starts, {
+    'android.yml': 'push,workflow_dispatch', 'ci.yml': 'push,workflow_dispatch', 'ios-again.yml': 'workflow_run', 'ios.yml': 'push,workflow_dispatch', 'repository-scan.yml': 'pull_request,push',
+  });
+  for (const { on } of Object.values(files)) if (on.push) assert.deepEqual(on.push.branches, ['main']);
+});
+
+test('a finished app from the cache is used only for the same sources, and a change of them starts the phones', () => {
+  for (const file of ['ios.yml', 'android.yml']) {
+    const { on, jobs: { now: _now, publish: _publish, ...phone } } = files[file];
+    const [{ steps }] = Object.values(phone);
+    const sources = [...steps.find((step) => step.id === 'built').with.key.matchAll(/'([^']+)'/g)].map(([, name]) => name);
+    for (const name of ['src/**', 'plugins/**', 'app.config.ts', 'babel.config.js', 'metro.config.js', 'package-lock.json']) assert.ok(sources.includes(name), `${file} ${name}`);
+    for (const name of sources) assert.ok(on.push.paths.includes(name), `${file} ${name}`);
+  }
+});
+
 test('ios-again.yml: never while private, never when repeated itself, only for the newest commit and not for ever', () => {
   const runs = (change = {}, { hidden = false, attempt = 1 } = {}) => Boolean(work(files['ios-again.yml'].jobs.again.if, { github: {
     sha: 'a', run_attempt: String(attempt), event: { repository: { private: hidden }, workflow_run: { conclusion: 'failure', head_sha: 'a', run_attempt: 1, ...change } },

@@ -1,7 +1,7 @@
 export { BrandMark } from './BrandMark';
 export { Icon, type IconName } from './Icon';
 export { AvatarArt, avatarName } from './AvatarArt';
-export { STAMP_RATIO, StampArt } from './StampArt';
+export { StampArt } from './StampArt';
 export { Illustration, type IllustrationId } from './Illustration';
 export { SealArt } from './SealArt';
 export {

@@ -32,4 +32,4 @@ name: 3-read
 # What was put away is not on Notes any more.
 - tapOn: { text: "Notes", index: -1 }
 - extendedWaitUntil: { visible: "Good (morning|afternoon|evening), Ada", timeout: 10000 }
-- assertNotVisible: ".*Marmalade.*"
+- assertNotVisible: "A note from Ben.*"

@@ -94,6 +94,8 @@ export interface LetterFilters {
   /** Questions only: whether there is an answer. */
   answered?: boolean;
   archived?: boolean;
+  /** Leaves out what was put away, except a question whose answer was not looked at yet. */
+  current?: true;
   /** ISO times; `from` is included, `before` is not. */
   from?: string;
   before?: string;
@@ -112,6 +114,20 @@ export interface SearchHit {
 
 /** An answer to one's own question that was not looked at yet. Lists only say that it is there: its text is empty. */
 const UNSEEN_ANSWER = 'mine = 1 AND answer_body IS NOT NULL AND opened_at IS NULL';
+
+const withoutUnseen = (letter: LocalLetter): LocalLetter => {
+  if (letter.mine && letter.answer && letter.opened_at === null) letter.answer.body = '';
+  return letter;
+};
+
+/** The newest answers that were not looked at yet, by the time they were given. Also for questions that were put away. */
+export async function newAnswers(sql: Sql, exceptPeople: string[], limit: number): Promise<LocalLetter[]> {
+  const rows = await sql.all<Row>(
+    `SELECT ${COLUMNS} FROM letters_now WHERE ${UNSEEN_ANSWER} AND other_id NOT IN (${ANY_OF}) ORDER BY answered_at DESC, id DESC LIMIT ?`,
+    [JSON.stringify(exceptPeople), limit],
+  );
+  return rows.map((row) => withoutUnseen(toLetter(row)));
+}
 
 export interface PersonNames { userId: string; names: string[] }
 
@@ -134,6 +150,7 @@ function where(filters: LetterFilters): { sql: string[]; params: SqlValue[] } {
   if (filters.later !== undefined) add('later = ?', bit(filters.later));
   if (filters.favorite !== undefined) add('favorite = ?', bit(filters.favorite));
   if (filters.archived !== undefined) add('archived = ?', bit(filters.archived));
+  if (filters.current) add(`(archived = 0 OR (${UNSEEN_ANSWER}))`);
   if (filters.answered !== undefined) {
     add(`kind = 'question' AND answer_body IS ${filters.answered ? 'NOT NULL' : 'NULL'}`);
   }
@@ -204,8 +221,7 @@ export async function findLetters(
   const last = page[page.length - 1];
   return {
     items: page.map((row) => {
-      const letter = toLetter(row);
-      if (letter.mine && letter.answer && letter.opened_at === null) letter.answer.body = '';
+      const letter = withoutUnseen(toLetter(row));
       return {
         letter,
         top: row.top === 1,

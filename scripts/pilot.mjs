@@ -537,7 +537,7 @@ async function build() {
   writeFileSync(log, `${r.stdout}\n${r.stderr}`);
   if (r.status !== 0) stopWith('The app could not be built. The full record is in:', `  ${log}`);
   signApp();
-  const commit = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
+  const commit = execFileSync('git', ['describe', '--always', '--dirty', '--exclude', '*'], { cwd: root, encoding: 'utf8' }).trim();
   state.build = { address, ca: fingerprint(authority().cert), commit, at: new Date().toISOString() };
   saveState(state);
   say('Done. Now run START-THE-NOTE.ps1; it says how to get the app onto the phones.');

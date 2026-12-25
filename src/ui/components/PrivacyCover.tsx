@@ -1,17 +1,18 @@
 import { useEffect, useState } from 'react';
-import { AppState, StyleSheet, View } from 'react-native';
+import { AppState, Platform, StyleSheet, View } from 'react-native';
 import { BrandMark } from '../../art';
 import { useTheme } from '../theme';
 
 /**
- * Plain paper over everything while the app is not in front, so the picture in the app switcher holds no
- * words. Every native modal is a window of its own and needs one too.
- * iOS says `inactive` before it takes that picture. Android only says `background`, and may be quicker than we are.
+ * iPhone: plain paper over everything while the app is not in front, so the picture in the app switcher holds no words. A second layer under
+ * the window that plugins/private-recents.js puts above the app. Every native modal is a window of its own and needs one too.
+ * Android hears of it here too late, and too late again when the app is back; there the plugin does it alone.
  */
 export function PrivacyCover() {
   const { colors } = useTheme();
   const [away, setAway] = useState(false);
   useEffect(() => {
+    if (Platform.OS !== 'ios') return undefined;
     const listener = AppState.addEventListener('change', (state) => setAway(state === 'inactive' || state === 'background'));
     return () => listener.remove();
   }, []);

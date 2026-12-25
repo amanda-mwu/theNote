@@ -22,13 +22,21 @@ Needed for every `eas-cli` command below. Not run yet.
 - Internal test: upload the bundle to Internal testing, add testers by email, share the opt-in link.
 
 ## iPhone
-- Without an Apple account: `.github/workflows/ios.yml` builds the app for the simulator and plays the main journeys. It runs with a push while the
-  repository is public, where it costs nothing; while it is private it does not run at all. It does not show that the app can be installed on an iPhone.
+- Without an Apple account: `.github/workflows/ios.yml` builds the app for the simulator and plays the main journeys. While the repository is
+  public it runs with a push and costs nothing; while it is private only by hand (below). It does not show that the app can be installed on an iPhone.
 - A build for a real iPhone needs macOS or EAS, and signing. From Windows: `npx eas-cli build --profile development --platform ios` (simulator) or `production` (signed, needs an
   Apple Developer membership).
 - Requirements: Xcode 26 and iOS 26 SDK, age rating questions, App Privacy, export compliance.
 - Export compliance: the app declares only exempt encryption (HTTPS, Keychain, and SQLCipher built on Apple's own cryptography). The owner confirms this at upload.
 - TestFlight: `npx eas-cli submit --platform ios`, then add internal testers in App Store Connect.
+
+## Before the repository turns private again
+1. No phone run may be queued or running under *Actions*.
+2. Never use "Re-run" on a phone run of a commit older than `45ba746` (24 December 2026, 09:17 Pacific). GitHub allows it for 30 days, until about 2027-01-24, and it could cost up to $9.02.
+3. In GitHub's billing settings, keep the Actions budget at $0 with "stop usage" on, and the cache limit at 10 GB.
+4. Afterwards try one phone run by hand, Android first (at most $0.72 of the $12 a month), with the box `use_included_minutes` ticked. An iPhone run costs at most $4.71.
+
+What was public can live on in copies (forks) that others made.
 
 ## For the reviewers
 Reviewers cannot read emailed codes. Make the one account that may have a password as described in `DATABASE.md`, "Review account": join in

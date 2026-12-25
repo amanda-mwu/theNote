@@ -6,7 +6,7 @@ import { ENVELOPE_RATIO, FLAP_RATIO } from '@/art';
 import { useSyncStatus, type SendResult } from '@/data';
 import type { StampId } from '@/domain/catalog';
 import { ERROR_TEXT } from '@/domain/errors';
-import type { LetterStyle } from '@/domain/types';
+import type { ChosenStyle } from '@/domain/types';
 import { Button, EnvelopeSealing, Screen, Text, useAnnounce } from '@/ui/components';
 import { useTheme } from '@/ui/theme';
 import { useHaptic } from '@/ui/useRun';
@@ -20,7 +20,7 @@ const BUSY = 'Almost there…';
 
 export interface SendingProps {
   /** Answers have no stamp. */
-  style: Omit<LetterStyle, 'stamp'> & { stamp?: StampId };
+  style: ChosenStyle & { stamp?: StampId };
   name: string;
   /** Default `letter`. */
   what?: 'letter' | 'answer';

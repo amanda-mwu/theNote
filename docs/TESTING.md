@@ -7,7 +7,7 @@ What was run, when, and with which result is in [QA_RESULTS.md](QA_RESULTS.md).
 | `npm run typecheck`, `npm run lint` | Types and code rules | – |
 | `npm test` | Rules, storage, sync, outbox, search, screens. The `live` project talks to the real local server and is skipped without it | Local stack for `live` |
 | `npm run test:db` | Access rules, every server function, concurrency, retention, deletion, attacks, speed with 10,000 letters | Local stack |
-| `npm run test:scripts` | Backups: encryption, key, copies, what is removed and what never is. The pilot's certificates, and its commands without a server | – |
+| `npm run test:scripts` | Backups: encryption, key, copies, what is removed and what never is. The pilot's certificates, and its commands without a server. When each workflow at GitHub may start, and with which rights | – |
 | `supabase db lint --level error` | Database functions | Local stack |
 | `npm run check:config` | App configuration and dependency versions | Network |
 | `npx expo export --platform android --platform ios` | Both app bundles compile | – |
@@ -16,8 +16,10 @@ What was run, when, and with which result is in [QA_RESULTS.md](QA_RESULTS.md).
 | `node scripts/measure-archive.mjs` | Speed with 1,000, 10,000 and 50,000 letters on this computer | – |
 | `npm run test:device` | Journeys on a phone, files in `.maestro` | Emulator or phone, test build, [Maestro](https://maestro.dev), Java 17 |
 
-GitHub scans every push for secrets. When code changes on `main` it also runs everything except the phone tests, the restore exercise and the speed measurement, tries the pilot server and looks for known
-weaknesses in dependencies. The iPhone run (`.github/workflows/ios.yml`) starts with every push while the repository is public, and queues again by itself when GitHub has no Mac free (`ios-again.yml`). While it is private nothing runs on a Mac, because those minutes cost money.
+GitHub scans the whole history for secrets with every push and every pull request (`repository-scan.yml`). When code changes on `main` it also runs everything except the phone tests, the restore exercise and the speed measurement, tries the pilot server and looks for known
+weaknesses in dependencies. The phone runs (`android.yml`, `ios.yml`) start with every change to the app while the repository is public; the iPhone run queues again by itself when GitHub has no Mac
+free (`ios-again.yml`). While it is private they start only by hand, with the box `use_included_minutes` ticked, because those minutes cost money.
+To repeat a run choose "Re-run all jobs", never "Re-run failed jobs": that one starts nothing. In a private repository start a new run instead.
 A failed app test leaves its name and circumstances in `test-results/failed-tests.log`.
 
 ## Phone journeys

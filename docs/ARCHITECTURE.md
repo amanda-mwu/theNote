@@ -20,7 +20,7 @@ the identifiers of the chosen paper, envelope, stamp, seal and avatar.
 
 | On the phone only | On the server |
 |---|---|
-| Drafts, unsent letters, the search text, what is on the screen, artwork | Account, connections, sent notes, questions and answers, each person's own marks, stamps, preferences, safety records |
+| Drafts, unsent letters, the search text, what is on the screen, artwork | Account, connections, sent notes, questions and answers, each person's own marks, preferences, safety records |
 
 Each letter exists once on the server, with one small private row for each of the two people. Putting a letter away or marking it never copies it.
 

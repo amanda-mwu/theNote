@@ -13,6 +13,8 @@ on:
       - assets/fonts/**
       - plugins/**
       - app.config.ts
+      - babel.config.js
+      - metro.config.js
       - package-lock.json
       - supabase/**
       - .maestro/*.yaml
@@ -130,7 +132,7 @@ jobs:
         id: built
         with:
           path: dist/app-release.apk
-          key: android-x86_64-2.115.0-${{ hashFiles('src/**', 'assets/images/**', 'assets/fonts/**', 'plugins/**', 'app.config.ts', 'package-lock.json') }}
+          key: android-x86_64-2.115.0-${{ hashFiles('src/**', 'assets/images/**', 'assets/fonts/**', 'plugins/**', 'app.config.ts', 'babel.config.js', 'metro.config.js', 'package-lock.json') }}
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         id: gradle
         if: steps.built.outputs.cache-hit != 'true'

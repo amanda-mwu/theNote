@@ -3,7 +3,7 @@
 | Situation | What to do |
 |---|---|
 | Person loses a phone | Sign in on the new one with an email code: letters, answers, archive, favourites and people return. Drafts and unsent letters lived only on the lost phone. Settings › Account › Devices ends the old session, which also wipes that phone at its next contact. |
-| Person loses the email address | With a recovery code that was made in time and has waited its 7 days: the account moves to a new address, from the sign-in screen. Without one there is no way back, and the app says so. Whether a person may ever check somebody's identity by hand instead, and how, is the owner's decision (`DECISIONS.md`, open). While both mailboxes still work: Settings › Account › Email. |
+| Person loses the email address | With a recovery code that was made in time and has waited its 7 days: the account moves to a new address, from the sign-in screen. Without one there is no way back, and the app says so: support checks nobody's identity by hand (`DECISIONS.md`, 37). While both mailboxes still work: Settings › Account › Email. |
 | Local database damaged or key lost | The app builds a new local file, copies drafts and unsent letters that can still be read, switches over, and only then deletes the old one. Everything else is downloaded again. If that can't be finished, the old file stays and the next start tries again. Without the key nothing in it can be read. |
 | Bad migration | "A migration went wrong" below. |
 | The computer with the pilot is lost or broken | "After a lost computer" below. |
@@ -124,7 +124,7 @@ A restore brings their account and letters back, which breaks our promise. So:
 
 ### People who moved to another address after the backup
 - **With a recovery code, and the list says so:** the old address, whose mailbox they had lost, is closed again. The code they had at the time of the backup works
-  again, so they move once more from the sign-in screen. If they made that code only after the backup, there is no way back in the app: support sets the address by hand.
+  again, so they move once more from the sign-in screen. If they made that code only after the backup, there is no way back: support gives no account back by hand (decision 37). Frequent backups keep that gap small.
 - **Without a list, or with an ordinary change of address:** they are back at the old address, and nobody is told. Ask them.
 - A recovery code that was still in its 7 days of waiting starts them again. Its owner may have ended it because a thief had made it; now every phone shows it once more.
   A working code that was removed or replaced after the backup works again. Whoever did that has to make a new one.

@@ -4,7 +4,7 @@ import type { StampId } from '../domain/catalog';
 import { inks as k, rosettePath } from './inks';
 
 /** Width to height of every stamp. */
-export const STAMP_RATIO = 72 / 88;
+const STAMP_RATIO = 72 / 88;
 
 /** 9 by 11 perforations around a 72 by 88 sheet. */
 const PERFORATED = (() => {

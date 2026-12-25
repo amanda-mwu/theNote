@@ -18,6 +18,7 @@
  *   useAccount, usePreferences, usePerson(userId), useAge, useSyncStatus
  *   useNotes(people), useQuestions(tab), useArchive(query, filters): `{ items, hasMore, loadMore }`
  *     useNotes: sealed ones first (`hit.top`), and `regroup` when Notes is entered again
+ *   useNewAnswers(exceptPeople, limit)
  *   useLetter(id), useDrafts, useDraft(id), useOutbox, useReminder
  *
  * Doing: `actions.*`. They reject with `AppError`; show `ERROR_TEXT[error.code]`.
@@ -31,7 +32,7 @@
 export { actions } from '@/state/actions';
 export { CaptchaGate } from '@/state/CaptchaGate';
 export {
-  personName, useAccount, useAge, useAppStart, useArchive, useDraft, useDrafts, useLetter, useNotes,
+  personName, useAccount, useAge, useAppStart, useArchive, useDraft, useDrafts, useLetter, useNewAnswers, useNotes,
   useOutbox, usePerson, usePreferences, useQuestions, useReminder, useSession, useSyncStatus,
   type LetterList, type NoteList, type QuestionTab,
 } from '@/state/hooks';

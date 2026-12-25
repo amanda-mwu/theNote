@@ -16,12 +16,13 @@ This is the only list. Other documents point here.
 | A lawyer's view on teens in Tennessee, Nebraska and Virginia ([CHILD_SAFETY.md](CHILD_SAFETY.md)) | US release to people under 18 |
 | A signed iPhone build on a real iPhone. So far the app ran only in Apple's simulator, there with a server ([QA_RESULTS.md](QA_RESULTS.md)) | iPhone release |
 | Any real phone at all: feel of the animations, vibration, TalkBack and VoiceOver by ear, battery | Every release |
-| A backup of the hosted server, restored once | Every release |
+| A daily backup of the hosted server, by our own script (not built yet) or the paid plan, restored once | Every release |
 | A parental consent provider, and a lawyer's approval of the notice to parents. The server refuses test consent in production | Age 12 only, which stays closed until then |
 
 ## Accepted for the first version
 - **No outside professional has reviewed or attacked the app.** The security reviews were internal ([AGENT_REVIEWS.md](AGENT_REVIEWS.md)).
-- **Not end-to-end encrypted.** Whoever runs the server could read letters. The app says so.
+- **Not end-to-end encrypted, and not for sensitive correspondence.** Whoever runs the server could read letters. The app says so.
+- **In the pilot at home, whoever runs the computer can sign in as either person**: it controls the mailbox of both ([PILOT.md](PILOT.md)).
 - **An address can be tested for an account** through the sign-in service's own endpoints. CAPTCHA and rate limits slow it down.
 - **A suspended person can come back** with another email address.
 - **Moderation can hint at a report.** When a moderator removes a letter it also leaves the sender's mailbox, and a warning is shown to the person warned.
@@ -31,9 +32,9 @@ This is the only list. Other documents point here.
 - **Whoever owns a mailbox that a child or a lowered account used before** may be refused for up to 12 months. Support can lift it.
 - **A guardian can start the 30-day waiting period again** by removing a child's enrolment and giving consent once more.
 - **A child may stay locked for up to a year after turning 13** if the phone's store keeps reporting the old age range. An appeal lifts it.
-- **The app switcher can show an open letter** when someone goes there straight from it: Android 13 and later hide it only once the app has been left,
-  Android 12 and older not at all (seen on Android 7). iPhones are meant to cover it; not tried.
-- **Changing the email address needs both mailboxes**, or a recovery code made at least 7 days before. Whoever has neither needs a person's help.
+- **The app switcher:** TODO-FINAL (which versions of Android, and the iPhone, still show an open letter, and when).
+- **Changing the email address needs both mailboxes**, or a recovery code made at least 7 days before. **Whoever has neither can't get back in:**
+  support gives no account back by hand.
 - **An app that is too old** still shows its letters, but sends and fetches nothing until it is updated.
 - **A phone whose clock runs an hour or more fast** renews its sign-in at every call. In one rare case that can end the next person's sign-in: somebody
   signs out while a renewal is under way, another person signs in within seconds, and the server then refuses the renewal.

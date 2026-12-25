@@ -14,7 +14,7 @@ A fifth pass on the same day, by a reviewer who had seen none of the earlier rou
 A sixth pass, also on 2026-12-23, attacked the fixes for 21 to 27, the pilot server and the backup scripts on a pilot server of its own. It found 28 to 33.
 Another device in the Wi-Fi was not used: the server was called through its network address from the same computer.
 
-The same reviewer checked the fixes for 28, 29, 31 and 32 at commit `a97e699`. All four are closed. The cover for the app switcher was read, not tried on a phone.
+The same reviewer checked the fixes for 28, 29, 31 and 32 at commit `a97e699`. All four are closed.
 
 ## What we protect, from whom
 
@@ -55,7 +55,12 @@ unlocked phone, a store reviewer, a moderator, the operator. The app itself is n
 - The app contains only public values. `app.config.ts` refuses a production build with a key that is not publishable or a local address.
 - Service key: moderation computer and edge functions only. It reaches all Auth users, so treat it like the database itself.
 - `CONSENT_WEBHOOK_SECRET`, `ALERT_TOKEN`: function secrets, never in the repository. Rotate after anyone with access leaves.
-- CI needs no secrets, runs with read-only rights and scans the history with gitleaks.
+- CI needs no secrets of ours and runs with read-only rights. Two jobs may do more: publishing the cleaned report of a phone run (`contents: write`) and queueing an iPhone run
+  again (`actions: write`).
+- `repository-scan.yml` looks for secrets in the whole history with every push and pull request. The scanner is fixed by its digest and runs without a network; the scan fails when no history
+  was read, and nothing in the repository can switch it off (comment, attributes, ignore file). It guards against accidents, not against a determined author, and it runs after the push:
+  a key that was pushed must be replaced.
+- Accepted while the repository is public: a pull request from a copy can cancel a phone run. What was public stays public in copies.
 
 ## Findings
 
@@ -146,10 +151,10 @@ Reviewed one by one on 2026-12-23, together with the "Accepted" list in [KNOWN_L
 | The pilot has one shared limit for sign-in (30) | Low | Two people at home. About 1,200 tries for each code of eight digits, or one chance in 80,000 | Partly | None, pilot only. A hosted project has its own limits | Accept |
 | The pilot's policy pages, and the app download while it is open, are not encrypted | Low | A browser does not know the pilot's certificate | Partly | Someone attacking the Wi-Fi could change them | Accept at home. Install by cable; everything the app itself sends is encrypted and checked |
 | The key of the encrypted backups lies on the same computer | Low | The backup runs by itself | No | Whoever has the computer has the letters anyway. Copies elsewhere are unreadable without the key | Accept. The scripts refuse to put the key beside the copies as far as they can see it |
-| On Android the app switcher shows an open letter live when someone goes there straight from it. Android 13 and later hide it once the app was left; older versions keep showing it. Tried on Android 16 and 7 | Low | Blocking it always would also block screenshots of one's own letters | Partly | Someone who looks at, or holds, the unlocked phone can read that letter | Accept. Offer a "hide in the app switcher" setting if people ask |
+| The app switcher: TODO-FINAL (what it still shows, on which versions) | Low | Blocking it always would also block screenshots of one's own letters | Partly | Someone who looks at, or holds, the unlocked phone can read that letter | TODO-FINAL |
 | The password of the pilot's signing key lies beside the key in `.pilot` | Low | Acceptable at home: whoever can read that folder can read the server's secrets as well | Yes | None: a store build must use another key, kept by the store or in a password manager | Accept for the pilot. Never use this key for a published app |
-| Old pilot backups stay when the pilot is not started any more, or after `erase`: a new server does not recognise the old one's | Low | Nothing runs while the pilot is off, and `erase` must not take the last copy | Partly | None, pilot only. Hosted backups expire by themselves | When the pilot ends, delete its folder in `backups/` by hand |
-| Changing the address needs both mailboxes | Low | Otherwise a stolen session could take the account | No | Whoever lost the old mailbox needs a recovery code made in time, or a person's help | Accept. Decide how support checks who is asking |
+| Old pilot backups stay when the pilot is not started any more, or after `erase`: a new server does not recognise the old one's | Low | Nothing runs while the pilot is off, and `erase` must not take the last copy | Partly | None, pilot only. On the paid plan the host's backups expire by themselves; our own of a hosted server must be removed after 7 days | When the pilot ends, delete its folder in `backups/` by hand |
+| Changing the address needs both mailboxes | Low | Otherwise a stolen session could take the account | No | Whoever lost the old mailbox needs a recovery code made at least 7 days before, or loses the account | Accept. Support gives no account back by hand (DECISIONS 37) |
 | Only the app, not the server, stops a version that is too old | Low | It protects against faults, not attackers; the server checks every call anyway | Yes | A changed app can ignore it and gains nothing | Accept. Blocking, reporting, leaving and taking one's data work in an old version too |
 
 Two entries of that list, no push notifications and English only, are not about security.
@@ -174,7 +179,7 @@ does not use: checked on 2026-12-23, neither they nor `css-select` are in the ex
 - [ ] `purge_expired()` scheduled and checked; nothing runs it today, so no retention period holds yet
 - [x] On a virtual Android phone: database file unreadable, wipe on sign-out, account switch ([QA_RESULTS.md](QA_RESULTS.md))
 - [x] On Apple's simulator: files, cookies and the reply cache hold no letter, address or token, also after somebody else signs in
-- [ ] The picture in the app switcher: covered in the code (`PrivacyCover`, `plugins/private-recents.js`), with the limit named above. Not tried by the reviewer; by the project on Android 7 and 16, on an iPhone not at all
+- [ ] The picture in the app switcher: covered in the code (`PrivacyCover`, `plugins/private-recents.js`), with the limit named above. Tried: TODO-FINAL
 - [ ] The same checks on a real iPhone
 - [ ] Store age signals with real accounts. On iOS the code takes an upper bound of 13 as "under 13"; confirm what Apple really sends
 - [ ] Review account made as in `DATABASE.md`; its password is only in the store consoles. Remove the flag when it is not needed

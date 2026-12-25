@@ -4,7 +4,6 @@ import Animated, { useAnimatedStyle, useDerivedValue, withTiming } from 'react-n
 import type { AvatarId, PersonColor } from '../../domain/catalog';
 import { AvatarArt, Icon, type IconName } from '../../art';
 import { TOUCH, useTheme } from '../theme';
-import { Button } from './Button';
 import { Tap } from './Tap';
 import { Text } from './Text';
 
@@ -191,10 +190,9 @@ export function SwitchRow({ title, subtitle, icon, value, onValueChange, disable
 export interface SectionHeaderProps {
   title: string;
   subtitle?: string | undefined;
-  action?: { label: string; onPress: () => void } | undefined;
 }
 
-export function SectionHeader({ title, subtitle, action }: SectionHeaderProps) {
+export function SectionHeader({ title, subtitle }: SectionHeaderProps) {
   const { largeText } = useTheme();
   return (
     <View style={[largeText ? styles.sectionStack : styles.section, largeText || subtitle ? styles.sectionApart : null]}>
@@ -202,7 +200,6 @@ export function SectionHeader({ title, subtitle, action }: SectionHeaderProps) {
         <Text variant="heading">{title}</Text>
         {subtitle ? <Text variant="caption" tone="muted" style={styles.sectionNote}>{subtitle}</Text> : null}
       </View>
-      {action ? <Button variant="quiet" size="inline" label={action.label} onPress={action.onPress} style={largeText ? styles.sectionAction : null} /> : null}
     </View>
   );
 }
@@ -228,6 +225,5 @@ const styles = StyleSheet.create({
   // One plain line gets this room from its height; anything taller would sit too close to what is above.
   sectionApart: { paddingTop: 8 },
   sectionNote: { paddingTop: 2, paddingBottom: 4 },
-  sectionAction: { marginLeft: -16 },
   section: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: TOUCH },
 });

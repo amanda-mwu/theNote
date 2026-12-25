@@ -11,7 +11,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Problem, SiteLinks, WaitingPage } from '@/features/settings/parts';
 import {
   AvatarPicker, Banner, Button, CharacterCount, Chip, CodeInput, ConfirmDialog, EmptyState, EnvelopeListSkeleton, ErrorState, FavoriteButton, Header, IconButton,
-  ListRow, OfflineBanner, PersonColorPicker, SealPicker, SectionHeader, SegmentedControl, Sheet,  StationeryPicker, SwitchRow, TextField, ToastProvider,
+  ListRow, OfflineBanner, PersonColorPicker, SealPicker, SectionHeader, SegmentedControl, Sheet, StationeryPicker, SwitchRow, TextField, ToastProvider,
   useAnnounceChange,
 } from '@/ui/components';
 import { ThemeProvider } from '@/ui/theme';
@@ -49,7 +49,7 @@ it.each([1, 2])('leaves at least 48 for a finger on every control, with text %s 
       <SegmentedControl label="Which" value="a" onChange={nothing} options={[{ value: 'a', label: 'One' }, { value: 'b', label: 'Two' }]} />
       <ListRow title="Row" onPress={nothing} />
       <SwitchRow title="Switch" value onValueChange={nothing} />
-      <SectionHeader title="Section" action={action} />
+      <SectionHeader title="Section" />
       <Banner message="News" action={action} onDismiss={nothing} />
       <EmptyState illustration="mailbox" title="Empty" action={action} secondaryAction={action} />
       <FavoriteButton value onChange={nothing} />

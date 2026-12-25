@@ -1,6 +1,6 @@
 appId: ${APP_ID}
 ---
-- runFlow: home.yaml
+- runFlow: notes.yaml
 - tapOn: { text: "Questions", index: -1 }
 - tapOn: "Answered"
 - tapOn: "A question from Ben.*"

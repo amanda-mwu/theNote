@@ -152,13 +152,18 @@ export const useNotes = (people: Pick<LetterFilters, 'personId' | 'onlyPeople' |
 
 export type QuestionTab = 'toAnswer' | 'asked' | 'answered';
 const QUESTION_TABS: Record<QuestionTab, LetterFilters> = {
-  toAnswer: { direction: 'received', answered: false },
-  asked: { direction: 'sent', answered: false },
-  answered: { answered: true },
+  toAnswer: { direction: 'received', answered: false, archived: false },
+  asked: { direction: 'sent', answered: false, archived: false },
+  // The complete list of new answers: `useNewAnswers` shows only a few of them.
+  answered: { answered: true, current: true },
 };
 /** `letter.answerStatus` is set while your answer waits in the outbox. */
 export const useQuestions = (tab: QuestionTab): LetterList =>
-  useLetterPages({ kind: 'question', archived: false, ...QUESTION_TABS[tab] });
+  useLetterPages({ kind: 'question', ...QUESTION_TABS[tab] });
+
+/** At most `limit` answers that were not looked at yet, the newest first. */
+export const useNewAnswers = (exceptPeople: string[], limit: number): LocalLetter[] | undefined =>
+  useLocal(['letters'], JSON.stringify([exceptPeople, limit]), (scope) => scope.newAnswers(exceptPeople, limit));
 
 /**
  * Everything, archived or not, with search. `items[].ranges` are the matches to highlight; use

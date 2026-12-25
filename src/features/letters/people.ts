@@ -10,6 +10,8 @@ export const nameOf = (person: Connection | null | undefined) => (person ? perso
 
 export interface People {
   all: Connection[];
+  /** User ids of those kept quiet. Sorted: it is part of a list's key. */
+  quiet: string[];
   byUser: ReadonlyMap<string, Connection>;
   name: (userId: string) => string;
 }
@@ -22,6 +24,7 @@ export function usePeople(): People {
       (a, b) => Number(b.favorite) - Number(a.favorite) || personName(a).localeCompare(personName(b)),
     );
     const byUser = new Map(all.map((c) => [c.user_id, c]));
-    return { all, byUser, name: (userId) => nameOf(byUser.get(userId)) };
+    const quiet = all.filter((c) => c.muted).map((c) => c.user_id).sort();
+    return { all, quiet, byUser, name: (userId) => nameOf(byUser.get(userId)) };
   }, [connections]);
 }

@@ -28,7 +28,9 @@ export const letterOpening = (kind: Letter['kind'], from: string, to: string) =>
 /** The page a letter leaves when it is put away. A note one sent stays under Sent all the same. */
 const placeOf = ({ kind, mine }: Pick<Letter, 'kind' | 'mine'>) => (kind === 'question' ? 'Questions' : mine ? null : 'Notes');
 /** What putting a letter away does. */
-export function putAwayHint(letter: Pick<Letter, 'kind' | 'mine'>): string {
+export function putAwayHint(letter: Pick<Letter, 'kind' | 'mine' | 'opened_at' | 'answer' | 'later'>): string {
+  if (isAnswerSealed(letter)) return 'It goes to the Archive, and stays under Questions until you open the answer';
+  if (letter.kind === 'question' && !letter.mine && !letter.answer && letter.later) return 'It goes to the Archive, and stays under “Kept for later”';
   const place = placeOf(letter);
   return place ? `It leaves ${place} and stays in the Archive` : 'You’ll find it in the Archive and under Sent';
 }

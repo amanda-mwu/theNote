@@ -198,8 +198,9 @@ Report snapshots and audit rows survive without a link to the profile for the do
 - `mod_act` also takes `suspend_and_remove`. Reports with the reason `threat` or `self_harm` alert like `child_safety` and are listed right after it.
 - **Unsent letters.** Letters to one person go out in the order they were written. A letter refused because the connection ended can be sent again once the two are
   connected again. After an attempt with an unknown outcome, taking it back says that it may already have arrived.
-- **Answers.** Words someone wrote are always reachable, also when the question is gone or was answered on another device. Home shows a new answer also when the
-  question was put away; it stays silent for people the reader has made quiet.
+- **Answers.** Words someone wrote are always reachable, also when the question is gone or was answered on another device. Questions shows the
+  three newest unseen answers on top, by the date of the answer, also when the question was put away; not those of people the reader has made quiet. All of them are
+  under "Answered" until they were looked at. Notes shows none.
 
 ## Private registration (2026-12-23)
 Two switches in `private.settings`, both off by default and set by the owner in SQL: `registration` (`open` | `invited`) and `adults_only`.

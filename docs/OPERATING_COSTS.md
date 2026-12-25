@@ -120,7 +120,7 @@ Not to be cut, whatever the plan: backups with a practised restore, CAPTCHA, the
 
 Pro is no reason to stop our own copy: its backups are daily too, and they vanish with the project.
 
-**What our texts promise:** the [privacy policy](../site/privacy.html) says that backups clear after about 7 days and that we clean up once a day. The
+**What our texts promise:** the [privacy policy](../site/privacy.html) says that backups clear within 7 days and that we clean up once a day. The
 [terms](../site/terms.html) say that letters may be lost and that the app may not always work. Neither promises backups, availability or support.
 
 ### When the paid plan becomes required
@@ -152,7 +152,7 @@ but its SOC 2 report only with the Team plan, $599 a month. Ask the lawyer early
 | [Turnstile](https://developers.cloudflare.com/turnstile/plans/) | 0 | |
 | [Tailscale](https://tailscale.com/pricing) | 0 for up to 6 people | Not for business use |
 | [Expo builds](https://expo.dev/pricing) | Free as above; Starter 19 | Free builds wait in a queue |
-| [GitHub Actions](https://docs.github.com/en/billing/reference/actions-runner-pricing), private repository | [12 a month included](https://docs.github.com/en/billing/concepts/product-billing/github-actions); Linux 0.006, Mac 0.062 a minute | Beyond that it stops, or costs money if a payment method is stored and no [budget](https://docs.github.com/en/billing/concepts/budgets-and-alerts) forbids it |
+| [GitHub Actions](https://docs.github.com/en/billing/reference/actions-runner-pricing), private repository | [12 a month included](https://docs.github.com/en/billing/concepts/product-billing/github-actions); Linux 0.006, Mac 0.062 a minute. At most: an iPhone run 4.71, an Android run 0.72, the tests of one push 0.27, the scan 0.03 | Phone runs start only by hand while it is private. Beyond the 12 it stops, or costs money if a payment method is stored. Only a [budget](https://docs.github.com/en/billing/concepts/budgets-and-alerts) of $0 with "Stop usage when budget limit is reached" forbids it, from the day it is made; without that option it only sends an email |
 | [Apple](https://developer.apple.com/programs/whats-included/), [Google Play](https://support.google.com/googleplay/android-developer/answer/6112435) | 99 a year, 25 once | New personal Google accounts need 12 testers for 14 days |
 | Domain | About 10–15 a year | From price lists of third parties |
 

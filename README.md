@@ -7,6 +7,9 @@ and nobody is told when. No read receipts, no online status, no deadlines, no st
 
 **State:** see [docs/PROGRESS.md](docs/PROGRESS.md). Not published in any store yet.
 
+**Not end-to-end encrypted:** whoever runs the server can read the letters. In the pilot at home that person can also sign in as either of the two people. It is no place for
+sensitive letters.
+
 ## Run it on this computer
 
 You need Node 24, Docker and the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started).
@@ -29,7 +32,7 @@ The browser is only a preview: its storage is not encrypted and it has no notifi
 |---|---|
 | Android emulator | `npm run build:android:test`, then `adb install -r dist/app-release.apk` |
 | Two real Android phones at home | Three scripts, no accounts, no cost: [docs/PILOT.md](docs/PILOT.md). It uses a server of its own, not the development one |
-| iPhone simulator | On a Mac: `npm run ios`. Without one, GitHub builds and opens it on every change to the app (`.github/workflows/ios.yml`) |
+| iPhone simulator | On a Mac: `npm run ios`. Without one, GitHub builds it and plays the journeys: with every change to the app while the repository is public, only when started by hand while it is private (`.github/workflows/ios.yml`) |
 | A real iPhone | Needs an Apple Developer account, see [docs/RELEASE.md](docs/RELEASE.md) |
 
 The Android build runs in Docker, because native paths are too long for Windows. The app does not run in Expo Go: it uses an

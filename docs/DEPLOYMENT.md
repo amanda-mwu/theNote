@@ -1,6 +1,7 @@
 # Deployment
 
 Nothing here has been run yet: it needs the owner's accounts. Use two hosted projects, staging and production, and do staging first.
+The free plan allows two active ones, and they share its 500 MB.
 
 ## 1. Public pages
 Fill in `site/` (`site/README.md` lists every gap) and host the folder on any static host with HTTPS. Its address is `EXPO_PUBLIC_SITE_URL`.
@@ -28,10 +29,11 @@ The CAPTCHA key in part 2 needs that host name. Publish the final texts only whe
    - Never run `supabase config push`: `config.toml` holds local test values.
 5. Schedule the daily clean-up (SQL in `DATABASE.md`, "Retention") and check `cron.job_run_details` the next day, then once a week: a failed run
    undoes that day's clean-up, and the periods in the privacy policy depend on it.
-6. Alerts: `supabase functions deploy report-alert --no-verify-jwt`; set `ALERT_TOKEN` (long random) and `ALERT_WEBHOOK_URL`; add a database
+6. Set up the daily backup and restore one before anybody is invited (`RECOVERY.md`, "Hosted project"). Our scripts can't do it for a hosted project yet.
+7. Alerts: `supabase functions deploy report-alert --no-verify-jwt`; set `ALERT_TOKEN` (long random) and `ALERT_WEBHOOK_URL`; add a database
    webhook on inserts into `private.report_alerts` with the header `Authorization: Bearer <ALERT_TOKEN>`. File a test report and see it arrive.
-7. Moderation: set up the trusted computer as in `MODERATION.md` and run `npm run moderation -- list`. It must show the test report from
-   step 6. Close it with `act <report id> dismiss "test"`. Try `hold` on staging only: it cannot be lifted for a year.
+8. Moderation: set up the trusted computer as in `MODERATION.md` and run `npm run moderation -- list`. It must show the test report from
+   step 7. Close it with `act <report id> dismiss "test"`. Try `hold` on staging only: it cannot be lifted for a year.
 
 ## 3. Parental consent (needed only to open age 12)
 1. Choose a provider whose method allows disclosure of a child's information. Email plus and text plus do not (`CHILD_SAFETY.md`).

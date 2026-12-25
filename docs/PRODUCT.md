@@ -31,8 +31,8 @@ People who already know each other: partners, friends, parents and children, sib
 | In | Why |
 |---|---|
 | Notes (1,500 characters) and questions (400) with one answer | The whole idea |
-| Paper, envelopes, seals, collectable stamps | Makes a short message feel like a gift |
-| Mailbox: open, favourite, archive, later, delete, search | Letters are for keeping |
+| Paper, envelopes and seals; a stamp that comes by itself to suit the paper | Makes a short message feel like a gift |
+| Notes, Questions, Archive: open, favourite, put away, keep for later, delete, search | Letters are for keeping |
 | Invitation code, link or QR; Note ID for adults | Reaches known people without a directory |
 | Nicknames, labels, colours, mute | Private to the person who sets them |
 | Block, report, appeal, session list, export, delete | Required by the stores, or basic decency |
@@ -47,12 +47,13 @@ People who already know each other: partners, friends, parents and children, sib
 | Groups, feeds, public pages | Would make this social media, with the ratings and laws that follow |
 | Contact upload, people search | Privacy, and unwanted contact with minors |
 | Scheduled letters | Useful later; not needed to prove the idea |
+| Collecting, levels, rewards for writing | Nobody should have to earn anything for thinking of someone |
 | Machine-written letters | The point is that a person wrote it |
 | Payments | Prove people keep using it first |
 
 ## Coming back without pressure
 - The reason to return is a letter from a real person. Nothing else should pretend to be one.
-- Stamps count distinct days with something sent, never consecutive days. A gap costs nothing.
+- What makes it pleasant is writing, folding, sealing and opening. Nothing is counted, earned or unlocked.
 - Gentle writing prompts appear only when someone opens the composer.
 - A finished mailbox is a good state. An empty screen never says someone is waiting.
 
@@ -61,10 +62,10 @@ both send within 30 days; people sending in month 3; reports and blocks per 1,00
 **Do not target** time in the app, daily opens or answer rate.
 
 ## Later: paid collections
-Optional one-time sets of paper, envelopes, stamps and seals. Rules to hold:
+Optional one-time sets of paper, envelopes and seals. Rules to hold:
 - Cosmetic only. Sending, answering, keeping and safety stay free.
 - One-time purchase through the stores. No subscription, random packs, timers or "last chance".
-- A recipient always sees the design without paying. Earned stamps are never sold.
+- A recipient always sees the design without paying. Stamps are free for everyone.
 - No purchases at age 12. Teens need a parent's approval where the law asks for it.
 - Adding purchases counts as a "significant change" under Texas law, needing fresh parental approval for minors
   ([comparison of state laws](https://fpf.org/wp-content/uploads/2026/06/FPF-Legislation-TX-UT-LA-App-Store-Accountability-Act-Comparison-Chart.pdf), checked 2026-12-23).

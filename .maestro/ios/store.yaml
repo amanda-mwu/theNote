@@ -1,4 +1,4 @@
-# The six pictures of docs/STORE_LISTING.md on an iPhone, the dark keyboard, and the icon on the home screen. Played by tools/ios/store.sh with freshly seeded people.
+# The six pictures of docs/STORE_LISTING.md on an iPhone, the dark keyboard, the app switcher, and the icon on the home screen. Played by tools/ios/store.sh with freshly seeded people.
 appId: ${APP_ID}
 name: store
 ---
@@ -78,3 +78,14 @@ name: store
 - pressKey: Home
 - waitForAnimationToEnd: { timeout: 3000 }
 - takeScreenshot: { path: "shots/store-8-home" }
+- launchApp: { stopApp: false }
+- extendedWaitUntil: { visible: "For Theo, Change", timeout: 15000 }
+- tapOn: "Your note.*"
+# The app switcher, by a slow swipe that stops half way. The words may not be readable there, and are back afterwards.
+- inputText: "Nobody reads this over your shoulder."
+- swipe: { start: "50%,99%", end: "50%,55%", duration: 1500 }
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: { path: "shots/store-9-switcher" }
+- launchApp: { stopApp: false }
+- extendedWaitUntil: { visible: "Nobody reads this.*", timeout: 15000 }
+- takeScreenshot: { path: "shots/store-10-back" }

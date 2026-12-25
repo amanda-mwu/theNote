@@ -2,23 +2,29 @@
 
 Checkpoint for resuming work. Update it with every milestone.
 
-**State:** the app is built, reviewed and tested on a local server, a virtual Android phone and Apple's iPhone simulator. A pilot for two
-people in one home is ready ([PILOT.md](PILOT.md)). It is not hosted and not published. The app code this describes is `5cef534`; later commits change documents only.
-**Next action:** the owner's steps below. Results of every check are in [QA_RESULTS.md](QA_RESULTS.md).
+**State, 2026-12-24:** the app is built. Earlier versions passed their checks on local servers, virtual Android phones and Apple's iPhone simulator. It is not hosted and not published, and no real phone
+has used it. The owner's last corrections are in the code: notes and questions apart, an Archive that opens on what was put away, stamps that come by themselves instead of being
+collected, a cover for the app switcher, phone runs at GitHub that start only on purpose while the repository is private. Final checks and pictures: TODO-FINAL.
+**Next action:** the owner's steps below. Results of every check, and on which version, are in [QA_RESULTS.md](QA_RESULTS.md).
+
+**Plainly:** letters are not end-to-end encrypted, and the app is not meant for sensitive correspondence. In the pilot the computer controls the mailboxes of both people, so whoever
+runs it can sign in as either.
 
 | Phase | State |
 |---|---|
 | Setup, architecture, contract | done |
 | Database, security rules, server functions | done on the local server |
 | Design system, artwork, screens, offline storage and sync | done |
-| Security reviews, independent behaviour review, code cleanup, visual refinement | done three times, see [AGENT_REVIEWS.md](AGENT_REVIEWS.md) |
-| Android test build and phone journeys | done on a virtual phone; repeated by GitHub on Android 14, see [QA_RESULTS.md](QA_RESULTS.md) |
-| iPhone: compiles unsigned, journeys with a server in the simulator, nothing readable left in its files | done in the simulator, see [QA_RESULTS.md](QA_RESULTS.md) |
+| Security reviews, independent behaviour review, code cleanup, visual refinement | see [AGENT_REVIEWS.md](AGENT_REVIEWS.md); independent check of the last corrections: TODO-FINAL |
+| Android test build and phone journeys | done on virtual phones with earlier versions; final version: TODO-FINAL |
+| iPhone: compiles unsigned, journeys with a server in the simulator, nothing readable left in its files | done in the simulator with an earlier version; final version: TODO-FINAL |
 | iPhone: a real phone, TestFlight | waits for an Apple account |
 | Backup and restore | encrypted, daily if switched on, seven days, a second place if chosen ([RECOVERY.md](RECOVERY.md)); practised with made-up data; hosted: not yet |
-| Lost mailbox | recovery code, works from 7 days after it was made |
-| Costs and capacity | measured and modelled ([OPERATING_COSTS.md](OPERATING_COSTS.md)); $0 a month for the pilot |
+| Lost mailbox | recovery code, works from 7 days after it was made. Without one there is no way back: support gives no account back by hand |
+| Costs and capacity | measured and modelled, required and recommended apart ([OPERATING_COSTS.md](OPERATING_COSTS.md)); $0 a month for the pilot |
+| Daily backup of a hosted server by our own script | not built. Until it is, going public needs the paid database plan |
 | Pilot at home: encrypted connection, accounts by invitation only, test app, guide | ready; needs two Android phones |
+| Turning the repository private again | the owner, after the final runs: [RELEASE.md](RELEASE.md#before-the-repository-turns-private-again) |
 | Hosted server, email sender, CAPTCHA key | waits for the owner's accounts |
 | Store release | waits for all of the above and the legal texts |
 

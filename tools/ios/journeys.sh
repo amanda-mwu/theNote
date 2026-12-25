@@ -52,7 +52,7 @@ step simulator-ready ready
 
 step journeys flow journeys "$flows/journeys"
 step storage-of-ada storage
-for name in home letter write; do step "names-on-$name" screen "$name"; done
+for name in notes letter write; do step "names-on-$name" screen "$name"; done
 step other-person flow other-person "$flows/other-person.yaml"
 # One database only: Ada's went when she signed out.
 step storage-of-ben storage

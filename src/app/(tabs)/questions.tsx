@@ -2,13 +2,13 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { useArchive, useDrafts, useOutbox, useQuestions, type QuestionTab } from '@/data';
+import { useArchive, useDrafts, useNewAnswers, useOutbox, useQuestions, type QuestionTab } from '@/data';
 import { AnswerCard } from '@/features/letters/LetterCard';
 import { LetterPages } from '@/features/letters/LetterPages';
 import { usePeople } from '@/features/letters/people';
 import { SyncNotice } from '@/features/letters/status';
 import { isUnsent, unsentKind } from '@/features/letters/UnsentItem';
-import { Chip, EmptyState, Header, Screen, SegmentedControl } from '@/ui/components';
+import { Button, Chip, EmptyState, Header, Screen, SegmentedControl } from '@/ui/components';
 import { routes } from '@/ui/routes';
 
 const TABS = [
@@ -17,11 +17,12 @@ const TABS = [
   { value: 'answered', label: 'Answered' },
 ] as const satisfies readonly { value: QuestionTab; label: string }[];
 
-const LATER = { kind: 'question', direction: 'received', answered: false, archived: false, later: true } as const;
-/** Also for questions that were put away: an answer is news either way. */
-const NEW_ANSWERS = { direction: 'sent', answered: true, opened: false } as const;
+/** Also those that were put away: setting a question aside promises that it can be found here. */
+const LATER = { kind: 'question', direction: 'received', answered: false, later: true } as const;
+/** So many new answers stand on top. All of them are under "Answered", also those of quiet people. */
+const ON_TOP = 3;
 
-/** Everything asked and answered, in both directions. Questions that were put away are in the Archive; an answer to one still arrives here. */
+/** Everything asked and answered, in both directions. Questions that were put away are in the Archive; an answer to one is here until it was looked at. */
 export default function Questions() {
   const router = useRouter();
   const [tab, setTab] = useState<QuestionTab>('toAnswer');
@@ -30,8 +31,7 @@ export default function Questions() {
   const kept = useArchive('', LATER);
   const questionDrafts = useDrafts()?.filter((d) => d.kind !== 'note').length ?? 0;
   const people = usePeople();
-  const quiet = people.all.filter((c) => c.muted).map((c) => c.user_id).sort();
-  const answers = useArchive('', { ...NEW_ANSWERS, exceptPeople: quiet }).items ?? [];
+  const answers = useNewAnswers(people.quiet, ON_TOP + 1) ?? [];
   const unsent = (useOutbox() ?? []).filter(isUnsent).filter((item) => unsentKind(item) === 'question');
   const later = tab === 'toAnswer' && onlyLater;
   const ask = { label: 'Ask a question', onPress: () => router.push(routes.write({ kind: 'question' })) };
@@ -70,7 +70,10 @@ export default function Questions() {
               ) : null}
               {tab === 'asked' ? <Chip label="Ask a question" icon="plus" onPress={ask.onPress} /> : null}
             </View>
-            {answers.slice(0, 3).map(({ letter }) => <AnswerCard key={letter.id} letter={letter} name={people.name(letter.other_id)} />)}
+            {answers.slice(0, ON_TOP).map((letter) => <AnswerCard key={letter.id} letter={letter} name={people.name(letter.other_id)} />)}
+            {answers.length > ON_TOP && tab !== 'answered' ? (
+              <Button variant="quiet" label="More new answers are under Answered" onPress={() => setTab('answered')} />
+            ) : null}
           </>
         }
       />

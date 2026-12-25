@@ -8,6 +8,7 @@ tags: [tour]
 - takeScreenshot: { path: "shots/${NAME}-notes" }
 - openLink: "thenote://archive"
 - extendedWaitUntil: { visible: "Archive", timeout: 8000 }
+- tapOn: "All correspondence"
 - waitForAnimationToEnd: { timeout: 1500 }
 - takeScreenshot: { path: "shots/${NAME}-archive" }
 - openLink: "thenote://people"
