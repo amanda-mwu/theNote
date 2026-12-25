@@ -2,11 +2,15 @@
 
 Checkpoint for resuming work. Update it with every milestone.
 
+**Phase since 2026-12-25: private pilot.** The owner accepted the engineering milestone and closed the development cycle. The checkpoint is commit `b18c438`, tag
+`pilot-checkpoint-2026-12-25`. No new features, architecture changes or refactoring. Work starts again only from tests on real phones, confirmed defects and what
+the two people of the pilot say. The limits in [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md), the open requirements for a public release and the $0 a month all stay.
+
 **State, 2026-12-24:** the app is built. The final app code is commit `926f14c`; it passed the automated tests, the checks at GitHub, the ten Android journeys and the nine iPhone journeys on virtual phones. It is not hosted and not published, and no real phone
 has used it. The owner's last corrections are in the code: notes and questions apart, an Archive that opens on what was put away, stamps that come by themselves instead of being
 collected, a cover for the app switcher, phone runs at GitHub that start only on purpose while the repository is private.
 **Nothing of this version waits for a test at GitHub.** Not run: real phones, Android 12, and what [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) names.
-**Next action:** the owner turns the repository private ([RELEASE.md](RELEASE.md#before-the-repository-turns-private-again)) and takes the steps below. Results of every check, and on which version, are in [QA_RESULTS.md](QA_RESULTS.md).
+**Next action:** the owner turns the repository private ([RELEASE.md](RELEASE.md#before-the-repository-turns-private-again)) and starts the pilot on real phones ([PILOT.md](PILOT.md)). Results of every check, and on which version, are in [QA_RESULTS.md](QA_RESULTS.md).
 
 **Plainly:** letters are not end-to-end encrypted, and the app is not meant for sensitive correspondence. In the pilot the computer controls the mailboxes of both people, so whoever
 runs it can sign in as either.
