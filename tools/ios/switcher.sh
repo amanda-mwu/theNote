@@ -12,17 +12,19 @@ sleep 2
 # Opening one app sends the other one away, and then iOS takes the picture.
 xcrun simctl launch "$udid" "$other" > /dev/null; sleep 6
 xcrun simctl launch "$udid" "$app" > /dev/null; sleep 6
-# The newest full picture of an app since then. Those of its start picture lie in other folders.
+# The newest full picture of an app since then. A start picture made anew would show the envelope, and so never pass for paper.
 kept() {
   local data
   data=$(xcrun simctl get_app_container "$udid" "$1" data) || return
-  find "$data/Library/SplashBoard/Snapshots" -path '*sceneID*' ! -path '*downscaled*' -type f -newer "$out/switcher/start" -print0 2> /dev/null | xargs -0 ls -t 2> /dev/null | head -1
+  find "$data/Library/SplashBoard/Snapshots" -type f ! -path '*downscaled*' -newer "$out/switcher/start" -print0 2> /dev/null | xargs -0 ls -t 2> /dev/null | head -1
 }
 look() {
-  local file
+  local file folder
   file=$(kept "$2")
   [ -n "$file" ] || { echo 'no picture found'; return 2; }
   sips -s format bmp "$file" --out "$out/switcher/$1.bmp" > /dev/null 2>&1 || { echo "sips cannot read ${file##*.}"; return 2; }
+  folder=$(basename "$(dirname "$file")")
+  printf '%s: ' "${folder%%[: ]*}"
   node "$root/tools/ios/plain.mjs" "$out/switcher/$1.bmp"
 }
 note=$(look note "$app"); plain=$?
