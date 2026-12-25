@@ -22,7 +22,7 @@ runs it can sign in as either.
 | Design system, artwork, screens, offline storage and sync | done |
 | Security reviews, independent behaviour review, code cleanup, visual refinement | see [AGENT_REVIEWS.md](AGENT_REVIEWS.md); the last corrections were checked independently, no defect in the product |
 | Android test build and phone journeys | done on virtual phones: all ten on Android 14 with the final code; on Android 16 one with the final code, nine with an earlier build |
-| App switcher hides letters | seen on nine virtual Android versions, with gaps on Android 10 and in split screen ([KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md)); on the iPhone in the simulator, by the picture iOS keeps |
+| App switcher hides letters | seen on nine virtual Android versions, with gaps on Android 10 and in split screen ([KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md)); on the iPhone only partly: one page, dark theme, one simulator, by the picture iOS keeps |
 | iPhone: compiles unsigned, journeys with a server in the simulator, nothing readable left in its files | done in the simulator with the final app code |
 | iPhone: a real phone, TestFlight | waits for an Apple account |
 | Backup and restore | encrypted, daily if switched on, seven days, a second place if chosen ([RECOVERY.md](RECOVERY.md)); practised with made-up data; hosted: not yet |

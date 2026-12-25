@@ -48,5 +48,6 @@ Raise `version` in `app.config.ts` for each release. EAS raises the build number
 Before every release: `npm run check`, `npm run test:db`, device flows, and "What blocks a release" in `KNOWN_LIMITATIONS.md`.
 
 Then check the app switcher by hand with the release build, on Android 7, 8, 9, 10, 11, 13, 14, 15 and 16 and on an iPhone, and on 12, which has not been run yet. Open a letter, go to the
-switcher by button, by Home and by a slow swipe, and come back. Expected: blank paper, then the letter again. The known gaps are in [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md); a letter that
+switcher by button, by Home and by a slow swipe, and come back. Hold the swipe for a moment, too. Do it in the light and the dark theme, with a dialog open and with the keyboard open, and on an iPad,
+there also with two windows of the app if it allows them. The words must be readable before you leave. Expected: blank paper, then the letter again. The known gaps are in [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md); a letter that
 shows anywhere else is a defect. The journeys can't run on Android 7, 9 and 10 ([TESTING.md](TESTING.md)): send and open a letter there by hand.
