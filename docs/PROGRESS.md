@@ -5,7 +5,7 @@ Checkpoint for resuming work. Update it with every milestone.
 **State, 2026-12-24:** the app is built. The final app code is commit `926f14c`; it passed the automated tests, the checks at GitHub and the ten Android journeys on a virtual phone. It is not hosted and not published, and no real phone
 has used it. The owner's last corrections are in the code: notes and questions apart, an Archive that opens on what was put away, stamps that come by themselves instead of being
 collected, a cover for the app switcher, phone runs at GitHub that start only on purpose while the repository is private.
-**Still open for this version:** the picture iOS keeps for its app switcher (run 51717791190): TODO-FINAL. A power cut is announced for 2026-12-25, 1:00 Pacific, so this result may arrive after it.
+**Still open for this version:** the picture iOS keeps for its app switcher (GitHub had no Mac for run 51717791190, so it was started again with the next commit): TODO-FINAL. A power cut is announced for 2026-12-25, 1:00 Pacific, so this result may arrive after it.
 **Next action:** read that run's report (branch `ci-results`, `ios/report.txt`) and replace every `TODO-FINAL` in `docs`. Then the owner turns the repository private ([RELEASE.md](RELEASE.md#before-the-repository-turns-private-again)) and takes the steps below. Results of every check, and on which version, are in [QA_RESULTS.md](QA_RESULTS.md).
 
 **Plainly:** letters are not end-to-end encrypted, and the app is not meant for sensitive correspondence. In the pilot the computer controls the mailboxes of both people, so whoever

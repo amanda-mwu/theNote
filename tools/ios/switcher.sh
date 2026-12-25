@@ -6,6 +6,7 @@ set -uo pipefail
 udid=$1 out=$2 report=$3
 root=$(cd "$(dirname "$0")/../.." && pwd)
 app=${APP_ID:-dev.thenote.app.preview} other=com.apple.Preferences
+begin=$SECONDS
 mkdir -p "$out/switcher" "$report"
 touch "$out/switcher/start"
 sleep 2
@@ -32,5 +33,5 @@ settings=$(look settings "$other"); seen=$?
 printf 'The picture kept of the app: %s\nThe picture kept of Settings, for comparison: %s\n' "$note" "$settings" | tee -a "$out/versions.txt"
 [ -f "$out/switcher/note.bmp" ] && sips -s format jpeg "$out/switcher/note.bmp" --out "$report/store-8-kept.jpg" > /dev/null
 [ "$plain" -eq 0 ] && [ "$seen" -eq 1 ] && result=passed || result=FAILED
-printf 'app-switcher\t%s\t0\n' "$result" >> "$out/steps.tsv"
+printf 'app-switcher\t%s\t%s\n' "$result" "$((SECONDS - begin))" >> "$out/steps.tsv"
 [ "$result" = passed ]
