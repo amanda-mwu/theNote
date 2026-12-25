@@ -2,11 +2,11 @@
 
 Checkpoint for resuming work. Update it with every milestone.
 
-**State, 2026-12-24:** the app is built. The final app code is commit `926f14c`; it passed the automated tests, the checks at GitHub and the ten Android journeys on a virtual phone. It is not hosted and not published, and no real phone
+**State, 2026-12-24:** the app is built. The final app code is commit `926f14c`; it passed the automated tests, the checks at GitHub, the ten Android journeys and the nine iPhone journeys on virtual phones. It is not hosted and not published, and no real phone
 has used it. The owner's last corrections are in the code: notes and questions apart, an Archive that opens on what was put away, stamps that come by themselves instead of being
 collected, a cover for the app switcher, phone runs at GitHub that start only on purpose while the repository is private.
-**Still open for this version:** the picture iOS keeps for its app switcher (GitHub had no Mac for run 51717791190, so it was started again with the next commit): TODO-FINAL. A power cut is announced for 2026-12-25, 1:00 Pacific, so this result may arrive after it.
-**Next action:** read that run's report (branch `ci-results`, `ios/report.txt`) and replace every `TODO-FINAL` in `docs`. Then the owner turns the repository private ([RELEASE.md](RELEASE.md#before-the-repository-turns-private-again)) and takes the steps below. Results of every check, and on which version, are in [QA_RESULTS.md](QA_RESULTS.md).
+**Nothing of this version waits for a test at GitHub.** Not run: real phones, Android 12, and what [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) names.
+**Next action:** the owner turns the repository private ([RELEASE.md](RELEASE.md#before-the-repository-turns-private-again)) and takes the steps below. Results of every check, and on which version, are in [QA_RESULTS.md](QA_RESULTS.md).
 
 **Plainly:** letters are not end-to-end encrypted, and the app is not meant for sensitive correspondence. In the pilot the computer controls the mailboxes of both people, so whoever
 runs it can sign in as either.
@@ -18,7 +18,7 @@ runs it can sign in as either.
 | Design system, artwork, screens, offline storage and sync | done |
 | Security reviews, independent behaviour review, code cleanup, visual refinement | see [AGENT_REVIEWS.md](AGENT_REVIEWS.md); the last corrections were checked independently, no defect in the product |
 | Android test build and phone journeys | done on virtual phones: all ten on Android 14 with the final code; on Android 16 one with the final code, nine with an earlier build |
-| App switcher hides letters | seen on nine Android versions, with one gap on Android 10 ([KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md)); iPhone open |
+| App switcher hides letters | seen on nine Android versions, with one gap on Android 10 ([KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md)); on the iPhone in the simulator, by the picture iOS keeps |
 | iPhone: compiles unsigned, journeys with a server in the simulator, nothing readable left in its files | done in the simulator with the final app code |
 | iPhone: a real phone, TestFlight | waits for an Apple account |
 | Backup and restore | encrypted, daily if switched on, seven days, a second place if chosen ([RECOVERY.md](RECOVERY.md)); practised with made-up data; hosted: not yet |

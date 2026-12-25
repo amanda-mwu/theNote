@@ -41,7 +41,7 @@ This is the only list. Other documents point here.
   - Split screen: going straight to the switcher shows the page.
   - TalkBack can still press what lies under the paper.
   - Android 7.1, 8.1, 12 and 12L were not run; they are assumed to behave like their neighbours. No real phone was tried.
-  - iPhone: TODO-FINAL.
+  - iPhone: in the simulator (iOS 26.4) the picture iOS keeps is blank for a letter being written in the dark theme, on leaving for another app; not seen: the view while the finger is down, a real iPhone.
 - **Copying a code on Android 13 and 14** shows Android's own preview for some seconds: a recovery code as dots, an invitation code in plain text.
 - **Android's sampled memory checks are off on every phone**, because they could end the app at its start ([DECISIONS.md](DECISIONS.md), 46). Lost are hints about memory errors in native code.
 - **A finger held on a closing dialog for more than 700 ms** can still cost the next tap.
