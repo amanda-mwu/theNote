@@ -6,31 +6,53 @@ set -uo pipefail
 udid=$1 out=$2 report=$3
 root=$(cd "$(dirname "$0")/../.." && pwd)
 app=${APP_ID:-dev.thenote.app.preview} other=com.apple.Preferences
+devices=${DEVICES:-$HOME/Library/Developer/CoreSimulator/Devices}
 begin=$SECONDS
 mkdir -p "$out/switcher" "$report"
 touch "$out/switcher/start"
 sleep 2
-# Opening one app sends the other one away, and then iOS takes the picture.
-xcrun simctl launch "$udid" "$other" > /dev/null; sleep 6
-xcrun simctl launch "$udid" "$app" > /dev/null; sleep 6
-# The newest full picture of an app since then. A start picture made anew would show the envelope, and so never pass for paper.
+# Every picture kept of an app, the newest first. iOS keeps those of its own apps outside their folders.
+pictures() {
+  local place
+  { place=$(xcrun simctl get_app_container "$udid" "$1" data 2> /dev/null) && find "$place/Library/SplashBoard/Snapshots" -type f -print0
+    find "$devices/$udid/data/Library/SplashBoard/Snapshots" -type f -path "*$1*" -print0
+  } 2> /dev/null | xargs -0 ls -t 2> /dev/null | grep '/SplashBoard/' # without a file, some systems list the folder they are in
+}
+# Only a picture of a scene, which is what the switcher shows, and only one since the start: a start picture lies in another folder.
 kept() {
-  local data
-  data=$(xcrun simctl get_app_container "$udid" "$1" data) || return
-  find "$data/Library/SplashBoard/Snapshots" -type f ! -path '*downscaled*' -newer "$out/switcher/start" -print0 2> /dev/null | xargs -0 ls -t 2> /dev/null | head -1
+  pictures "$1" | grep -E '/sceneID' | while read -r file; do [ "$file" -nt "$out/switcher/start" ] && echo "$file"; done \
+    | awk '/downscaled/ { small = small $0 "\n"; next } { print } END { printf "%s", small }' | head -1
+}
+# Opening one app sends the other one away, and then iOS takes the picture; writing it may take a while.
+leave() {
+  xcrun simctl launch "$udid" "$2" > /dev/null
+  for _ in $(seq "${TRIES:-20}"); do sleep 3; [ -n "$(kept "$1")" ] && break; done
+  sleep 2
 }
 look() {
-  local file folder
+  local file
   file=$(kept "$2")
   [ -n "$file" ] || { echo 'no picture found'; return 2; }
   sips -s format bmp "$file" --out "$out/switcher/$1.bmp" > /dev/null 2>&1 || { echo "sips cannot read ${file##*.}"; return 2; }
-  folder=$(basename "$(dirname "$file")")
-  printf '%s: ' "${folder%%[: ]*}"
+  case $file in *downscaled*) printf 'small, ' ;; esac
   node "$root/tools/ios/plain.mjs" "$out/switcher/$1.bmp"
 }
+# Names and ages only, without the numbers of the simulator: they say where to look if nothing was found.
+list() {
+  pictures "$1" | head -12 | while read -r file; do
+    [ "$file" -nt "$out/switcher/start" ] && age=new || age=old
+    echo "  $age $(wc -c < "$file" | tr -d ' ') bytes: $(sed -E 's|.*/Snapshots/||; s/[0-9A-Fa-f]{8}-[0-9A-Fa-f-]{27}/…/g' <<< "$file")"
+  done
+}
+leave "$app" "$other"
+leave "$other" "$app"
 note=$(look note "$app"); plain=$?
 settings=$(look settings "$other"); seen=$?
-printf 'The picture kept of the app: %s\nThe picture kept of Settings, for comparison: %s\n' "$note" "$settings" | tee -a "$out/versions.txt"
+{
+  printf 'The picture kept of the app: %s\nThe picture kept of Settings, for comparison: %s\n' "$note" "$settings"
+  echo 'Pictures of the app:'; list "$app"
+  echo 'Pictures of Settings:'; list "$other"
+} | tee -a "$out/versions.txt"
 [ -f "$out/switcher/note.bmp" ] && sips -s format jpeg "$out/switcher/note.bmp" --out "$report/store-8-kept.jpg" > /dev/null
 [ "$plain" -eq 0 ] && [ "$seen" -eq 1 ] && result=passed || result=FAILED
 printf 'app-switcher\t%s\t%s\n' "$result" "$((SECONDS - begin))" >> "$out/steps.tsv"
