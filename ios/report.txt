@@ -1,8 +1,8 @@
 == Run
-commit bce74b5e70, run 51720436852, 2026-12-25T04:07:19.926Z
+commit 7a0f83afba, run 51723053109, 2026-12-25T04:27:02.509Z
 
 == Steps (seconds)
-store-pictures	FAILED	503
+store-pictures	FAILED	445
 
 == Versions
 ProductName:		macOS
@@ -12,60 +12,34 @@ Xcode 26.6
 Build version 17F113
 v24.24.0
 iPhone 17 Pro Max iOS-26-4
-The simulator started in 97 s
-
-== Journeys
-FAILED  store  158.943
-        Assertion is false: "Check your email" is visible
-
-== What was on the screen when it failed
-store, step 9: Assertion is false: "Check your email" is visible
-    The Note (Preview) 440x956
-    Back 48x48
-    Welcome back 408x32
-    Welcome back 408x32
-    Enter the email address of your account and we’ll send you a short code. 408x48
-    Enter the email address of your account and we’ll send you a short code. 408x48
-    Email 408x22
-    Email = t 404x50
-    Please check the address. It should look like name@example.com. 384x40
-    Please check the address. It should look like name@example.com. 384x40
-    Create an account instead 408x54
-    I can’t reach my old email 408x54
-    Vertical scroll bar, 1 page = 0% 30x419
-    Horizontal scroll bar, 1 page = 0% 440x30
-    Vertical scroll bar, 1 page = 0% 30x419
-    Horizontal scroll bar, 1 page = 0% 440x30
-    Email me a code 408x54
-    q 43x56
-    w 44x56
-    e 43x56
-    r 43x56
-    t 44x56
-    y 43x56
-    u 43x56
-    i 44x56
-    o 43x56
-    p 43x56
-    a 43x56
-    s 43x56
-    d 44x56
-    f 43x56
-    g 43x56
-    h 44x56
-    j 43x56
-    k 43x56
-    l 44x56
-    shift 56x56
-    z 43x56
-    x 44x56
-    c 43x56
+The simulator started in 93 s
 
 == Last lines of store-pictures
-Waiting for flows to complete...
-[Failed] store (2m 39s) (Assertion is false: "Check your email" is visible)
-
-1/1 Flow Failed
+	at maestro.utils.Metrics.measured(Metrics.kt:48)
+	at xcuitest.installer.LocalXCTestInstaller.start(LocalXCTestInstaller.kt:104)
+	at xcuitest.XCTestDriverClient.restartXCTestRunner(XCTestDriverClient.kt:60)
+	at ios.xctest.XCTestIOSDevice.open(XCTestIOSDevice.kt:25)
+	at ios.LocalIOSDevice.open(LocalIOSDevice.kt:27)
+	at maestro.drivers.IOSDriver.open$lambda$3(IOSDriver.kt:96)
+	at maestro.utils.Metrics.measured(Metrics.kt:48)
+	at maestro.utils.Metrics.measured$default(Metrics.kt:42)
+	at maestro.drivers.IOSDriver.open(IOSDriver.kt:95)
+	at maestro.Maestro$Companion.ios(Maestro.kt:806)
+	at maestro.cli.session.MaestroSessionManager.createIOS(MaestroSessionManager.kt:444)
+	at maestro.cli.session.MaestroSessionManager.createMaestro(MaestroSessionManager.kt:216)
+	at maestro.cli.session.MaestroSessionManager.newSession(MaestroSessionManager.kt:105)
+	at maestro.cli.session.MaestroSessionManager.newSession$default(MaestroSessionManager.kt:63)
+	at maestro.cli.command.TestCommand.runShardSuite(TestCommand.kt:478)
+	at maestro.cli.command.TestCommand.access$runShardSuite(TestCommand.kt:81)
+	at maestro.cli.command.TestCommand$handleSessions$1$results$1$1.invokeSuspend(TestCommand.kt:439)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:100)
+	at kotlinx.coroutines.internal.LimitedDispatcher$Worker.run(LimitedDispatcher.kt:124)
+	at kotlinx.coroutines.scheduling.TaskImpl.run(Tasks.kt:89)
+	at kotlinx.coroutines.scheduling.CoroutineScheduler.runSafely(CoroutineScheduler.kt:586)
+	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.executeTask(CoroutineScheduler.kt:820)
+	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.runWorker(CoroutineScheduler.kt:717)
+	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.run(CoroutineScheduler.kt:704)
 
 == backend
 backend: database
