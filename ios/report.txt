@@ -1,8 +1,16 @@
 == Run
-commit 337f980675, run 51702091715, 2026-12-25T02:10:28.148Z
+commit 926f14c954, run 51707913180, 2026-12-25T03:27:44.329Z
 
 == Steps (seconds)
-store-pictures	passed	547
+simulator-ready	passed	998
+journeys	passed	545
+storage-of-ada	passed	4
+names-on-notes	passed	131
+names-on-letter	passed	180
+names-on-write	passed	194
+other-person	passed	203
+storage-of-ben	passed	7
+storage-leftovers	passed	17
 
 == Versions
 ProductName:		macOS
@@ -11,11 +19,65 @@ BuildVersion:		25G342
 Xcode 26.6
 Build version 17F113
 v24.24.0
-iPhone 17 Pro Max iOS-26-4
-The simulator started in 139 s
+iPhone 17 Pro iOS-26-4
+The simulator started in 478 s
 
 == Journeys
-passed  store  324.613
+passed  1-begin  138.245
+passed  2-write  88.782
+passed  3-read  60.515
+passed  4-question  57.641
+passed  5-offline  77.537
+passed  6-other-person  102.298
+passed  letter  56.097
+passed  notes  34.7
+passed  write  57.726
+
+== storage-leftovers
+dev.thenote.app.preview: 39181
+Nothing of the older version is left.
+
+== storage-of-ada
+Documents/SQLite/note-….db: 4096 bytes, 7.958 bits per byte, begins 8310e4888446b013
+its side file: 490312 bytes, 7.999 bits per byte
+sqlite3 says: Parse error in 3rd command line argument: file is not a database (26)
+  .com.apple.mobile_container_manager.metadata.plist
+  Documents/installed
+  Documents/SQLite/note-….db
+  Documents/SQLite/note-….db-shm
+  Documents/SQLite/note-….db-wal
+  Library/Preferences/dev.thenote.app.preview.plist
+  Library/HTTPStorages/dev.thenote.app.preview/httpstorages.sqlite
+  Library/HTTPStorages/dev.thenote.app.preview/httpstorages.sqlite-shm
+  Library/HTTPStorages/dev.thenote.app.preview/httpstorages.sqlite-wal
+  Library/Saved Application State/dev.thenote.app.preview.savedState/KnownSceneSessions/data.data
+  Library/SplashBoard/Snapshots/dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
+  Library/SplashBoard/Snapshots/dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
+  Library/SplashBoard/Snapshots/dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
+  Library/SplashBoard/Snapshots/dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
+14 files searched, 651 KB
+The letters on this phone cannot be read without its key.
+
+== storage-of-ben
+Documents/SQLite/note-….db: 4096 bytes, 7.952 bits per byte, begins 7d81269bd8def5d4
+its side file: 131872 bytes, 7.998 bits per byte
+sqlite3 says: Parse error in 3rd command line argument: file is not a database (26)
+  .com.apple.mobile_container_manager.metadata.plist
+  Documents/installed
+  Documents/SQLite/note-….db
+  Documents/SQLite/note-….db-shm
+  Documents/SQLite/note-….db-wal
+  Library/Preferences/dev.thenote.app.preview.plist
+  Library/HTTPStorages/dev.thenote.app.preview/httpstorages.sqlite
+  Library/HTTPStorages/dev.thenote.app.preview/httpstorages.sqlite-shm
+  Library/HTTPStorages/dev.thenote.app.preview/httpstorages.sqlite-wal
+  Library/Saved Application State/dev.thenote.app.preview.savedState/KnownSceneSessions/data.data
+  Library/SplashBoard/Snapshots/dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
+  Library/SplashBoard/Snapshots/dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
+  Library/SplashBoard/Snapshots/dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
+  Library/SplashBoard/Snapshots/dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
+14 files searched, 317 KB
+The letters on this phone cannot be read without its key.
 
 == backend
 backend: database
@@ -24,4 +86,101 @@ backend: sign-in service
 backend: server rules
 backend: letter service
 backend: ready: postgres (PostgreSQL) 17.12 (Homebrew), PostgREST 16.1, sign-in service 2.195.0, mailbox 1.30.2
+
+== Names on the screen "letter", in order
+The Note (Preview) 402x874
+Back 48x48
+From Ben 234x27
+From Ben 234x27
+Favorite = 0 48x48
+More 48x48
+December 25 234x21
+December 25 234x21
+Ben asks 262x22
+Ben asks 262x22
+What made you smile today 320x33
+What made you smile today 320x33
+You answered 320x21
+You answered 320x21
+A dog in a raincoat 320x30
+A dog in a raincoat 320x30
+Ada 320x34
+Ada 320x34
+Write a note of your own 222x48
+Put away 135x48
+Vertical scroll bar, 2 pages = 0% 30x666
+Horizontal scroll bar, 1 page = 0% 278x30
+Vertical scroll bar, 2 pages = 0% 30x666
+Horizontal scroll bar, 1 page = 0% 278x30
+3:20 AM 37x20
+Cellular = No signal 19x12
+SSID, 3 of 3 Wi-Fi bars 17x12
+100% battery power = Not charging 27x13
+
+== Names on the screen "notes", in order
+The Note (Preview) 402x874
+Settings 48x48
+Good evening, Ada 328x32
+Good evening, Ada 328x32
+Dismiss 48x48
+Letters arrive without a sound 259x24
+Letters arrive without a sound 259x24
+If you like, your phone can say this once a day: “Your mailbox is here, if you feel like a look.” 259x63
+If you like, your phone can say this once a day: “Your mailbox is here, if you feel like a look.” 259x63
+Choose a time 105x48
+Sent 85x48
+Drafts 97x48
+Vertical scroll bar, 1 page = 0% 30x48
+Vertical scroll bar, 1 page = 0% 30x48
+A little space for someone to surprise you. 370x65
+A little space for someone to surprise you. 370x65
+Notes you receive rest here until you feel like opening them. 370x48
+Notes you receive rest here until you feel like opening them. 370x48
+Write a note 370x54
+Open a first letter 370x54
+Vertical scroll bar, 2 pages = 0% 30x653
+Horizontal scroll bar, 1 page = 0% 402x30
+Vertical scroll bar, 2 pages = 0% 30x653
+Horizontal scroll bar, 1 page = 0% 402x30
+Write 68x68
+Notes [selected] 80x60
+Questions 80x60
+Archive 80x60
+People 81x60
+3:17 AM 34x20
+Cellular = No signal 19x12
+SSID, 3 of 3 Wi-Fi bars 17x12
+100% battery power = Not charging 27x13
+
+== Names on the screen "write", in order
+The Note (Preview) 402x874
+Close 48x48
+Write 338x27
+Write 338x27
+Who is it for?, Choose 368x58
+Note or question 370x56
+Note = radio button, checked 179x48
+Question = radio button, unchecked 180x48
+Need an idea? 150x48
+Your note Something small is enough… 320x180
+Vertical scroll bar, 1 page = 0% 30x180
+Horizontal scroll bar, 1 page = 0% 320x30
+Paper 370x27
+Paper 370x27
+Stationery 402x172
+Meadow = radio button, checked 96x164
+Sunset = radio button, unchecked 96x164
+Midnight = radio button, unchecked 96x164
+Sunday Morning = radio button, unchecked 96x164
+Vertical scroll bar, 1 page = 0% 30x172
+Vertical scroll bar, 1 page = 0% 30x172
+Vertical scroll bar, 2 pages = 0% 30x655
+Horizontal scroll bar, 1 page = 0% 402x30
+Vertical scroll bar, 2 pages = 0% 30x655
+Horizontal scroll bar, 1 page = 0% 402x30
+Choose an envelope 370x54
+3:23 AM 37x20
+Cellular = No signal 19x12
+SSID, 3 of 3 Wi-Fi bars 17x12
+100% battery power = Not charging 27x13
 
