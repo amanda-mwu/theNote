@@ -36,6 +36,12 @@ const tests = find(results, (name) => name.endsWith('.xml')).flatMap((file) => [
     return `${problem ? 'FAILED' : 'passed'}  ${of('name')}  ${of('time')}${problem ? `\n        ${problem.trim()}` : ''}`;
   }));
 add('Journeys', tests.join('\n'));
+for (const file of find(join(results, 'logs'), (name) => /^crash-.*\.txt$/.test(name))) add(`The app crashed in ${basename(file, '.txt').slice('crash-'.length)}`, read(file));
+// On a Mac only the name of the file with the crash, which holds the time. The Mac is new, so it is of this run.
+if (env.APP && /\tFAILED\t/.test(steps)) {
+  const app = `${basename(env.APP, '.app')}-`;
+  add('Crash reports of the app on this Mac', find(join(env.HOME ?? '', 'Library/Logs/DiagnosticReports'), (name) => name.startsWith(app) && /^[\w-]+\.(ips|crash)$/.test(name)).slice(-5).map((file) => basename(file)).join('\n'));
+}
 
 // What Maestro kept of the step that failed: its message and the words on the screen.
 const failures = find(results, (name) => name === 'commands.json').flatMap((file) => {

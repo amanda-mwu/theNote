@@ -4,7 +4,7 @@ name: CI
 on:
   push:
     branches: [main]
-    paths-ignore: [docs/**, "*.md", assets/store/**, .maestro/**, tools/ios/**, tools/android-ci/**]
+    paths-ignore: [docs/**, "*.md", assets/store/**, .maestro/**]
   workflow_dispatch:
 
 permissions:

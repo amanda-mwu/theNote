@@ -79,7 +79,7 @@ name: store
 - waitForAnimationToEnd: { timeout: 3000 }
 - takeScreenshot: { path: "shots/store-8-home" }
 - launchApp: { stopApp: false }
-- extendedWaitUntil: { visible: "For Theo, Change", timeout: 15000 }
+- extendedWaitUntil: { visible: "Your note.*", timeout: 15000 } # the page may have moved up without the keyboard
 - tapOn: "Your note.*"
 # The app switcher, by a slow swipe that stops half way. The words may not be readable there, and are back afterwards.
 - inputText: "Nobody reads this over your shoulder."

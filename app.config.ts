@@ -151,6 +151,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     './plugins/private-recents.js',
     './plugins/escape-closes-dialogs.js',
     './plugins/no-reply-cache.js',
+    './plugins/no-memory-sampling.js',
     ...(pilotCa === null ? [] : [['./plugins/pilot-ca.js', { certificate: pilotCa }] as [string, { certificate: string }]]),
     ['expo-router', { root: './src/app', sitemap: false }],
     ['expo-sqlite', { useSQLCipher: true, enableFTS: false }],

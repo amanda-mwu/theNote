@@ -44,6 +44,14 @@ it('protects the letters on the phone in every kind of build', () => {
   }
 });
 
+it('starts without the memory checks of Android that end the app now and then', async () => {
+  for (const config of [load('production', REAL), load('preview', PILOT)]) expect(config).toContain('./plugins/no-memory-sampling.js');
+  const { mods } = jest.requireActual<(config: object) => { mods: Mods }>('../../plugins/no-memory-sampling.js')({ name: 'x', slug: 'x' });
+  const manifest = { manifest: { application: [{ $: { 'android:name': '.MainApplication' } }] } };
+  await mods.android.manifest({ modRequest: { nextMod: (c: unknown) => c }, modResults: manifest });
+  expect(manifest.manifest.application[0]?.$).toEqual({ 'android:name': '.MainApplication', 'android:gwpAsanMode': 'never' });
+});
+
 it('writes rules that trust this authority alone and allow nothing without encryption', async () => {
   const plugin = jest.requireActual<(config: object, options: object) => { mods: Mods }>('../../plugins/pilot-ca.js');
   const { mods } = plugin({ name: 'x', slug: 'x' }, { certificate: CA });
