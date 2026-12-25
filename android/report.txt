@@ -1,17 +1,17 @@
 == Run
-commit 337f980675, run 51702091587, 2026-12-25T02:06:02.348Z
+commit 926f14c954, run 51707913104, 2026-12-25T02:52:42.817Z
 
 == Steps (seconds)
-01-first-start	passed	69
-02-send-a-note	passed	121
-03-question-and-answer	passed	135
-04-offline	passed	67
-05-delete-account	passed	85
-06-connect-and-block	passed	222
-07-reminder	passed	41
-08-keep-and-find	passed	173
-09-answer-later	passed	188
-10-parent-and-child	passed	452
+01-first-start	passed	71
+02-send-a-note	passed	126
+03-question-and-answer	passed	138
+04-offline	passed	71
+05-delete-account	passed	92
+06-connect-and-block	passed	229
+07-reminder	passed	44
+08-keep-and-find	passed	175
+09-answer-later	passed	192
+10-parent-and-child	passed	466
 
 == Versions
 v24.22.3
@@ -20,14 +20,14 @@ openjdk version "17.0.21.1" 2026-11-17
 Android 14 (API 34), virtual
 
 == Journeys
-passed  01-first-start  62.46
-passed  02-send-a-note  115.644
-passed  03-question-and-answer  127.694
-passed  04-offline  60.879
-passed  05-delete-account  80.081
-passed  06-connect-and-block  215.137
-passed  07-reminder  36.022
-passed  08-keep-and-find  166.377
-passed  09-answer-later  182.582
-passed  10-parent-and-child  444.948
+passed  01-first-start  64.882
+passed  02-send-a-note  119.444
+passed  03-question-and-answer  130.982
+passed  04-offline  64.54
+passed  05-delete-account  85.412
+passed  06-connect-and-block  222.01
+passed  07-reminder  38.447
+passed  08-keep-and-find  168.336
+passed  09-answer-later  185.153
+passed  10-parent-and-child  460.101
 
