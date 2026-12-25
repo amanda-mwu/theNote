@@ -1,19 +1,19 @@
 # Test results
 
-State of 2026-12-24, final code: commit TODO-FINAL. Local servers only, no real people, **no physical phone**.
+State of 2026-12-24, final app code: commit `926f14c`; later commits change only phone tests, pictures and documents. Local servers only, no real people, **no physical phone**.
 How to repeat each check: [TESTING.md](TESTING.md). GitHub repeats the automated ones when code is pushed; its runs are under *Actions* in the repository.
 
 ## Final code, automated
 
 | Check | Passed | Failed | Skipped |
 |---|---|---|---|
-| App tests: rules, storage, sync, outbox, search, screens | TODO-FINAL | | |
-| App against the real local server | TODO-FINAL | | |
-| Database: access, functions, concurrency, retention, attacks | TODO-FINAL | | |
-| Scripts: backup, restore, pilot, workflows | TODO-FINAL | | |
-| Types, lint, database lint | TODO-FINAL | | |
-| Expo configuration check | TODO-FINAL | | |
-| Secret scan of the whole history | TODO-FINAL | | |
+| App tests: rules, storage, sync, outbox, search, screens | 915, in 66 files | 0 | 0 |
+| App against the real local server | 18 | 0 | 0 |
+| Database: access, functions, concurrency, retention, attacks | 271 | 0 | 0 |
+| Scripts: backup, restore, pilot, workflows | 96 | 0 | 0 |
+| Types, lint, database lint | Passed at GitHub, run 51707913117 | | |
+| Expo configuration check | 20 of 20 | 0 | 0 |
+| Secret scan of the whole history | Passed at GitHub, run 51707913139 | | |
 
 The restore exercise of 2026-12-24 compared 50 tables and 210 rows, all the same, and noticed all 20 deliberate faults. A filled server that was brought up to the version without
 collected stamps had the same content in all 51 tables compared.
@@ -25,12 +25,33 @@ counted rows that other tests were writing; it now counts only its own.
 
 | Check | Result |
 |---|---|
-| Journeys 01 to 10 at GitHub, Android 14 (API 34) | TODO-FINAL |
-| Journeys on the virtual phones here (Android 16, Android 7) | TODO-FINAL |
-| Nine iPhone journeys and the check of the app's files, simulator at GitHub | TODO-FINAL |
-| App switcher: open letter, draft, search, account, recovery code; an ordinary screenshot still works | TODO-FINAL |
+| Journeys 01 to 10 at GitHub, Android 14 (API 34) | All ten passed on `926f14c`, run 51707913104 |
+| Journeys on the virtual phone here, Android 16 | Journey 02 passed 10 of 10 times. The other nine passed with an earlier build (file checksum begins with `10276a67`) only |
+| Journeys on Android 7, 9 and 10 | Not run, and no longer possible: the app forbids screenshots there, and the test tool needs them |
+| Nine iPhone journeys and the check of the app's files, simulator at GitHub | On `926f14c`, run 51707913180: TODO-FINAL |
+| App switcher on Android, open letter and recovery code | Blank in every kept picture seen; one gap while the finger is down on Android 10. Table below |
+| App switcher on the iPhone | The cover is built in and runs. A swipe in the simulator did not open the switcher; the picture iOS keeps: TODO-FINAL |
+| Next tap after a double tap, which was sometimes lost | Fixed: a dialog, sheet or message leaves only when no finger is on it, at most 700 ms later. Covered by app tests and journey 02 |
+| App ends at its start on Android 14 | Seen once in 80 starts of an earlier build, on a virtual phone. The cause, Android's sampled memory check, was on in 7 of 600 starts before the fix and in 0 of 600 after it. This counts the check, not crashes |
 | Every screen in light and dark ([gallery](gallery/index.html)) | TODO-FINAL |
-| Store pictures, Android and iPhone | TODO-FINAL |
+| Store pictures, iPhone | Six in `assets/store/ios`, 1320 × 2868, taken on `337f980`, run 51702091715; all six looked at |
+| Store pictures, Android | TODO-FINAL |
+
+### App switcher on Android
+Virtual phones, 2026-12-24, one build of `926f14c` for all, with an open letter and with a recovery code. The page was back afterwards everywhere, and nothing crashed.
+
+| Android | Finger still down | After letting go | By the switcher button | By Home | Screenshots |
+|---|---|---|---|---|---|
+| 7.0 | no gestures | – | blank | blank | forbidden |
+| 8.0 | no gestures | – | blank | blank | allowed |
+| 9, three buttons | no gestures | – | blank | blank | forbidden |
+| 10 | **page readable** | blank | not seen with this build (the automation got no picture); blank with an older build of the same cover | blank | forbidden |
+| 11, 13, 14, 15, 16 | blank | blank | blank | blank | allowed |
+
+On 13 and 14, letting go with the recovery code open led to the home screen without a card, so only the letter was seen there. Seen with older builds of the same cover: dialogs, sheets,
+the composer, quick flicks, dark theme and the share sheet; on 11 and 13 also that taps on the paper press nothing. A simulation of 670,000 steps covered 13 Android versions (API levels).
+
+**Not run:** 7.1, 8.1, 12, 12L; the bar with two buttons on 9 and on 11 or newer; real phones and other makers; TalkBack; the switcher over a permission question; turning the phone with the finger down.
 
 ## Earlier builds
 Seen before notes and questions were separated, the Archive opened on what was put away and collecting stamps was removed. These results say nothing about the pages changed since.

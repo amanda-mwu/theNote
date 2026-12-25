@@ -17,7 +17,7 @@ Line numbers are those of the present code.
 |---|---|
 | **[run]** | The auditor ("I") ran it, read it or looked at it on 2026-12-23, on the code of that day |
 | **[record]** | The check exists; the auditor took its result from the project's own run of the same code |
-| **[project]** | Written by the project on 2026-12-24. An auditor checked the rows that existed that day, and what did not stand is corrected here. The rows about notes, questions, the Archive, stamps and the app switcher came later; their independent check: TODO-FINAL |
+| **[project]** | Written by the project on 2026-12-24. An auditor checked the rows that existed that day, and what did not stand is corrected here. The rows about notes, questions, the Archive, stamps and the app switcher came later; a separate reviewer checked answers, stamps and the app switcher's cover and found no defect ([AGENT_REVIEWS.md](AGENT_REVIEWS.md)) |
 
 What the auditor ran: the app tests (576 at that time, none skipped) and `npm audit`. Not run by the auditor: typecheck, lint, live, database and script tests, configuration
 and the phone journeys. The results of the present code are in [QA_RESULTS.md](QA_RESULTS.md).
@@ -26,7 +26,7 @@ Paths without a folder are in `src/`; `db/`, `data/`, `screens/`, `domain/` foll
 
 ## Open items
 
-All 28 rows that are not Verified; 4 of them are left out on purpose. The number is the section below, where the evidence stands. "Us" means engineering
+All 27 rows that are not Verified; 4 of them are left out on purpose. The number is the section below, where the evidence stands. "Us" means engineering
 work that needs nobody else. Pilot: two invited adults with Android phones and a computer at home.
 
 | Requirement | Status | Depends on | Private pilot | Public release | Owner decides |
@@ -36,11 +36,10 @@ work that needs nobody else. Pilot: two invited adults with Android phones and a
 | Favourite (17) | Built, not verified | A real phone: the movement is seen on a virtual one [project] | None | Feel only | – |
 | Button feedback (17) | Built, not verified | A look at it on a phone; so far only a test covers the movement [project] | None | Feel only | – |
 | Loading (17) | Built, not verified | The same [project] | None | Feel only | – |
-| Letter hidden in the app switcher (21) | Partial | TODO-FINAL: what the new cover does on Android and iPhone | TODO-FINAL | TODO-FINAL | – |
+| Letter hidden in the app switcher (21) | Partial | Real phones, and Android 7.1, 8.1 and 12. On virtual phones the kept picture is blank; Android 10 shows the page while the finger is down [project]. iPhone: TODO-FINAL | Small: only somebody at the unlocked phone | The same | Lowest Android version (DECISIONS 45) |
 | Costs for 100 to 100,000 people, all items (31) | Built, not verified | Real use: how much people write is assumed. Prices were read at the source, what is required and what is only recommended stands apart [project] | None: $0 at home | Budget | Any paid plan |
 | Recovery when the mailbox is lost (10) | Partial | Nothing: the owner decided against recovery by hand (DECISIONS 37) [project] | None at home: the codes stay on the computer | Whoever has neither mailbox nor a working recovery code loses the account | – |
 | iPhone (25) | Built, not verified | A real iPhone. The simulator with a test server is done [project] | iPhones can't take part | Blocks iPhone | Mac minutes on GitHub; Apple account |
-| iPhone pictures (30) | Partial | Us: eight were taken in the store's size, before the last changes to the screens. New ones: TODO-FINAL | None | Blocks the App Store | – |
 | Android pictures (30) | Partial | Us: the six show earlier screens, one of them the stamp book. New ones: TODO-FINAL | None | Blocks Google Play | – |
 | iPhone icons (7) | Built, not verified | Us: the simulator's home screen | None | Looks only | – |
 | External keyboard (25) | Built, not verified | Us: writing, sealing, sending and opening a letter by keys alone was reported, but no record was kept; repeat it [project] | Only for people who use one | Accessibility | – |
@@ -69,7 +68,7 @@ work that needs nobody else. Pilot: two invited adults with Android phones and a
 | Supabase, Postgres, email-code sign-in | Verified | [record] `data/live.test.ts:167-564` | |
 | Row-level security, server functions | Verified | [record] `db/access.test.mjs:47,60,164`; `0200:652` | |
 | Encrypted SQLite, system key store | Verified | [run] `data/device.test.ts:91-203`; [record] file read on a virtual phone | iPhone not checked |
-| Full-text search | Deferred by decision | `app.config.ts:156` has FTS off; DECISIONS 12: scan of normalised text | |
+| Full-text search | Deferred by decision | `app.config.ts:157` has FTS off; DECISIONS 12: scan of normalised text | |
 | State split: server, stored, screen | Verified | [run] read: `data/scope.ts` (server copy), SQLite (kept), `state/runtime.ts` and hooks (screen) | |
 | Animations on the native thread, own vector art | Verified | [run] read: every animation in `src` uses Reanimated, none the older `Animated`; `art/*.tsx` | How smooth it is: see 17 |
 | Local, staging and production settings | Verified | [run] `data/device.test.ts:572-589`; `eas.json:5-25` ("preview" is staging) | A staging server needs an account |
@@ -98,7 +97,7 @@ work that needs nobody else. Pilot: two invited adults with Android phones and a
 
 | Requirement | Status | Evidence | What is missing |
 |---|---|---|---|
-| Notes (called Home in the brief), Questions, Archive, People | Verified | [project] `app/(tabs)/_layout.tsx:13-16`; every letter is on the page it belongs to, `screens/letters/places.test.tsx:191`; [record] journeys 02, 03, 06 | |
+| Notes (called Home in the brief), Questions, Archive, People | Verified | [project] `app/(tabs)/_layout.tsx:13-16`; every letter is on the page it belongs to, `screens/letters/places.test.tsx:192`; [record] journeys 02, 03, 06 | |
 | Prominent Write button | Verified | [record] journey 02; `app/(tabs)/_layout.tsx:74` | |
 | Way to profile, settings, personalisation, privacy, help | Verified | [run] every row is tapped and leads to a page that exists, `screens/settings/pages.test.tsx:132`; [record] journeys 07, 10 | |
 | Android back | Verified | [record] journey 03; `ui/useHardwareBack.ts` | |
@@ -146,7 +145,7 @@ work that needs nobody else. Pilot: two invited adults with Android phones and a
 | Paper for that person | Verified | [run] `screens/people/just-for-you.test.tsx:21`; [record] `db/people.test.mjs:158` | |
 | Colour for that person | Verified | [run] `screens/people/just-for-you.test.tsx:21`; all can be read, `domain/contrast.test.ts:59` | |
 | Favourite person | Verified | [run] `screens/people/just-for-you.test.tsx:21` | |
-| Notifications for that person | Verified | As decided (DECISIONS 19): "Quiet". [project] `screens/letters/lists.test.tsx:178`, `screens/letters/places.test.tsx:217`; [run] `screens/people/together.test.tsx:117`, `screens/settings/email.test.tsx:85` | Changes only where their notes stand, and that a new answer is not put on top; the app sends no notification about people |
+| Notifications for that person | Verified | As decided (DECISIONS 19): "Quiet". [project] `screens/letters/lists.test.tsx:178`, `screens/letters/places.test.tsx:218`; [run] `screens/people/together.test.tsx:117`, `screens/settings/email.test.tsx:85` | Changes only where their notes stand, and that a new answer is not put on top; the app sends no notification about people |
 | Label gives no rights | Verified | [record] `db/people.test.mjs:158`; labels are read by no permission check | |
 
 ## 12. Notes (Home in the brief)
@@ -154,9 +153,9 @@ work that needs nobody else. Pilot: two invited adults with Android phones and a
 | Requirement | Status | Evidence | What is missing |
 |---|---|---|---|
 | Greeting | Verified | [record] journey 01; `app/(tabs)/index.tsx:22,126` | |
-| Received notes as envelopes, notes only | Verified | [project] chosen in the query, before pages are made: `screens/letters/places.test.tsx:191`, `data/search.test.ts:172`; [record] journey 02 | |
+| Received notes as envelopes, notes only | Verified | [project] chosen in the query, before pages are made: `screens/letters/places.test.tsx:192`, `data/search.test.ts:172`; [record] journey 02 | |
 | Envelope shows name, date, design, stamp or seal; no text | Verified | [project] on Notes, Questions and Archive, `screens/letters/lists.test.tsx:43` | |
-| Sent | Verified | [project] notes only, from Notes: `screens/letters/places.test.tsx:301`; [record] journey 04 opens it; [run] `screens/letters/letter.test.tsx:33` | |
+| Sent | Verified | [project] notes only, from Notes: `screens/letters/places.test.tsx:331`; [record] journey 04 opens it; [run] `screens/letters/letter.test.tsx:33` | |
 | Drafts | Verified | [run] `screens/letters/lost-words.test.tsx:100`, `kept-words.test.tsx:102` | |
 | Filter by person | Verified | [project] `screens/letters/finding.test.tsx:85` | |
 | Settings | Verified | [record] journey 07; `app/(tabs)/index.tsx:127` | |
@@ -194,8 +193,8 @@ work that needs nobody else. Pilot: two invited adults with Android phones and a
 |---|---|---|---|
 | Person, paper, preview, draft, send | Verified | [record] journey 03; [run] `write.test.tsx:98` | |
 | 400 characters | Verified | [run] `domain/domain.test.ts:66`; [record] `db/letters.test.mjs:27` | |
-| Received, sent, answered lists | Verified | [project] "For you", "Asked", "Answered": `screens/letters/finding.test.tsx:99`; new answers stand on top, all of them under "Answered", also when the question was put away: `screens/letters/places.test.tsx:217,230`; [record] journey 09 | |
-| Kept for later | Verified | [project] also for a question that was put away, `screens/letters/places.test.tsx:264`; [record] journey 09, `db/letters.test.mjs:133`; `app/letter/[id].tsx:174` | |
+| Received, sent, answered lists | Verified | [project] "For you", "Asked", "Answered": `screens/letters/finding.test.tsx:99`; new answers stand on top, all of them under "Answered", also when the question was put away: `screens/letters/places.test.tsx:218,231`; [record] journey 09 | |
+| Kept for later | Verified | [project] also for a question that was put away, `screens/letters/places.test.tsx:265`; [record] journey 09, `db/letters.test.mjs:133`; `app/letter/[id].tsx:174` | |
 | Drafts | Verified | [project] only drafts of questions, `screens/letters/gentle.test.tsx:91` | |
 | Unfinished answer saved privately, continued later | Verified | [record] journey 03; [run] `kept-words.test.tsx:102` | |
 | Draft survives a lost question or another phone's answer | Verified | [run] `lost-words.test.tsx:69-82`, `outbox.test.ts:358-375` | |
@@ -212,7 +211,7 @@ work that needs nobody else. Pilot: two invited adults with Android phones and a
 
 | Requirement | Status | Evidence | What is missing |
 |---|---|---|---|
-| Opens on what was put away; "All correspondence" beside it | Verified | [project] `screens/letters/archive.test.tsx:55,66`, every letter found there: `screens/letters/places.test.tsx:191` | |
+| Opens on what was put away; "All correspondence" beside it | Verified | [project] `screens/letters/archive.test.tsx:55,66`, every letter found there: `screens/letters/places.test.tsx:192` | |
 | Views: Notes, Questions, Favorites | Verified | [run] `lists.test.tsx:193`, `search.test.ts:149` | In both |
 | Filters easy to see on small phones | Verified | [project] the button counts them, each can be taken off, and all choices wrap at 200% text: `screens/letters/archive.test.tsx:78,93` | |
 | Filter: person | Verified | [run] `lists.test.tsx:193`, `search.test.ts:149` | |
@@ -320,7 +319,7 @@ work that needs nobody else. Pilot: two invited adults with Android phones and a
 | No trackers, no claim of end-to-end encryption | Verified | [run] read: `package.json`; `app/settings/privacy.tsx`, `site/index.html` say it plainly | |
 | Block, report, disconnect, manage privacy | Verified | [record] `db/people.test.mjs`, `safety.test.mjs`; journey 06 | |
 | Contact support | Verified | [run] with and without an address, and without an email app: `screens/settings/pages.test.tsx:183` | The build still needs the owner's address |
-| Letter hidden in the app switcher | Partial | `plugins/private-recents.js`, `ui/components/PrivacyCover.tsx`; [project] every part is in place, `tests/pilot/recents.test.ts`, `screens/settings/switches.test.tsx:242` | TODO-FINAL: what was seen on Android 7 to 16 and on the iPhone simulator |
+| Letter hidden in the app switcher | Partial | `plugins/private-recents.js`, `ui/components/PrivacyCover.tsx`; [project] every part is in place, `tests/pilot/recents.test.ts`, `screens/settings/switches.test.tsx:242` | [project] Seen on nine Android versions from 7 to 16, virtual phones: blank, except on 10 while the finger is down ([QA_RESULTS.md](QA_RESULTS.md#app-switcher-on-android)). iPhone: TODO-FINAL |
 
 ## 22. Age and child safety
 
@@ -440,7 +439,7 @@ work that needs nobody else. Pilot: two invited adults with Android phones and a
 |---|---|---|---|
 | Independent code clean-up | Verified | [record] `AGENT_REVIEWS.md`, typecheck, lint; [run] app tests pass after it | |
 | One source for limits, colours, errors, routes | Verified | [record] `db/parity.test.mjs`; `domain/`, `ui/theme/`, `ui/routes.ts` | |
-| CI: install, types, lint, tests, config, bundles, database, secret scan | Verified | `.github/workflows/ci.yml`, also script tests, the pilot server, known weaknesses, and live tests that may not skip; `.github/workflows/repository-scan.yml` on every push and pull request; both checked by `tests/scripts/workflows.test.mjs` | [project] The last runs: TODO-FINAL |
+| CI: install, types, lint, tests, config, bundles, database, secret scan | Verified | `.github/workflows/ci.yml`, also script tests, the pilot server, known weaknesses, and live tests that may not skip; `.github/workflows/repository-scan.yml` on every push and pull request; both checked by `tests/scripts/workflows.test.mjs` | [project] Both passed on `926f14c`: runs 51707913117 and 51707913139 |
 
 ## 30. Release
 
@@ -452,7 +451,7 @@ work that needs nobody else. Pilot: two invited adults with Android phones and a
 | Signed bundle | Blocked externally | `RELEASE.md` | Expo and Google accounts |
 | iPhone simulator build | Verified | [record] compiled by GitHub unsigned, opened in the simulator of a Mac with an Apple chip | Only for Macs with an Apple chip |
 | Signed iPhone build, TestFlight | Blocked externally | `RELEASE.md`, "iPhone" | Apple developer account |
-| iPhone pictures | Partial | `STORE_LISTING.md`; [project] eight were taken at 1320 × 2868 in the simulator, before the last changes to the screens | The new set, with the Archive as picture 5: TODO-FINAL |
+| iPhone pictures | Verified | [project] six in `assets/store/ios`, 1320 × 2868, taken in the simulator on 2026-12-24 (run 51702091715) and looked at: they show the present screens, the Archive as picture 5 | |
 | Texts, keywords, release notes, walkthrough, privacy and rating drafts | Built, not verified | `STORE_LISTING.md` | |
 | Android pictures from the real app | Partial | [run] six files in `assets/store/android`, made by `.maestro/extra/store*.yaml` | They show earlier screens, one of them the stamp book. The new set: TODO-FINAL |
 | Six public pages | Partial | `site/`: privacy, terms, guidelines, support, delete-account, child-safety | 11 kinds of facts only the owner has (`site/README.md`), a lawyer, a host |

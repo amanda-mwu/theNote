@@ -33,7 +33,7 @@ Needed for every `eas-cli` command below. Not run yet.
 ## Before the repository turns private again
 1. No phone run may be queued or running under *Actions*.
 2. Never use "Re-run" on a phone run of a commit older than `45ba746` (24 December 2026, 09:17 Pacific). GitHub allows it for 30 days, until about 2027-01-24, and it could cost up to $9.02.
-3. In GitHub's billing settings, keep the Actions budget at $0 with "stop usage" on, and the cache limit at 10 GB.
+3. In GitHub's billing settings, keep the Actions budget at $0 with "Stop usage when budget limit is reached" on (without it the budget only sends an email), and the cache limit at 10 GB.
 4. Afterwards try one phone run by hand, Android first (at most $0.72 of the $12 a month), with the box `use_included_minutes` ticked. An iPhone run costs at most $4.71.
 
 What was public can live on in copies (forks) that others made.
@@ -46,3 +46,7 @@ account with a few letters, and give the password only in the store's review for
 ## Versions
 Raise `version` in `app.config.ts` for each release. EAS raises the build numbers.
 Before every release: `npm run check`, `npm run test:db`, device flows, and "What blocks a release" in `KNOWN_LIMITATIONS.md`.
+
+Then check the app switcher by hand with the release build, on Android 7, 8, 9, 10, 11, 13, 14, 15 and 16 and on an iPhone, and on 12, which has not been run yet. Open a letter, go to the
+switcher by button, by Home and by a slow swipe, and come back. Expected: blank paper, then the letter again. The known gaps are in [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md); a letter that
+shows anywhere else is a defect. The journeys can't run on Android 7, 9 and 10 ([TESTING.md](TESTING.md)): send and open a letter there by hand.

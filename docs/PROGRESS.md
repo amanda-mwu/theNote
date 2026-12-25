@@ -2,10 +2,12 @@
 
 Checkpoint for resuming work. Update it with every milestone.
 
-**State, 2026-12-24:** the app is built. Earlier versions passed their checks on local servers, virtual Android phones and Apple's iPhone simulator. It is not hosted and not published, and no real phone
+**State, 2026-12-24:** the app is built. The final app code is commit `926f14c`; it passed the automated tests, the checks at GitHub and the ten Android journeys on a virtual phone. It is not hosted and not published, and no real phone
 has used it. The owner's last corrections are in the code: notes and questions apart, an Archive that opens on what was put away, stamps that come by themselves instead of being
-collected, a cover for the app switcher, phone runs at GitHub that start only on purpose while the repository is private. Final checks and pictures: TODO-FINAL.
-**Next action:** the owner's steps below. Results of every check, and on which version, are in [QA_RESULTS.md](QA_RESULTS.md).
+collected, a cover for the app switcher, phone runs at GitHub that start only on purpose while the repository is private.
+**Still open for this version:** the iPhone journeys (run 51707913180), the picture iOS keeps for its app switcher, the gallery, the Android store pictures, and the pilot server with the
+final app: TODO-FINAL. A power cut is announced for 2026-12-25, 1:00 Pacific, so these results may arrive after it.
+**Next action:** finish those five and replace every `TODO-FINAL` in `docs`. Then the owner turns the repository private ([RELEASE.md](RELEASE.md#before-the-repository-turns-private-again)) and takes the steps below. Results of every check, and on which version, are in [QA_RESULTS.md](QA_RESULTS.md).
 
 **Plainly:** letters are not end-to-end encrypted, and the app is not meant for sensitive correspondence. In the pilot the computer controls the mailboxes of both people, so whoever
 runs it can sign in as either.
@@ -15,8 +17,9 @@ runs it can sign in as either.
 | Setup, architecture, contract | done |
 | Database, security rules, server functions | done on the local server |
 | Design system, artwork, screens, offline storage and sync | done |
-| Security reviews, independent behaviour review, code cleanup, visual refinement | see [AGENT_REVIEWS.md](AGENT_REVIEWS.md); independent check of the last corrections: TODO-FINAL |
-| Android test build and phone journeys | done on virtual phones with earlier versions; final version: TODO-FINAL |
+| Security reviews, independent behaviour review, code cleanup, visual refinement | see [AGENT_REVIEWS.md](AGENT_REVIEWS.md); the last corrections were checked independently, no defect in the product |
+| Android test build and phone journeys | done on virtual phones: all ten on Android 14 with the final code; on Android 16 one with the final code, nine with an earlier build |
+| App switcher hides letters | seen on nine Android versions, with one gap on Android 10 ([KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md)); iPhone open |
 | iPhone: compiles unsigned, journeys with a server in the simulator, nothing readable left in its files | done in the simulator with an earlier version; final version: TODO-FINAL |
 | iPhone: a real phone, TestFlight | waits for an Apple account |
 | Backup and restore | encrypted, daily if switched on, seven days, a second place if chosen ([RECOVERY.md](RECOVERY.md)); practised with made-up data; hosted: not yet |

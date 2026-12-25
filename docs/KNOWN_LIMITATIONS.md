@@ -16,7 +16,7 @@ This is the only list. Other documents point here.
 | A lawyer's view on teens in Tennessee, Nebraska and Virginia ([CHILD_SAFETY.md](CHILD_SAFETY.md)) | US release to people under 18 |
 | A signed iPhone build on a real iPhone. So far the app ran only in Apple's simulator, there with a server ([QA_RESULTS.md](QA_RESULTS.md)) | iPhone release |
 | Any real phone at all: feel of the animations, vibration, TalkBack and VoiceOver by ear, battery | Every release |
-| A daily backup of the hosted server, by our own script (not built yet) or the paid plan, restored once | Every release |
+| A daily backup of the hosted server, by our own script (not built yet) or the paid plan, restored once. The promise that backups clear within 7 days depends on it | Every release |
 | A parental consent provider, and a lawyer's approval of the notice to parents. The server refuses test consent in production | Age 12 only, which stays closed until then |
 
 ## Accepted for the first version
@@ -32,7 +32,19 @@ This is the only list. Other documents point here.
 - **Whoever owns a mailbox that a child or a lowered account used before** may be refused for up to 12 months. Support can lift it.
 - **A guardian can start the 30-day waiting period again** by removing a child's enrolment and giving consent once more.
 - **A child may stay locked for up to a year after turning 13** if the phone's store keeps reporting the old age range. An appeal lifts it.
-- **The app switcher:** TODO-FINAL (which versions of Android, and the iPhone, still show an open letter, and when).
+- **The app switcher** shows blank paper instead of a letter. What each version did is in [QA_RESULTS.md](QA_RESULTS.md#app-switcher-on-android). What remains:
+  - Android 10, and by assumption 9 with gestures: the page is readable while the finger of the swipe is still down. The picture kept afterwards is blank.
+  - Android 7, 9 and 10: screenshots are forbidden, so screen recording, sharing and casting are black too.
+  - Android 11 to 13: the page stays blank while the notifications, the small picture after a screenshot, or another app's floating window with the keyboard focus is open. An unusual
+    popup of our own could do the same; none is known.
+  - Android 13 to 16: suggestions of the keyboard can stay visible.
+  - Split screen: going straight to the switcher shows the page.
+  - TalkBack can still press what lies under the paper.
+  - Android 7.1, 8.1, 12 and 12L were not run; they are assumed to behave like their neighbours. No real phone was tried.
+  - iPhone: TODO-FINAL.
+- **Copying a code on Android 13 and 14** shows Android's own preview for some seconds: a recovery code as dots, an invitation code in plain text.
+- **Android's sampled memory checks are off on every phone**, because they could end the app at its start ([DECISIONS.md](DECISIONS.md), 46). Lost are hints about memory errors in native code.
+- **A finger held on a closing dialog for more than 700 ms** can still cost the next tap.
 - **Changing the email address needs both mailboxes**, or a recovery code made at least 7 days before. **Whoever has neither can't get back in:**
   support gives no account back by hand.
 - **An app that is too old** still shows its letters, but sends and fetches nothing until it is updated.

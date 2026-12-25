@@ -27,6 +27,9 @@ A failed app test leaves its name and circumstances in `test-results/failed-test
 2. `npm run build:android:test`, then `adb install -r dist/app-release.apk`.
 3. `npm run test:device`, or one journey: `npm run test:device -- .maestro/02-send-a-note.yaml`.
 
+The journeys can't run on Android 7, 9 and 10: the app forbids screenshots there, and Maestro needs them. Check those versions by hand. Use one build for all versions.
+`tests/pilot/recents.test.ts` can't show what the app switcher shows; that has to be seen on a phone of each version, see "Versions" in [RELEASE.md](RELEASE.md#versions).
+
 `.maestro/extra` holds journeys that don't run by themselves, and a script:
 
 | File | Does |
