@@ -32,7 +32,7 @@ This is the only list. Other documents point here.
 - **Whoever owns a mailbox that a child or a lowered account used before** may be refused for up to 12 months. Support can lift it.
 - **A guardian can start the 30-day waiting period again** by removing a child's enrolment and giving consent once more.
 - **A child may stay locked for up to a year after turning 13** if the phone's store keeps reporting the old age range. An appeal lifts it.
-- **The app switcher** shows blank paper instead of a letter. What each version did is in [QA_RESULTS.md](QA_RESULTS.md#app-switcher-on-android). What remains:
+- **The app switcher** is meant to show blank paper instead of a letter. On virtual phones the kept picture was blank wherever it was seen; no real phone was tried. What each version did is in [QA_RESULTS.md](QA_RESULTS.md#app-switcher-on-android). What remains:
   - Android 10, and by assumption 9 with gestures: the page is readable while the finger of the swipe is still down. The picture kept afterwards is blank.
   - Android 7, 9 and 10: screenshots are forbidden, so screen recording, sharing and casting are black too.
   - Android 11 to 13: the page stays blank while the notifications, the small picture after a screenshot, or another app's floating window with the keyboard focus is open. An unusual
@@ -41,8 +41,9 @@ This is the only list. Other documents point here.
   - Split screen: going straight to the switcher shows the page.
   - TalkBack can still press what lies under the paper.
   - Android 7.1, 8.1, 12 and 12L were not run; they are assumed to behave like their neighbours. No real phone was tried.
-  - iPhone: in the simulator (iOS 26.4) the picture iOS keeps is blank for a letter being written in the dark theme, on leaving for another app; not seen: the view while the finger is down, a real iPhone.
-    Nobody independent has reviewed this check.
+  - iPhone: in the simulator (iOS 26.4) the picture iOS keeps is blank for the writing page in the dark theme, on leaving for another app; not seen: the view while the finger is down, a real iPhone.
+    Whether the keyboard's suggestions stay visible was not tested.
+  - On Android 8, on 11 and newer, and on the iPhone, screenshots, recording and screen sharing show letters while the app is open.
 - **Copying a code on Android 13 and 14** shows Android's own preview for some seconds: a recovery code as dots, an invitation code in plain text.
 - **Android's sampled memory checks are off on every phone**, because they could end the app at its start ([DECISIONS.md](DECISIONS.md), 46). Lost are hints about memory errors in native code.
 - **A finger held on a closing dialog for more than 700 ms** can still cost the next tap.

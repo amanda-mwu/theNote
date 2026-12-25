@@ -6,7 +6,9 @@ For two people on different networks there is a plan with a hosted server: [PRIV
 ## Before you start
 - A Windows computer with [Docker Desktop](https://www.docker.com/products/docker-desktop), [Node.js 24](https://nodejs.org) and [Git](https://git-scm.com).
 - One or two Android phones (Android 7 or newer, 64-bit; a few old or very cheap ones are not and refuse the app) in the **same Wi-Fi** as the computer. There is no iPhone version to install yet.
-  On Android 7, 9 and 10 the app allows no screenshots or screen recording, so that the app switcher can't show a letter.
+  On Android 7, 9 and 10 the app allows no screenshots or screen recording, so that the picture the app switcher keeps is blank.
+  The cover has gaps: on Android 10, and probably 9, a letter can still be read while your finger is swiping; in split screen the switcher can show it; on Android 13 to 16
+  the keyboard's suggestions can stay visible. All of this was tried on virtual phones only, so don't rely on it when someone is looking at your phone.
 - The project's folder inside your own user folder (`C:\Users\<you>\…`), where other accounts of this computer can't look.
 - Read this together first: **the computer controls the mailbox in which the sign-in codes of both of you arrive. Whoever runs it can sign in as either of you**, and
   can read every letter. So can anybody who uses the same Windows account, an administrator of the computer, and whoever gets hold of the disk (unless it is encrypted with BitLocker) or of
