@@ -21,4 +21,6 @@ result=0
 find "$out/run-store" -name 'store-*.png' | while read -r file; do
   sips -s format jpeg -s formatOptions 80 "$file" --out "$report/$(basename "$file" .png).jpg" > /dev/null
 done
+# The last picture leaves the app open on a letter being written.
+[ "$result" -eq 0 ] && { bash "$root/tools/ios/switcher.sh" "$udid" "$out" "$report" || result=1; }
 exit "$result"
