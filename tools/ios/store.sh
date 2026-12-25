@@ -14,7 +14,9 @@ trap 'finish $?' EXIT
 [ -n "$udid" ] || exit 0
 # As Apple shows its own phones.
 xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularMode active --cellularBars 4
-for try in 1 2 3 4 5 6; do "$maestro" --udid "$udid" hierarchy > /dev/null 2>&1 && break; sleep 5; done
+bash "$root/tools/ios/ready.sh" "$udid" "$maestro" > "$out/logs/simulator-ready.log" 2>&1 \
+  || { echo 'Maestro never reached the simulator: the app was not tested.' | tee -a "$out/versions.txt"; exit 1; }
+grep -E '^(The simulator|No answer)' "$out/logs/simulator-ready.log" >> "$out/versions.txt"
 result=0
 "$maestro" --udid "$udid" test -e APP_ID="$app" --format junit --output "$out/store.xml" --test-output-dir "$out/run-store" "$root/.maestro/ios/store.yaml" \
   > "$out/logs/store-pictures.log" 2>&1 || result=1
