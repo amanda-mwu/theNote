@@ -22,6 +22,15 @@ const psql = (sql) =>
   execFileSync('docker', ['exec', '-i', `${name}-db-1`, 'psql', '-X', '-At', '-U', 'postgres'], { input: sql, encoding: 'utf8' }).trim();
 assert.equal(psql('select count(id) from private.profiles'), '0', 'Someone is already there.');
 
+// The browser preview may read the answers, and no other page. Named twice, a browser throws the answer away, and the app says "offline".
+for (const path of ['/auth/v1/otp', '/auth/v1/verify', '/rest/v1/rpc/my_status']) {
+  for (const [origin, allowed] of [['http://localhost:8090', 'http://localhost:8090'], ['http://evil.example', undefined]]) {
+    const { headers } = await ask(base + path, { method: 'POST', body: '{}', ca, headers: { apikey: key, 'content-type': 'application/json', origin } });
+    assert.equal(headers['access-control-allow-origin'], allowed, `${path} for a page at ${origin}`);
+    assert.equal(headers['access-control-allow-credentials'], undefined, path);
+  }
+}
+
 const post = async (path, body, token) => {
   const { status, text } = await ask(base + path, {
     method: 'POST', body: JSON.stringify(body), ca,
