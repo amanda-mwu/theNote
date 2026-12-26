@@ -53,6 +53,15 @@ What each open point blocks is listed in [KNOWN_LIMITATIONS.md](KNOWN_LIMITATION
 | Appoint a moderator, a second person and a child safety contact; register with NCMEC | [MODERATION.md](MODERATION.md) | Reports are handled |
 | Decide whether and when to open age 12 | [CHILD_SAFETY.md](CHILD_SAFETY.md) | Needs a consent provider and legal review. Recommended: start at 13 |
 
+## From the pilot, for the next version
+Collected, nothing built yet. One new version for all of them, after the testing.
+
+| What the owner met, 2026-12-25 | Change | State |
+|---|---|---|
+| "Read it once more", before sending, was not understood | Call it "Preview", for notes and questions | wanted by the owner |
+| An accepted request did not show on the open People page until it was dragged down | People, Notes and Questions ask the server when they are opened. Still no alerts, and nobody learns what the other one did | suggested |
+| "Color" in the private details of a person does not say what it is for | A line of explanation: a ring around their picture, seen only by you | suggested |
+
 ## Ideas for later, none of them needed for the pilot
 - After opening, keep the envelope with its stamp small below the letter, as a keepsake.
 - A picture of its own for "Not quite yet" (under 12).
