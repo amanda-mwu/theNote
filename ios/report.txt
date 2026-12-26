@@ -1,9 +1,16 @@
 == Run
-commit 66a330f5a0, run 51730247009, 2026-12-25T05:32:51.000Z
+commit 1264622d55, run 51911061186, 2026-12-26T07:30:09.082Z
 
 == Steps (seconds)
-app-switcher	passed	32
-store-pictures	passed	578
+simulator-ready	passed	138
+journeys	FAILED	319
+storage-of-ada	FAILED	2
+names-on-notes	FAILED	157
+names-on-letter	FAILED	148
+names-on-write	FAILED	143
+other-person	FAILED	144
+storage-of-ben	FAILED	3
+storage-leftovers	passed	17
 
 == Versions
 ProductName:		macOS
@@ -12,30 +19,307 @@ BuildVersion:		25G342
 Xcode 26.6
 Build version 17F113
 v24.24.0
-iPhone 17 Pro Max iOS-26-4
-The simulator started in 98 s
-The simulator answered after 134 s
-The simulator answered after 56 s
-The picture kept of the app: 1320x2868, #251920, 0.000 % of another colour
-The picture kept of Settings, for comparison: 1320x2868, #1c1c1e, 44.578 % of another colour
-Pictures of the app:
-  new 1520 bytes: sceneID:dev.thenote.app.preview-default/downscaled/…@3x.ktx
-  new 2656 bytes: sceneID:dev.thenote.app.preview-default/…@3x.ktx
-  new 1520 bytes: sceneID:dev.thenote.app.preview-default/downscaled/…@3x.ktx
-  new 2656 bytes: sceneID:dev.thenote.app.preview-default/…@3x.ktx
-  old 14079 bytes: dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
-  old 14976 bytes: dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
-  old 13892 bytes: dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
-  old 15042 bytes: dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
-Pictures of Settings:
-  new 106863 bytes: com.apple.Preferences/sceneID:com.apple.Preferences-default/downscaled/…@3x.ktx
-  new 123776 bytes: com.apple.Preferences/sceneID:com.apple.Preferences-default/…@3x.ktx
-  new 117972 bytes: com.apple.Preferences/sceneID:com.apple.Preferences-default/downscaled/…@3x.ktx
-  new 135221 bytes: com.apple.Preferences/sceneID:com.apple.Preferences-default/…@3x.ktx
-  new 2655 bytes: com.apple.Preferences/com.apple.Preferences - {DEFAULT GROUP}/…@3x.ktx
+iPhone 17 Pro iOS-26-4
+The simulator started in 283 s
 
 == Journeys
-passed  store  276.871
+FAILED  1-begin  90.529
+        Assertion is false: "Check your email" is visible
+FAILED  2-write  82.441
+        Assertion is false: "Good (morning|afternoon|evening), Ada" is visible
+FAILED  3-read  8.505
+        Unknown error
+FAILED  4-question  4.401
+        Unknown error
+FAILED  5-offline  68.646
+        Assertion is false: "Good (morning|afternoon|evening), Ada" is visible
+FAILED  6-other-person  103.744
+        Assertion is false: "Good (morning|afternoon|evening), Ada" is visible
+FAILED  letter  95.924
+        Assertion is false: "Good (morning|afternoon|evening), Ada" is visible
+FAILED  notes  102.385
+        Assertion is false: "Good (morning|afternoon|evening), Ada" is visible
+FAILED  write  98.686
+        Assertion is false: "Good (morning|afternoon|evening), Ada" is visible
+
+== What was on the screen when it failed
+1-begin, step 16: Assertion is false: "Check your email" is visible
+    The Note (Preview) 402x874
+    Back 48x48
+    What’s your email? 370x32
+    What’s your email? 370x32
+    We’ll send a short code to make sure it’s yours. There’s no password to remember. 370x48
+    We’ll send a short code to make sure it’s yours. There’s no password to remember. 370x48
+    Email 370x22
+    Email = ada@example.com 366x50
+    Something went wrong on our side. Please try again. 346x20
+    Something went wrong on our side. Please try again. 346x20
+    It’s only for signing in and messages about your account. Other people never see it. 370x40
+    It’s only for signing in and messages about your account. Other people never see it. 370x40
+    Vertical scroll bar, 1 page = 0% 30x347
+    Horizontal scroll bar, 1 page = 0% 402x30
+    Vertical scroll bar, 1 page = 0% 30x347
+    Horizontal scroll bar, 1 page = 0% 402x30
+    Email me a code 370x54
+    q 40x54
+    w 39x54
+    e 40x54
+    r 39x54
+    t 40x54
+    y 39x54
+    u 40x54
+    i 39x54
+    o 40x54
+    p 39x54
+    a 39x54
+    s 40x54
+    d 39x54
+    f 40x54
+    g 39x54
+    h 40x54
+    j 39x54
+    k 40x54
+    l 39x54
+    shift 52x54
+    z 40x54
+    x 39x54
+    c 40x54
+2-write, step 4: Assertion is false: "Good (morning|afternoon|evening), Ada" is visible
+    The Note (Preview) 402x874
+    Leave a little something. 195x25
+    Leave a little something. 195x25
+    Some things are worth writing down. 370x80
+    Some things are worth writing down. 370x80
+    Leave a little note for someone you care about. 335x24
+    Leave a little note for someone you care about. 335x24
+    Page 1 of 3 370x24
+    Vertical scroll bar, 1 page = 0% 30x657
+    Horizontal scroll bar, 1 page = 0% 402x30
+    Vertical scroll bar, 1 page = 0% 30x657
+    Horizontal scroll bar, 1 page = 0% 402x30
+    Next 370x54
+    Skip the introduction 68x48
+    I have an account 163x48
+    7:18 AM 34x20
+    Cellular = No signal 19x12
+    SSID, 3 of 3 Wi-Fi bars 17x12
+    100% battery power = Not charging 27x13
+3-read, step 3: Error: send: me is not a function
+    The Note (Preview) 402x874
+    Leave a little something. 195x25
+    Leave a little something. 195x25
+    Some things are worth writing down. 370x80
+    Some things are worth writing down. 370x80
+    Leave a little note for someone you care about. 335x24
+    Leave a little note for someone you care about. 335x24
+    Page 1 of 3 370x24
+    Vertical scroll bar, 1 page = 0% 30x657
+    Horizontal scroll bar, 1 page = 0% 402x30
+    Vertical scroll bar, 1 page = 0% 30x657
+    Horizontal scroll bar, 1 page = 0% 402x30
+    Next 370x54
+    Skip the introduction 68x48
+    I have an account 163x48
+    7:18 AM 34x20
+    Cellular = No signal 19x12
+    SSID, 3 of 3 Wi-Fi bars 17x12
+    100% battery power = Not charging 27x13
+4-question, step 3: Error: send: me is not a function
+    The Note (Preview) 402x874
+    Leave a little something. 195x25
+    Leave a little something. 195x25
+    Some things are worth writing down. 370x80
+    Some things are worth writing down. 370x80
+    Leave a little note for someone you care about. 335x24
+    Leave a little note for someone you care about. 335x24
+    Page 1 of 3 370x24
+    Vertical scroll bar, 1 page = 0% 30x657
+    Horizontal scroll bar, 1 page = 0% 402x30
+    Vertical scroll bar, 1 page = 0% 30x657
+    Horizontal scroll bar, 1 page = 0% 402x30
+    Next 370x54
+    Skip the introduction 68x48
+    I have an account 163x48
+    7:18 AM 34x20
+    Cellular = No signal 19x12
+    SSID, 3 of 3 Wi-Fi bars 17x12
+    100% battery power = Not charging 27x13
+5-offline, step 4: Assertion is false: "Good (morning|afternoon|evening), Ada" is visible
+    The Note (Preview) 402x874
+    Leave a little something. 195x25
+    Leave a little something. 195x25
+    Some things are worth writing down. 370x80
+    Some things are worth writing down. 370x80
+    Leave a little note for someone you care about. 335x24
+    Leave a little note for someone you care about. 335x24
+    Page 1 of 3 370x24
+    Vertical scroll bar, 1 page = 0% 30x657
+    Horizontal scroll bar, 1 page = 0% 402x30
+    Vertical scroll bar, 1 page = 0% 30x657
+    Horizontal scroll bar, 1 page = 0% 402x30
+    Next 370x54
+    Skip the introduction 68x48
+    I have an account 163x48
+    7:19 AM 34x20
+    Cellular = No signal 19x12
+    SSID, 3 of 3 Wi-Fi bars 17x12
+    100% battery power = Not charging 27x13
+6-other-person, step 4: Assertion is false: "Good (morning|afternoon|evening), Ada" is visible
+    The Note (Preview) 402x874
+    Leave a little something. 195x25
+    Leave a little something. 195x25
+    Some things are worth writing down. 370x80
+    Some things are worth writing down. 370x80
+    Leave a little note for someone you care about. 335x24
+    Leave a little note for someone you care about. 335x24
+    Page 1 of 3 370x24
+    Vertical scroll bar, 1 page = 0% 30x657
+    Horizontal scroll bar, 1 page = 0% 402x30
+    Vertical scroll bar, 1 page = 0% 30x657
+    Horizontal scroll bar, 1 page = 0% 402x30
+    Next 370x54
+    Skip the introduction 68x48
+    I have an account 163x48
+    7:29 AM 36x20
+    Cellular = No signal 19x12
+    SSID, 3 of 3 Wi-Fi bars 17x12
+    100% battery power = Not charging 27x13
+letter, step 3: Assertion is false: "Good (morning|afternoon|evening), Ada" is visible
+    
+letter, step 6: Assertion is false: "Good (morning|afternoon|evening), Ada" is visible
+    The Note (Preview) 402x874
+    Leave a little something. 195x25
+    Leave a little something. 195x25
+    Some things are worth writing down. 370x80
+    Some things are worth writing down. 370x80
+    Leave a little note for someone you care about. 335x24
+    Leave a little note for someone you care about. 335x24
+    Page 1 of 3 370x24
+    Vertical scroll bar, 1 page = 0% 30x657
+    Horizontal scroll bar, 1 page = 0% 402x30
+    Vertical scroll bar, 1 page = 0% 30x657
+    Horizontal scroll bar, 1 page = 0% 402x30
+    Next 370x54
+    Skip the introduction 68x48
+    I have an account 163x48
+    7:24 AM 36x20
+    Cellular = No signal 19x12
+    SSID, 3 of 3 Wi-Fi bars 17x12
+    100% battery power = Not charging 27x13
+notes, step 4: Assertion is false: "Good (morning|afternoon|evening), Ada" is visible
+    The Note (Preview) 402x874
+    Leave a little something. 195x25
+    Leave a little something. 195x25
+    Some things are worth writing down. 370x80
+    Some things are worth writing down. 370x80
+    Leave a little note for someone you care about. 335x24
+    Leave a little note for someone you care about. 335x24
+    Page 1 of 3 370x24
+    Vertical scroll bar, 1 page = 0% 30x657
+    Horizontal scroll bar, 1 page = 0% 402x30
+    Vertical scroll bar, 1 page = 0% 30x657
+    Horizontal scroll bar, 1 page = 0% 402x30
+    Next 370x54
+    Skip the introduction 68x48
+    I have an account 163x48
+    7:22 AM 35x20
+    Cellular = No signal 19x12
+    SSID, 3 of 3 Wi-Fi bars 17x12
+    100% battery power = Not charging 27x13
+write, step 3: Assertion is false: "Good (morning|afternoon|evening), Ada" is visible
+    
+write, step 6: Assertion is false: "Good (morning|afternoon|evening), Ada" is visible
+    The Note (Preview) 402x874
+    Leave a little something. 195x25
+    Leave a little something. 195x25
+    Some things are worth writing down. 370x80
+    Some things are worth writing down. 370x80
+    Leave a little note for someone you care about. 335x24
+    Leave a little note for someone you care about. 335x24
+    Page 1 of 3 370x24
+    Vertical scroll bar, 1 page = 0% 30x657
+    Horizontal scroll bar, 1 page = 0% 402x30
+    Vertical scroll bar, 1 page = 0% 30x657
+    Horizontal scroll bar, 1 page = 0% 402x30
+    Next 370x54
+    Skip the introduction 68x48
+    I have an account 163x48
+    7:27 AM 35x20
+    Cellular = No signal 19x12
+    SSID, 3 of 3 Wi-Fi bars 17x12
+    100% battery power = Not charging 27x13
+
+== Last lines of journeys
+Requested 1 shards, but it cannot be higher than the number of flows (0). Will use 1 shards instead.
+
+Waiting for flows to complete...
+[Failed] 1-begin (1m 31s) (Assertion is false: "Check your email" is visible)
+[Failed] 2-write (1m 22s) (Assertion is false: "Good (morning|afternoon|evening), Ada" is visible)
+[Failed] 3-read (9s)
+[Failed] 4-question (4s)
+[Failed] 5-offline (1m 9s) (Assertion is false: "Good (morning|afternoon|evening), Ada" is visible)
+
+5/5 Flows Failed
+
+== Last lines of names-on-notes
+Waiting for flows to complete...
+[Failed] notes (1m 42s) (Assertion is false: "Good (morning|afternoon|evening), Ada" is visible)
+
+1/1 Flow Failed
+
+== Last lines of names-on-letter
+Waiting for flows to complete...
+[Failed] letter (1m 36s) (Assertion is false: "Good (morning|afternoon|evening), Ada" is visible)
+
+1/1 Flow Failed
+
+== Last lines of names-on-write
+Waiting for flows to complete...
+[Failed] write (1m 39s) (Assertion is false: "Good (morning|afternoon|evening), Ada" is visible)
+
+1/1 Flow Failed
+
+== Last lines of other-person
+Waiting for flows to complete...
+[Failed] 6-other-person (1m 44s) (Assertion is false: "Good (morning|afternoon|evening), Ada" is visible)
+
+1/1 Flow Failed
+
+== storage-leftovers
+dev.thenote.app.preview: 85546
+Nothing of the older version is left.
+
+== storage-of-ada
+  .com.apple.mobile_container_manager.metadata.plist
+  Documents/installed
+  Library/Preferences/dev.thenote.app.preview.plist
+  Library/HTTPStorages/dev.thenote.app.preview/httpstorages.sqlite
+  Library/HTTPStorages/dev.thenote.app.preview/httpstorages.sqlite-shm
+  Library/HTTPStorages/dev.thenote.app.preview/httpstorages.sqlite-wal
+  Library/Saved Application State/dev.thenote.app.preview.savedState/KnownSceneSessions/data.data
+  Library/SplashBoard/Snapshots/dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
+  Library/SplashBoard/Snapshots/dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
+  Library/SplashBoard/Snapshots/dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
+  Library/SplashBoard/Snapshots/dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
+11 files searched, 108 KB
+NOT PROTECTED:
+0 letter databases instead of one
+
+== storage-of-ben
+  .com.apple.mobile_container_manager.metadata.plist
+  Documents/installed
+  Library/Preferences/dev.thenote.app.preview.plist
+  Library/HTTPStorages/dev.thenote.app.preview/httpstorages.sqlite
+  Library/HTTPStorages/dev.thenote.app.preview/httpstorages.sqlite-shm
+  Library/HTTPStorages/dev.thenote.app.preview/httpstorages.sqlite-wal
+  Library/Saved Application State/dev.thenote.app.preview.savedState/KnownSceneSessions/data.data
+  Library/SplashBoard/Snapshots/dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
+  Library/SplashBoard/Snapshots/dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
+  Library/SplashBoard/Snapshots/dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
+  Library/SplashBoard/Snapshots/dev.thenote.app.preview - {DEFAULT GROUP}/…@3x.ktx
+11 files searched, 108 KB
+NOT PROTECTED:
+0 letter databases instead of one
 
 == backend
 backend: database
