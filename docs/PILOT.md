@@ -49,7 +49,7 @@ refuses the page from any other port, and the app would then say that you are of
 | **Two accounts** | Each on their own phone: *Create an account* with the invited address. The code is in the mailbox the start script names, on the computer | The page Notes, with a greeting and your name |
 | **Connect** | One: People → invite → show the code. The other: People → enter the code. The first one then accepts the request | You see each other under People |
 | **Send a note** | Write, choose paper, envelope and seal, send it. The stamp comes by itself | "Tucked away". The other phone does **not** buzz; the letter is there when they next open the app |
-| **Exchange questions** | Write a question. The other finds it under Questions, and answers it or keeps it for later | The answer stands on top of your Questions page, and stays with the question. You never see whether yours was opened |
+| **Exchange questions** | Write a question. The other finds it under Questions, and answers it or keeps it for later | A small dot on Questions and on "Answered"; there the answer waits as a sealed envelope with your question on it. Once opened, question and answer stay together. You never see whether yours was opened |
 | **Archive and search** | On an open letter: put it away. The Archive opens on what was put away; *All correspondence* there holds everything. Search by a word, a person or a favourite | Only your own mailbox changes |
 | **Synchronisation** | Turn on flight mode, write and send, close the app, turn flight mode off, open the app | "Waiting to send", then sent once |
 | **Stop and start again** | `STOP-THE-NOTE.ps1`, write a letter on a phone, `START-THE-NOTE.ps1`, open the app | The old letters are there, the new one goes out |

@@ -27,6 +27,8 @@ export interface EnvelopeCardProps {
   status?: string | undefined;
   statusIcon?: IconName | undefined;
   favorite?: boolean | undefined;
+  /** Something the reader knows already, such as the question an answer belongs to. */
+  about?: { label: string; text: string } | undefined;
   onPress: () => void;
 }
 
@@ -42,7 +44,7 @@ const Airmail = ({ c, bottom }: { c: EnvelopeColors; bottom?: boolean }) => (
 
 /** One letter in a list, drawn as its own envelope with the flap at the left edge. */
 export const EnvelopeCard = memo(function EnvelopeCard({
-  name, caption, icon, date, stationery, envelope, stamp, seal, opened, status, statusIcon, favorite = false, onPress,
+  name, caption, icon, date, stationery, envelope, stamp, seal, opened, status, statusIcon, favorite = false, about, onPress,
 }: EnvelopeCardProps) {
   const t = useTheme();
   const c = t.envelope(stationery, envelope);
@@ -58,7 +60,7 @@ export const EnvelopeCard = memo(function EnvelopeCard({
   return (
     <Tap
       onPress={onPress}
-      accessibilityLabel={[`${caption} ${name}`, date, status, favorite ? 'Favorite' : null].filter(Boolean).join(', ')}
+      accessibilityLabel={[`${caption} ${name}`, about ? `${about.label}: ${about.text}` : null, date, status, favorite ? 'Favorite' : null].filter(Boolean).join(', ')}
       style={{ borderRadius: t.radii.sm, boxShadow: t.shadows.raised }}
       pressedStyle={styles.pressed}
     >
@@ -79,6 +81,12 @@ export const EnvelopeCard = memo(function EnvelopeCard({
             <Text variant="caption" color={c.ink} style={styles.status}>{caption}</Text>
           </View>
           <Text variant="hand" color={c.ink} numberOfLines={3}>{name}</Text>
+          {about ? (
+            <View style={styles.about}>
+              <Text variant="caption" color={c.ink}>{about.label}</Text>
+              <Text variant="label" color={c.ink} numberOfLines={2}>{about.text}</Text>
+            </View>
+          ) : null}
           <View style={styles.meta}>
             <Text variant="caption" color={c.ink}>{date}</Text>
             {favorite ? <Icon name="heartFilled" color={c.ink} size={15} /> : null}
@@ -108,6 +116,7 @@ const styles = StyleSheet.create({
   words: { flex: 1, minWidth: 0, justifyContent: 'center', paddingLeft: 22, paddingRight: 8, paddingVertical: 16, gap: 1 },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   status: { flexShrink: 1 },
+  about: { paddingVertical: 4 },
   postage: { paddingTop: 15, paddingRight: 13, paddingLeft: 8 },
   postageBelow: { alignSelf: 'flex-start', marginTop: 10, paddingLeft: 24 },
   postmark: { position: 'absolute', left: -20, top: 24 },

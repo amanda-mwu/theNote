@@ -50,6 +50,7 @@ it.each([1, 2])('leaves at least 48 for a finger on every control, with text %s 
       <ListRow title="Row" onPress={nothing} />
       <SwitchRow title="Switch" value onValueChange={nothing} />
       <SectionHeader title="Section" />
+      <SectionHeader title="Explained" help="Why" />
       <Banner message="News" action={action} onDismiss={nothing} />
       <EmptyState illustration="mailbox" title="Empty" action={action} secondaryAction={action} />
       <FavoriteButton value onChange={nothing} />

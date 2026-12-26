@@ -6,10 +6,12 @@ tags: [gallery]
 - extendedWaitUntil: { visible: "I have an account", timeout: 20000 }
 - runFlow: { file: ../helpers/sign-in.yaml, env: { EMAIL: "mina@example.com" } }
 - extendedWaitUntil: { visible: "A note from.*Ada.*", timeout: 15000 }
+- tapOn: "Everyone" # chosen already; a touch takes the ring of the keyboard focus away
 - waitForAnimationToEnd: { timeout: 1500 }
 - takeScreenshot: { path: "shots/${NAME}-notes" }
 # An answer
 - tapOn: { text: "Questions.*", index: -1 }
+- tapOn: "Answered.*"
 - extendedWaitUntil: { visible: "An answer from.*Theo.*", timeout: 15000 }
 - waitForAnimationToEnd: { timeout: 1500 }
 - takeScreenshot: { path: "shots/${NAME}-questions" }
@@ -46,6 +48,7 @@ tags: [gallery]
 - takeScreenshot: { path: "shots/${NAME}-report" }
 # A question
 - openLink: "thenote://questions"
+- tapOn: "For you.*"
 - scrollUntilVisible: { element: "A question from.*Theo.*", direction: UP }
 - tapOn: "A question from.*Theo.*"
 - tapOn: "Question from Theo\\. Sealed\\."

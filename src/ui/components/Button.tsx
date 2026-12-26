@@ -67,10 +67,12 @@ export interface IconButtonProps {
   /** Soft fill inside the icon and a filled background: the "on" state. */
   selected?: boolean | undefined;
   disabled?: boolean | undefined;
+  /** For a button that shows and hides something: whether it is shown. */
+  expanded?: boolean | undefined;
   size?: number;
 }
 
-export function IconButton({ icon, label, onPress, color, selected, disabled = false, size = 24 }: IconButtonProps) {
+export function IconButton({ icon, label, onPress, color, selected, disabled = false, expanded, size = 24 }: IconButtonProps) {
   const { colors } = useTheme();
   const ink = disabled ? colors.inkFaint : color ?? (selected ? colors.primary : colors.ink);
   return (
@@ -78,7 +80,7 @@ export function IconButton({ icon, label, onPress, color, selected, disabled = f
       onPress={onPress}
       disabled={disabled}
       accessibilityLabel={label}
-      accessibilityState={selected === undefined ? { disabled } : { disabled, selected }}
+      accessibilityState={{ disabled, ...(selected === undefined ? {} : { selected }), ...(expanded === undefined ? {} : { expanded }) }}
       style={[styles.icon, selected ? { backgroundColor: colors.primarySoft } : null]}
       pressedStyle={{ backgroundColor: color ? 'rgba(128, 104, 118, 0.22)' : colors.surfacePressed }}
     >

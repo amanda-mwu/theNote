@@ -46,8 +46,8 @@ name: store
 - waitForAnimationToEnd: { timeout: 3000 }
 - takeScreenshot: { path: "shots/store-3-letter" }
 - tapOn: "Back"
-- tapOn: { text: "Questions", index: -1 }
-- tapOn: "Answered"
+- tapOn: { text: "Questions.*", index: -1 }
+- tapOn: "Answered.*"
 - tapOn: "A question from Mina.*"
 - extendedWaitUntil: { visible: "Walk to the lake.*", timeout: 15000 }
 - waitForAnimationToEnd: { timeout: 3000 }
@@ -72,7 +72,7 @@ name: store
 - extendedWaitUntil: { visible: "Your people", timeout: 10000 }
 - waitForAnimationToEnd: { timeout: 2000 }
 - takeScreenshot: { path: "shots/store-6-people" }
-- tapOn: { text: "Notes", index: -1 }
+- tapOn: { text: "Notes.*", index: -1 }
 - tapOn: "Settings"
 - tapOn: "Appearance.*"
 - tapOn: "Dark"

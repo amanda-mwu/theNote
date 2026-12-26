@@ -18,6 +18,19 @@ afterEach(() => {
 });
 const settle = () => act(async () => tick(30));
 
+it('explains the color behind a question mark: one tap shows it, the next one hides it', async () => {
+  await show(<JustForYouScreen />);
+  const mark = () => screen.getByRole('button', { name: 'What is “Color” for?' });
+  const words = () => screen.queryByText('A ring around their picture, so you find them faster. Only you see it.');
+  expect(words()).toBeNull();
+  expect(mark()).toBeCollapsed();
+  await fireEvent.press(mark());
+  expect(words()).toBeOnTheScreen();
+  expect(mark()).toBeExpanded();
+  await fireEvent.press(mark());
+  expect(words()).toBeNull();
+});
+
 it('saves paper, color and favorite, and can take paper and color back', async () => {
   const t = await show(<JustForYouScreen />);
   const saved = () => t.server.mailboxes.get(ANA)!.account.connections[0];

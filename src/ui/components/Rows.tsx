@@ -1,9 +1,12 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useDerivedValue, withTiming } from 'react-native-reanimated';
 import type { AvatarId, PersonColor } from '../../domain/catalog';
 import { AvatarArt, Icon, type IconName } from '../../art';
 import { TOUCH, useTheme } from '../theme';
+import { useAnnounceChange } from './announce';
+import { IconButton } from './Button';
+import { Dot } from './Dot';
 import { Tap } from './Tap';
 import { Text } from './Text';
 
@@ -68,7 +71,8 @@ export function Chip({ label, onPress, selected, icon, role = 'checkbox', remova
 export interface SegmentedControlProps<T extends string> {
   /** Spoken name of the group. */
   label: string;
-  options: readonly { value: T; label: string; icon?: IconName }[];
+  /** `dot` puts a small dot beside the words and is what a screen reader says for it. Never a number. */
+  options: readonly { value: T; label: string; icon?: IconName; dot?: string | undefined }[];
   value: T;
   onChange: (value: T) => void;
   /** Every choice as wide as its words, for words of very different length. They wrap when they don't fit. */
@@ -89,7 +93,7 @@ export function SegmentedControl<T extends string>({ label, options, value, onCh
           <Tap
             key={o.value}
             onPress={() => { if (!on) onChange(o.value); }}
-            accessibilityRole="radio" accessibilityLabel={o.label} accessibilityState={{ checked: on }}
+            accessibilityRole="radio" accessibilityLabel={o.dot ? `${o.label}, ${o.dot}` : o.label} accessibilityState={{ checked: on }}
             style={[
               styles.segment, largeText ? null : byWords ? styles.grow : styles.fill,
               { borderRadius: radii.md - 4, borderColor: on ? colors.primary : 'transparent', backgroundColor: on ? colors.surface : 'transparent', boxShadow: on ? shadows.paper : shadows.none },
@@ -97,6 +101,7 @@ export function SegmentedControl<T extends string>({ label, options, value, onCh
           >
             {o.icon ? <Icon name={o.icon} size={19} color={on ? colors.primary : colors.inkMuted} tint={on ? colors.primarySoft : undefined} /> : null}
             <Text variant={on ? 'overline' : 'label'} color={on ? colors.primary : colors.inkMuted} align="center" style={[styles.shrink, styles.segmentText]}>{o.label}</Text>
+            {o.dot ? <Dot /> : null}
           </Tap>
         );
       })}
@@ -190,14 +195,24 @@ export function SwitchRow({ title, subtitle, icon, value, onValueChange, disable
 export interface SectionHeaderProps {
   title: string;
   subtitle?: string | undefined;
+  /** An explanation behind a question mark. A tap shows it, the next one hides it. */
+  help?: string | undefined;
 }
 
-export function SectionHeader({ title, subtitle }: SectionHeaderProps) {
+export function SectionHeader({ title, subtitle, help }: SectionHeaderProps) {
   const { largeText } = useTheme();
+  const [helping, setHelping] = useState(false);
+  useAnnounceChange(helping ? help : undefined);
   return (
     <View style={[largeText ? styles.sectionStack : styles.section, largeText || subtitle ? styles.sectionApart : null]}>
       <View style={largeText ? null : styles.rowWords}>
-        <Text variant="heading">{title}</Text>
+        {help ? (
+          <View style={styles.helped}>
+            <Text variant="heading" style={styles.shrink}>{title}</Text>
+            <IconButton icon="help" label={`What is “${title}” for?`} expanded={helping} size={22} onPress={() => setHelping(!helping)} />
+          </View>
+        ) : <Text variant="heading">{title}</Text>}
+        {help && helping ? <Text variant="caption" tone="muted" accessibilityLiveRegion="polite">{help}</Text> : null}
         {subtitle ? <Text variant="caption" tone="muted" style={styles.sectionNote}>{subtitle}</Text> : null}
       </View>
     </View>
@@ -209,6 +224,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   chipTarget: { minHeight: TOUCH, paddingVertical: 4, justifyContent: 'center', borderRadius: 24, maxWidth: '100%' },
   chip: { minHeight: 38, borderRadius: 19, borderWidth: 1.5, paddingHorizontal: 14, paddingVertical: 6, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  helped: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   segments: { padding: 3, gap: 3, borderWidth: 1 },
   wrap: { flexWrap: 'wrap' },
   grow: { flexGrow: 1 },

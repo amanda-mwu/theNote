@@ -9,7 +9,8 @@ the two people of the pilot say. The limits in [KNOWN_LIMITATIONS.md](KNOWN_LIMI
 **State, 2026-12-24:** the app is built. The final app code is commit `926f14c`; it passed the automated tests, the checks at GitHub, the ten Android journeys and the nine iPhone journeys on virtual phones. It is not hosted and not published, and no real phone
 has used it. The owner's last corrections are in the code: notes and questions apart, an Archive that opens on what was put away, stamps that come by themselves instead of being
 collected, a cover for the app switcher, phone runs at GitHub that start only on purpose while the repository is private.
-**Nothing of this version waits for a test at GitHub.** Not run: real phones, Android 12, and what [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) names.
+**2026-12-25:** the owner's first changes from the pilot are built on top of it, see "From the pilot" below and [QA_RESULTS.md](QA_RESULTS.md).
+**Nothing of the version of 2026-12-24 waits for a test at GitHub.** Not run: real phones, Android 12, and what [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) names.
 **Next action:** the owner turns the repository private ([RELEASE.md](RELEASE.md#before-the-repository-turns-private-again)) and starts the pilot on real phones ([PILOT.md](PILOT.md)). Results of every check, and on which version, are in [QA_RESULTS.md](QA_RESULTS.md).
 
 **Plainly:** letters are not end-to-end encrypted, and the app is not meant for sensitive correspondence. In the pilot the computer controls the mailboxes of both people, so whoever
@@ -54,13 +55,15 @@ What each open point blocks is listed in [KNOWN_LIMITATIONS.md](KNOWN_LIMITATION
 | Decide whether and when to open age 12 | [CHILD_SAFETY.md](CHILD_SAFETY.md) | Needs a consent provider and legal review. Recommended: start at 13 |
 
 ## From the pilot, for the next version
-Collected, nothing built yet. One new version for all of them, after the testing.
+Built on 2026-12-25 unless it says otherwise. The app on the phone needs a new build for it; accounts and letters stay.
 
 | What the owner met, 2026-12-25 | Change | State |
 |---|---|---|
-| "Read it once more", before sending, was not understood | Call it "Preview", for notes and questions | wanted by the owner |
+| "Read it once more", before sending, was not understood | Called "Preview" now, for notes and questions | built |
 | An accepted request did not show on the open People page until it was dragged down | None: dragging down to refresh is fine | decided by the owner, stays as it is |
-| "Color" in the private details of a person does not say what it is for | A "?" next to the title "Color". A tap shows what it is for (a ring around their picture, seen only by you), another tap hides it. Hidden at first; at least 48 to touch, and read out by TalkBack and VoiceOver as open or closed | wanted by the owner |
+| "Color" in the private details of a person does not say what it is for | A "?" next to the title "Color". A tap shows what it is for (a ring around their picture, seen only by you), another tap hides it. Hidden at first; at least 48 to touch, and read out by TalkBack and VoiceOver as open or closed | built |
+| A new answer stood on Questions twice: as an envelope on top and with its question below | Every exchange once. New answers are sealed envelopes with the question on them, first under "Answered" (DECISIONS 47) | built |
+| Nothing said where something unopened is | Small dots on Notes, Questions, "For you" and "Answered", without a number (DECISIONS 48) | built |
 
 ## Ideas for later, none of them needed for the pilot
 - After opening, keep the envelope with its stamp small below the letter, as a keepsake.

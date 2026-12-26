@@ -34,7 +34,7 @@ async function open(element: React.ReactElement, ...letters: Letter[]) {
 }
 const settle = () => act(async () => tick(50));
 const radio = async (name: string) => {
-  await fireEvent.press(screen.getByRole('radio', { name }));
+  await fireEvent.press(screen.getByRole('radio', { name: new RegExp(`^${name}`) }));
   await settle();
 };
 const all = () => radio('All correspondence');
@@ -86,12 +86,14 @@ it('tells a note, a question and an answer apart by a sign of their own', async 
   interface Node { props: { d?: string; vbWidth?: number }; children: (Node | string)[] | null }
   const inside = (node: Node | string): Node[] => (typeof node === 'string' ? [] : [node, ...(node.children ?? []).flatMap(inside)]);
   /** The lines of the small picture in front of the caption. */
-  const sign = (name: RegExp) => {
+  const sign = async (name: RegExp) => {
     const card = (screen.getByRole('button', { name }) as unknown as { toJSON: () => Node }).toJSON();
     const picture = inside(card).find((node) => node.props.vbWidth === 24);
     return picture && inside(picture).find((node) => node.props.d)?.props.d;
   };
-  const signs = [sign(/^A note from Ben/), sign(/^A question from Ben/), sign(/^An answer from Ben/)];
+  const signs = [await sign(/^A note from Ben/), await sign(/^A question from Ben/)];
+  await radio('Answered');
+  signs.push(await sign(/^An answer from Ben/));
   expect(signs).not.toContain(undefined);
   expect(new Set(signs).size).toBe(3);
 });
@@ -118,6 +120,7 @@ describe('an answer to one’s question', () => {
   it('stands on Questions until it was looked at', async () => {
     const letter = asked();
     const t = await open(<Questions />, letter);
+    await radio('Answered');
     expect(news()).toBeOnTheScreen();
     await act(async () => {
       t.server.put(ANA, { ...letter, opened_at: OPENED });
@@ -160,7 +163,8 @@ describe('an answer to one’s question', () => {
     await radio(name === 'Questions' ? 'Answered' : 'All correspondence');
     expect(said()).not.toContain(ANSWER.body);
     expect(said()).not.toContain('Their answer');
-    expect(said()).toContain('An answer is here');
+    expect(said()).toContain(name === 'Questions' ? 'An answer from' : 'An answer is here');
+    expect(said()).toContain('Where to?');
   });
 
   it('shows its words in the archive after that', async () => {
@@ -171,6 +175,7 @@ describe('an answer to one’s question', () => {
 
   it('is announced also when the question had been put away before', async () => {
     await open(<Questions />, asked({ archived: true }));
+    await radio('Answered');
     expect(news()).toBeOnTheScreen();
   });
 });

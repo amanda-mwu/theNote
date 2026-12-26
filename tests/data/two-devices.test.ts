@@ -45,6 +45,31 @@ describe('two phones of one person', () => {
     expect(server.accepted).toHaveLength(2);
   });
 
+  it('agree about what is unopened, also after a time without a connection and a restart', async () => {
+    const answer = { body: 'yes', stationery: 'meadow', answered_at: '2026-12-02T00:00:00Z' } as const;
+    const letters = [makeLetter(), makeLetter({ kind: 'question' }), makeLetter({ kind: 'question', mine: true, answer, archived: true })];
+    for (const letter of letters) server.put(ANA, letter);
+    const [a, b] = [await phone(), await phone()];
+    const [all, none] = [{ notes: true, questions: true, answers: true }, { notes: false, questions: false, answers: false }];
+    expect([await a.scope.unopened([]), await b.scope.unopened([])]).toEqual([all, all]);
+
+    a.net.online = false;
+    for (const letter of letters) await a.scope.patch((o) => o.setLetterState(letter.id, { opened: true }));
+    expect(await a.scope.unopened([])).toEqual(none);
+    await b.scope.sync();
+    expect(await b.scope.unopened([])).toEqual(all); // it can't know yet
+    const again = await openScope(server, { raw: a.raw, online: false });
+    expect(await again.scope.unopened([])).toEqual(none);
+
+    again.net.online = true;
+    await again.scope.resume();
+    expect(await again.scope.unopened([])).toEqual(none);
+    const calls = server.calls.length;
+    await b.scope.sync();
+    expect(await b.scope.unopened([])).toEqual(none);
+    expect(server.calls.slice(calls).map((c) => c.name)).toEqual(['sync_account', 'sync_letters']); // the usual ones and no other
+  });
+
   it('keep the words of both answers, and only one is the answer', async () => {
     const question = makeLetter({ kind: 'question' });
     server.put(ANA, question);

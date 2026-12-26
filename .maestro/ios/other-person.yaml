@@ -20,7 +20,8 @@ name: 6-other-person
 - tapOn: "Code from the email, 8 digits"
 - inputText: ${output.code}
 - extendedWaitUntil: { visible: "Good (morning|afternoon|evening), Ben", timeout: 30000 }
-- tapOn: { text: "Questions", index: -1 }
+- tapOn: { text: "Questions.*", index: -1 }
+- tapOn: "Answered.*"
 - extendedWaitUntil: { visible: "An answer from Ada.*Sealed", timeout: 30000 }
 - assertNotVisible: ".*raincoat.*"
 - takeScreenshot: { path: "shots/6-ben" }

@@ -25,7 +25,7 @@ tags: [tour]
 - takeScreenshot: { path: "shots/store-3-letter" }
 - tapOn: "Back"
 - tapOn: { text: "Questions.*", index: -1 }
-- tapOn: "Answered"
+- tapOn: "Answered.*"
 - tapOn: "A question from.*Mina.*"
 - waitForAnimationToEnd: { timeout: 2000 }
 - takeScreenshot: { path: "shots/store-4-question" }

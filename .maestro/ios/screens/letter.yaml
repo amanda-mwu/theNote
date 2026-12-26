@@ -1,7 +1,7 @@
 appId: ${APP_ID}
 ---
 - runFlow: notes.yaml
-- tapOn: { text: "Questions", index: -1 }
-- tapOn: "Answered"
+- tapOn: { text: "Questions.*", index: -1 }
+- tapOn: "Answered.*"
 - tapOn: "A question from Ben.*"
 - extendedWaitUntil: { visible: "You answered", timeout: 10000 }

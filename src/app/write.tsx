@@ -176,7 +176,7 @@ function Compose({ account, initial, draftId, fresh = false }: ComposeProps) {
             }
           >
             <EnvelopeChoices style={style} name={name} onChange={(patch) => change({ style: { ...draft.style, ...patch } })} />
-            <Button variant="secondary" icon="envelopeOpen" label="Read it once more" onPress={() => setSheet('preview')} />
+            <Button variant="secondary" icon="envelopeOpen" label="Preview" onPress={() => setSheet('preview')} />
             <Sheet visible={sheet === 'preview'} onClose={() => setSheet(null)} title={`What ${name} will see`}>
               <LetterText
                 kind={kind} body={cleanText(body)} stationery={style.stationery} signature={account.profile.display_name}

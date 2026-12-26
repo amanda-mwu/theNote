@@ -1,12 +1,13 @@
-import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useMemo, useRef, useState } from 'react';
-import { AppState, FlatList, ScrollView, StyleSheet, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
+import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
 
 import { useAccount, useDrafts, useNotes, type SearchHit } from '@/data';
 import { LetterCard } from '@/features/letters/LetterCard';
 import { Notices } from '@/features/letters/Notices';
 import { usePeople } from '@/features/letters/people';
 import { useFirstSync, useRefresh } from '@/features/letters/status';
+import { useRegroup } from '@/features/letters/useRegroup';
 import {
   Button, Chip, EmptyState, EnvelopeListSkeleton, Header, IconButton, ListRow, Screen, Skeleton, Text,
 } from '@/ui/components';
@@ -38,27 +39,10 @@ export default function Notes() {
   const { items, hasMore, loadMore, regroup } = useNotes(person ? { personId: person } : { exceptPeople: quietIds });
   const quiet = useNotes({ onlyPeople: quietOpen ? quietIds : [] });
   const regroupQuiet = quiet.regroup;
-  // A letter keeps its place while it is read. Coming here anew puts the opened ones together.
-  const reading = useRef(false);
-  const onOpen = useCallback(() => {
-    reading.current = true;
-  }, []);
-  useFocusEffect(
-    useCallback(() => {
-      const again = () => {
-        regroup();
-        regroupQuiet();
-      };
-      if (!reading.current) again();
-      reading.current = false;
-      let away = false;
-      const listener = AppState.addEventListener('change', (state) => {
-        if (state === 'active' && away) again();
-        away = state === 'background' || (away && state !== 'active');
-      });
-      return () => listener.remove();
-    }, [regroup, regroupQuiet]),
-  );
+  const onOpen = useRegroup(useCallback(() => {
+    regroup();
+    regroupQuiet();
+  }, [regroup, regroupQuiet]));
   const drafts = useDrafts()?.filter((d) => d.kind === 'note').length ?? 0;
   const firstSync = useFirstSync();
   const refresh = useRefresh();

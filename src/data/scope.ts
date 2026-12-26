@@ -8,7 +8,7 @@ import type { Api } from './api';
 import { ClosedError, type Db, type Sql } from './db';
 import { Autosave, getDraft, listDrafts, putDraft, removeDraft, type Draft, type DraftContent } from './drafts';
 import {
-  findLetters, getLetter, newAnswers, putLetter, removeLetter, type FindOptions, type LetterFilters,
+  findLetters, findUnopened, getLetter, putLetter, removeLetter, type FindOptions, type LetterFilters,
 } from './letters';
 import { Mutex } from './mutex';
 import { Outbox, settleOutbox, type CancelResult, type SendResult } from './outbox';
@@ -121,7 +121,7 @@ export class AccountScope {
 
   account = () => currentAccount(this.db);
   letter = (id: string) => getLetter(this.db, id);
-  newAnswers = (exceptPeople: string[], limit: number) => newAnswers(this.db, exceptPeople, limit);
+  unopened = (exceptPeople: string[]) => findUnopened(this.db, exceptPeople);
   drafts = () => listDrafts(this.db);
 
   async find(filters: LetterFilters, options: Omit<FindOptions, 'people'> = {}) {

@@ -140,6 +140,29 @@ describe('archive', () => {
     expect(await read([])).toEqual(['dbacef', 2]);
   });
 
+  it('puts unseen answers first, the newest answer before the others, page by page, and leaves one that was looked at meanwhile in its place', async () => {
+    const at = (n: number, second = 0) => `2026-12-${String(n).padStart(2, '0')}T10:00:0${second}.${second}00Z`;
+    const asked = (id: string, sent: number, answered: string, patch: Partial<Letter> = {}): Partial<Letter> =>
+      ({ id, kind: 'question', mine: true, sent_at: at(sent), opened_at: null, answer: { body: 'x', stationery: 'meadow', answered_at: answered }, ...patch });
+    const { db } = await box(
+      asked('a', 1, at(20)), asked('b', 9, at(10)), asked('c', 5, at(15, 1)), asked('d', 6, at(15, 1)), // c and d were answered at the same moment
+      asked('e', 8, at(21), { other_id: CAM }), asked('f', 7, at(22), { opened_at: OPENED }), asked('g', 2, at(3), { mine: false, opened_at: OPENED }),
+    );
+    const read = async (sealedFirst: string[], limit: number) => {
+      const ids: string[] = [];
+      let after: PageCursor | null = null;
+      do {
+        const page: Page<SearchHit> = await findLetters(db, { answered: true, current: true }, { after, limit, sealedFirst, answersExcept: [CAM] });
+        ids.push(...page.items.map((i) => i.letter.id));
+        after = page.next;
+      } while (after && ids.length < 20);
+      return ids.join('');
+    };
+    for (const limit of [1, 2, 3, 30]) expect(await read([], limit)).toBe('adcbefg');
+    await db.run(`UPDATE letters SET opened_at = '2026-12-25T00:00:00.000Z' WHERE id = 'a'`);
+    for (const limit of [1, 3, 30]) expect([await read(['a'], limit), await read([], limit)]).toEqual(['adcbefg', 'dcbefga']);
+  });
+
   it('finds nothing for a query of invisible characters', async () => {
     const { find } = await box({ body: 'x' });
     expect(await find('\u200B')).toEqual([]);

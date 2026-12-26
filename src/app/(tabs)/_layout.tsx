@@ -4,8 +4,9 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/art';
-import { useSyncStatus } from '@/data';
-import { Tap, Text, useAnnounce } from '@/ui/components';
+import { useSyncStatus, useUnopened } from '@/data';
+import { usePeople } from '@/features/letters/people';
+import { Dot, Tap, Text, useAnnounce } from '@/ui/components';
 import { routes } from '@/ui/routes';
 import { MAX_CONTENT_WIDTH, useTheme } from '@/ui/theme';
 
@@ -30,11 +31,18 @@ function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const { width } = useWindowDimensions();
   const router = useRouter();
   const current = state.routes[state.index]?.name;
+  const unopened = useUnopened(usePeople().hushed);
+  const what = [unopened.questions ? 'question' : '', unopened.answers ? 'answer' : ''].filter(Boolean).join(' and ');
+  const inside: Partial<Record<(typeof TABS)[number]['name'], string>> = {
+    ...(unopened.notes ? { index: 'unopened note inside' } : {}),
+    ...(what ? { questions: `unopened ${what} inside` } : {}),
+  };
   // Every tab shows its own line about it; here it is said once.
   useAnnounce(useSyncStatus().online ? undefined : 'You are offline.');
 
   const tab = ({ name, label, icon }: (typeof TABS)[number]) => {
     const on = name === current;
+    const dot = inside[name];
     const press = () => {
       const target = state.routes.find((r) => r.name === name);
       if (!target) return;
@@ -43,12 +51,15 @@ function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
     };
     return (
       <Tap
-        key={name} onPress={press} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: on }}
+        key={name} onPress={press} accessibilityRole="tab" accessibilityLabel={dot ? `${label}, ${dot}` : label} accessibilityState={{ selected: on }}
         accessibilityShowsLargeContentViewer accessibilityLargeContentTitle={label}
         style={styles.tab} pressedStyle={{ backgroundColor: colors.surfacePressed }}
       >
         {on ? <View style={[styles.current, { backgroundColor: colors.primary }]} /> : null}
-        <Icon name={icon} size={25} color={on ? colors.primary : colors.inkMuted} tint={on ? colors.primarySoft : undefined} />
+        <View>
+          <Icon name={icon} size={25} color={on ? colors.primary : colors.inkMuted} tint={on ? colors.primarySoft : undefined} />
+          {dot ? <Dot onIcon /> : null}
+        </View>
         {/* Five targets share the width of a phone, so the words stop growing early and the icons grow instead. */}
         <Text
           variant="overline" color={on ? colors.primary : colors.inkMuted} numberOfLines={1} maxFontSizeMultiplier={width < 360 ? 1 : 1.1} style={styles.label}

@@ -52,6 +52,7 @@ tags: [offline]
 - runFlow: helpers/sign-out.yaml
 - runFlow: { file: helpers/sign-in.yaml, env: { EMAIL: "mina@example.com" } }
 - tapOn: { text: "Questions.*", index: -1 }
+- tapOn: "Answered.*"
 - extendedWaitUntil: { visible: "An answer from.*Theo.*", timeout: 15000 }
 - assertNotVisible: ".*${output.answer}.*"
 - takeScreenshot: { path: "shots/09-answer-here" }

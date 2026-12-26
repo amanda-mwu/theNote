@@ -101,7 +101,7 @@ export interface LetterFilters {
   before?: string;
 }
 
-/** Position after the last item of a page. */
+/** Position after the last item of a page. `ms` is the time the item is sorted by. */
 export interface PageCursor { ms: number; id: string; top: boolean }
 export interface Page<T> { items: T[]; next: PageCursor | null }
 
@@ -120,13 +120,21 @@ const withoutUnseen = (letter: LocalLetter): LocalLetter => {
   return letter;
 };
 
-/** The newest answers that were not looked at yet, by the time they were given. Also for questions that were put away. */
-export async function newAnswers(sql: Sql, exceptPeople: string[], limit: number): Promise<LocalLetter[]> {
-  const rows = await sql.all<Row>(
-    `SELECT ${COLUMNS} FROM letters_now WHERE ${UNSEEN_ANSWER} AND other_id NOT IN (${ANY_OF}) ORDER BY answered_at DESC, id DESC LIMIT ?`,
-    [JSON.stringify(exceptPeople), limit],
+/** Whether there is anything the reader did not open yet. Never how many. */
+export interface Unopened { notes: boolean; questions: boolean; answers: boolean }
+
+/**
+ * Looks through the whole mailbox on this phone, whatever a list shows. Received notes and questions count while they are on their own page, so not
+ * those that were put away; answers count also then, because they stay under "Answered" until they were looked at.
+ */
+export async function findUnopened(sql: Sql, exceptPeople: string[]): Promise<Unopened> {
+  const exists = (condition: string) => `EXISTS (SELECT 1 FROM letters_now WHERE ${condition} AND other_id NOT IN (SELECT id FROM hushed))`;
+  const received = (kind: LetterKind) => exists(`mine = 0 AND kind = '${kind}' AND opened_at IS NULL AND archived = 0`);
+  const [row] = await sql.all<Record<keyof Unopened, number>>(
+    `WITH hushed (id) AS (${ANY_OF}) SELECT ${received('note')} AS notes, ${received('question')} AS questions, ${exists(UNSEEN_ANSWER)} AS answers`,
+    [JSON.stringify(exceptPeople)],
   );
-  return rows.map((row) => withoutUnseen(toLetter(row)));
+  return { notes: row?.notes === 1, questions: row?.questions === 1, answers: row?.answers === 1 };
 }
 
 export interface PersonNames { userId: string; names: string[] }
@@ -166,6 +174,8 @@ export interface FindOptions {
   limit?: number;
   /** Sealed letters before the others. The ids are letters that were opened meanwhile and keep their place. */
   sealedFirst?: string[];
+  /** With `sealedFirst`: not sealed letters but unseen answers go first, the newest answer before the others. Those of these people stay among the rest. */
+  answersExcept?: string[];
 }
 
 /**
@@ -178,7 +188,7 @@ export async function findLetters(
   filters: LetterFilters,
   options: FindOptions = {},
 ): Promise<Page<SearchHit>> {
-  const { query = '', people = [], after = null, limit = 30, sealedFirst } = options;
+  const { query = '', people = [], after = null, limit = 30, sealedFirst, answersExcept } = options;
   const terms = searchTerms(query);
   if (query.trim() !== '' && terms.length === 0) return { items: [], next: null };
   const conditions = where(filters);
@@ -204,21 +214,27 @@ export async function findLetters(
     }
     conditions.sql.push(match);
   }
-  // Only the notes are grouped; everything else keeps the order of the index.
-  const top = sealedFirst ? `((mine = 0 AND opened_at IS NULL) OR id IN (${ANY_OF}))` : '0';
+  // Only received notes and answered questions are grouped; everything else keeps the order of the index.
+  const byAnswer = sealedFirst !== undefined && answersExcept !== undefined;
+  const sealed = byAnswer ? `(${UNSEEN_ANSWER} AND other_id NOT IN (${ANY_OF}))` : '(mine = 0 AND opened_at IS NULL)';
+  const top = sealedFirst ? `(${sealed} OR id IN (${ANY_OF}))` : '0';
+  // Whole seconds, as in `sortedBy` below.
+  const time = byAnswer ? `(CASE WHEN top = 1 THEN CAST(strftime('%s', answered_at) AS INTEGER) * 1000 ELSE sent_ms END)` : 'sent_ms';
   if (after) {
-    const inGroup = '(sent_ms < ? OR (sent_ms = ? AND id < ?))';
+    const inGroup = `(${time} < ? OR (${time} = ? AND id < ?))`;
     conditions.sql.push(sealedFirst ? `(top < ? OR (top = ? AND ${inGroup}))` : inGroup);
     if (sealedFirst) conditions.params.push(bit(after.top), bit(after.top));
     conditions.params.push(after.ms, after.ms, after.id);
   }
   const rows = await sql.all<Row & { top: number }>(
     `SELECT ${COLUMNS}, ${top} AS top FROM letters_now ${conditions.sql.length ? `WHERE ${conditions.sql.join(' AND ')}` : ''}
-     ORDER BY ${sealedFirst ? 'top DESC, ' : ''}sent_ms DESC, id DESC LIMIT ?`,
-    [...(sealedFirst ? [JSON.stringify(sealedFirst)] : []), ...conditions.params, limit + 1],
+     ORDER BY ${sealedFirst ? 'top DESC, ' : ''}${time} DESC, id DESC LIMIT ?`,
+    [...(byAnswer ? [JSON.stringify(answersExcept)] : []), ...(sealedFirst ? [JSON.stringify(sealedFirst)] : []), ...conditions.params, limit + 1],
   );
   const page = rows.slice(0, limit);
   const last = page[page.length - 1];
+  const sortedBy = (row: Row & { top: number }) =>
+    byAnswer && row.top === 1 && row.answered_at ? Math.floor(toMs(row.answered_at) / 1000) * 1000 : row.sent_ms;
   return {
     items: page.map((row) => {
       const letter = withoutUnseen(toLetter(row));
@@ -228,6 +244,6 @@ export async function findLetters(
         ranges: { body: letter.mine || letter.opened_at !== null ? matchRanges(letter.body, terms) : [], answer: matchRanges(letter.answer?.body ?? '', terms) },
       };
     }),
-    next: rows.length > limit && last ? { ms: last.sent_ms, id: last.id, top: last.top === 1 } : null,
+    next: rows.length > limit && last ? { ms: sortedBy(last), id: last.id, top: last.top === 1 } : null,
   };
 }

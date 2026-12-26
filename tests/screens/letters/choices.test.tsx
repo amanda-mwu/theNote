@@ -22,7 +22,7 @@ afterEach(() => {
   setAppForTests(null);
 });
 
-it('sends the paper, envelope and seal that were chosen, and shows the letter once more before', async () => {
+it('sends the paper, envelope and seal that were chosen, and shows a preview of the letter before', async () => {
   const t = await show(<Write />);
   await fireEvent.changeText(screen.getByLabelText('Your note'), WORDS);
   await choose('Stationery', 'Sunset');
@@ -32,7 +32,7 @@ it('sends the paper, envelope and seal that were chosen, and shows the letter on
   for (const name of ['Airmail', 'Star']) expect(screen.getByRole('radio', { name })).toBeChecked();
 
   expect(screen.queryByText(WORDS)).toBeNull();
-  await press('Read it once more');
+  await press('Preview');
   expect(screen.getByText('What Ben will see')).toBeOnTheScreen();
   expect(screen.getByText(WORDS)).toBeOnTheScreen();
   await press('Close');

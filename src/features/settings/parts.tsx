@@ -52,12 +52,14 @@ export function Rows({ children }: { children: ReactNode }) {
 export interface SectionProps {
   title: string;
   subtitle?: string | undefined;
+  /** An explanation behind a question mark. */
+  help?: string | undefined;
   children: ReactNode;
 }
 
-export const Section = ({ title, subtitle, children }: SectionProps) => (
+export const Section = ({ title, subtitle, help, children }: SectionProps) => (
   <View style={styles.section}>
-    <SectionHeader title={title} subtitle={subtitle} />
+    <SectionHeader title={title} subtitle={subtitle} help={help} />
     {children}
   </View>
 );

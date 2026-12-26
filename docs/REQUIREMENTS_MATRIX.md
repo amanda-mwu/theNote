@@ -96,8 +96,8 @@ work that needs nobody else. Pilot: two invited adults with Android phones and a
 
 | Requirement | Status | Evidence | What is missing |
 |---|---|---|---|
-| Notes (called Home in the brief), Questions, Archive, People | Verified | [project] `app/(tabs)/_layout.tsx:13-16`; every letter is on the page it belongs to, `screens/letters/places.test.tsx:192`; [record] journeys 02, 03, 06 | |
-| Prominent Write button | Verified | [record] journey 02; `app/(tabs)/_layout.tsx:74` | |
+| Notes (called Home in the brief), Questions, Archive, People | Verified | [project] `app/(tabs)/_layout.tsx:14-17`; every letter is on the page it belongs to, `screens/letters/places.test.tsx:199`; [record] journeys 02, 03, 06 | |
+| Prominent Write button | Verified | [record] journey 02; `app/(tabs)/_layout.tsx:85` | |
 | Way to profile, settings, personalisation, privacy, help | Verified | [run] every row is tapped and leads to a page that exists, `screens/settings/pages.test.tsx:132`; [record] journeys 07, 10 | |
 | Android back | Verified | [record] journey 03; `ui/useHardwareBack.ts` | |
 | Keyboard and safe areas | Verified | [record] looked at on small and large screens and sideways, `.maestro/extra/shapes.yaml`; `ui/components/Screen.tsx:36` | iPhone not checked |
@@ -141,25 +141,25 @@ work that needs nobody else. Pilot: two invited adults with Android phones and a
 | Address never shown in a search | Verified | [record] `db/people.test.mjs:14` | |
 | Labels: Partner, Friend, Best friend, Parent, Child, Sibling, Family, Someone special, Custom | Verified | [record] `db/people.test.mjs:158`, `parity.test.mjs:21`; `domain/catalog.ts:39-48` | |
 | Private nickname | Verified | [run] `data/outbox.test.ts:456`, `screens/people/together.test.tsx:145`; [record] `data/live.test.ts:197` | |
-| Paper for that person | Verified | [run] `screens/people/just-for-you.test.tsx:21`; [record] `db/people.test.mjs:158` | |
-| Colour for that person | Verified | [run] `screens/people/just-for-you.test.tsx:21`; all can be read, `domain/contrast.test.ts:59` | |
-| Favourite person | Verified | [run] `screens/people/just-for-you.test.tsx:21` | |
-| Notifications for that person | Verified | As decided (DECISIONS 19): "Quiet". [project] `screens/letters/lists.test.tsx:178`, `screens/letters/places.test.tsx:218`; [run] `screens/people/together.test.tsx:117`, `screens/settings/email.test.tsx:85` | Changes only where their notes stand, and that a new answer is not put on top; the app sends no notification about people |
+| Paper for that person | Verified | [run] `screens/people/just-for-you.test.tsx:34`; [record] `db/people.test.mjs:158` | |
+| Colour for that person | Verified | [run] `screens/people/just-for-you.test.tsx:34`; all can be read, `domain/contrast.test.ts:59` | |
+| Favourite person | Verified | [run] `screens/people/just-for-you.test.tsx:34` | |
+| Notifications for that person | Verified | As decided (DECISIONS 19): "Quiet". [project] `screens/letters/lists.test.tsx:183`, `screens/letters/places.test.tsx:225`; [run] `screens/people/together.test.tsx:117`, `screens/settings/email.test.tsx:85` | Changes only where their notes stand, that a new answer does not go first, and that there is no dot; the app sends no notification about people |
 | Label gives no rights | Verified | [record] `db/people.test.mjs:158`; labels are read by no permission check | |
 
 ## 12. Notes (Home in the brief)
 
 | Requirement | Status | Evidence | What is missing |
 |---|---|---|---|
-| Greeting | Verified | [record] journey 01; `app/(tabs)/index.tsx:22,126` | |
-| Received notes as envelopes, notes only | Verified | [project] chosen in the query, before pages are made: `screens/letters/places.test.tsx:192`, `data/search.test.ts:172`; [record] journey 02 | |
+| Greeting | Verified | [record] journey 01; `app/(tabs)/index.tsx:23,110` | |
+| Received notes as envelopes, notes only | Verified | [project] chosen in the query, before pages are made: `screens/letters/places.test.tsx:199`, `data/search.test.ts:195`; [record] journey 02 | |
 | Envelope shows name, date, design, stamp or seal; no text | Verified | [project] on Notes, Questions and Archive, `screens/letters/lists.test.tsx:43` | |
-| Sent | Verified | [project] notes only, from Notes: `screens/letters/places.test.tsx:331`; [record] journey 04 opens it; [run] `screens/letters/letter.test.tsx:33` | |
+| Sent | Verified | [project] notes only, from Notes: `screens/letters/places.test.tsx:341`; [record] journey 04 opens it; [run] `screens/letters/letter.test.tsx:33` | |
 | Drafts | Verified | [run] `screens/letters/lost-words.test.tsx:100`, `kept-words.test.tsx:102` | |
 | Filter by person | Verified | [project] `screens/letters/finding.test.tsx:85` | |
-| Settings | Verified | [record] journey 07; `app/(tabs)/index.tsx:127` | |
-| No loud unread counter | Verified | [run] read: the only number is the count of one's own drafts, `app/(tabs)/index.tsx:144` | |
-| Empty text, action without people | Verified | [record] journey 01; `app/(tabs)/index.tsx:113-119` | |
+| Settings | Verified | [record] journey 07; `app/(tabs)/index.tsx:111` | |
+| No loud unread counter | Verified | A still dot without a number, DECISIONS 48: [project] `screens/letters/unopened.test.tsx`. [run] read: the only number is the count of one's own drafts, `app/(tabs)/index.tsx:128` | |
+| Empty text, action without people | Verified | [record] journey 01; `app/(tabs)/index.tsx:97-103` | |
 | Hundreds of letters | Verified | [record] 10,000 on a virtual phone; [run] `data/hooks.test.tsx:41` | |
 | Offline and server error | Verified | [run] banner and page, both reasons, and trying again: `screens/letters/finding.test.tsx:48,67` | |
 
@@ -192,8 +192,8 @@ work that needs nobody else. Pilot: two invited adults with Android phones and a
 |---|---|---|---|
 | Person, paper, preview, draft, send | Verified | [record] journey 03; [run] `write.test.tsx:98` | |
 | 400 characters | Verified | [run] `domain/domain.test.ts:66`; [record] `db/letters.test.mjs:27` | |
-| Received, sent, answered lists | Verified | [project] "For you", "Asked", "Answered": `screens/letters/finding.test.tsx:99`; new answers stand on top, all of them under "Answered", also when the question was put away: `screens/letters/places.test.tsx:218,231`; [record] journey 09 | |
-| Kept for later | Verified | [project] also for a question that was put away, `screens/letters/places.test.tsx:265`; [record] journey 09, `db/letters.test.mjs:133`; `app/letter/[id].tsx:174` | |
+| Received, sent, answered lists | Verified | [project] "For you", "Asked", "Answered": `screens/letters/finding.test.tsx:99`; new answers come first under "Answered" as sealed envelopes, each exchange once, also when the question was put away: `screens/letters/places.test.tsx:225,244`; [record] journey 09 | |
+| Kept for later | Verified | [project] also for a question that was put away, `screens/letters/places.test.tsx:275`; [record] journey 09, `db/letters.test.mjs:133`; `app/letter/[id].tsx:174` | |
 | Drafts | Verified | [project] only drafts of questions, `screens/letters/gentle.test.tsx:91` | |
 | Unfinished answer saved privately, continued later | Verified | [record] journey 03; [run] `kept-words.test.tsx:102` | |
 | Draft survives a lost question or another phone's answer | Verified | [run] `lost-words.test.tsx:69-82`, `outbox.test.ts:358-375` | |
@@ -210,20 +210,20 @@ work that needs nobody else. Pilot: two invited adults with Android phones and a
 
 | Requirement | Status | Evidence | What is missing |
 |---|---|---|---|
-| Opens on what was put away; "All correspondence" beside it | Verified | [project] `screens/letters/archive.test.tsx:55,66`, every letter found there: `screens/letters/places.test.tsx:192` | |
-| Views: Notes, Questions, Favorites | Verified | [run] `lists.test.tsx:193`, `search.test.ts:149` | In both |
+| Opens on what was put away; "All correspondence" beside it | Verified | [project] `screens/letters/archive.test.tsx:55,66`, every letter found there: `screens/letters/places.test.tsx:199` | |
+| Views: Notes, Questions, Favorites | Verified | [run] `lists.test.tsx:198`, `search.test.ts:172` | In both |
 | Filters easy to see on small phones | Verified | [project] the button counts them, each can be taken off, and all choices wrap at 200% text: `screens/letters/archive.test.tsx:78,93` | |
-| Filter: person | Verified | [run] `lists.test.tsx:193`, `search.test.ts:149` | |
-| Filter: sent, received | Verified | [run] `search.test.ts:149` | |
-| Filter: favourites | Verified | [run] `search.test.ts:149` | |
-| Filter: answered | Verified | [run] `search.test.ts:149` | |
-| Filter: type | Verified | [run] `lists.test.tsx:193` | |
-| Filter: date | Verified | [run] own months, `screens/letters/gentle.test.tsx:118-150`; periods, `lists.test.tsx:193` | Months, not single days |
+| Filter: person | Verified | [run] `lists.test.tsx:198`, `search.test.ts:172` | |
+| Filter: sent, received | Verified | [run] `search.test.ts:172` | |
+| Filter: favourites | Verified | [run] `search.test.ts:172` | |
+| Filter: answered | Verified | [run] `search.test.ts:172` | |
+| Filter: type | Verified | [run] `lists.test.tsx:198` | |
+| Filter: date | Verified | [run] own months, `screens/letters/gentle.test.tsx:118-150`; periods, `lists.test.tsx:198` | Months, not single days |
 | Searches notes, questions, answers, names, nicknames | Verified | [run] `search.test.ts:75`, `kept-words.test.tsx:124` | A sealed letter is found by name only, so that a word inside can't give it away |
-| Case, accents, other scripts, special characters | Verified | [run] `search.test.ts:26-143` | |
-| Fast, on the device | Verified | [run] `search.test.ts:222`: 10,000 letters, 8 to 12 ms on this computer; [record] 0.1 s on a virtual phone | No physical phone |
+| Case, accents, other scripts, special characters | Verified | [run] `search.test.ts:26-166` | |
+| Fast, on the device | Verified | [run] `search.test.ts:245`: 10,000 letters, 8 to 12 ms on this computer; [record] 0.1 s on a virtual phone | No physical phone |
 | Highlight | Verified | [run] `data/hooks.test.tsx:23`; bold, underline and colour, `features/letters/Marked.tsx` | |
-| Pages | Verified | [run] `search.test.ts:207` | |
+| Pages | Verified | [run] `search.test.ts:230` | |
 | Clear empty result | Verified | [run] `screens/letters/finding.test.tsx:126` | |
 | No search history | Verified | [run] read: the words live only in the screen's state, `archive.tsx:29` | |
 | Reopen | Verified | [run] `screens/letters/finding.test.tsx:141` | |
@@ -253,10 +253,10 @@ work that needs nobody else. Pilot: two invited adults with Android phones and a
 |---|---|---|---|
 | Envelope opening and letter reveal | Verified | [run] `screens/letters/opening.test.tsx:63-131`; `ui/components/EnvelopeOpening.tsx`, 2.36 s in all | How smooth it is was not measured |
 | Folding, seal, stamp | Verified | [run] `screens/letters/sealing.test.tsx:86-126`; 3 s in all | How smooth it is was not measured |
-| Favourite | Built, not verified | `Celebrate.tsx:39`; [run] outline or solid, `screens/shared/controls.test.tsx:123`; [project] the movement, `screens/shared/motion.test.tsx`, seen on Android 16 | Nobody has judged its smoothness on a real phone |
+| Favourite | Built, not verified | `Celebrate.tsx:39`; [run] outline or solid, `screens/shared/controls.test.tsx:124`; [project] the movement, `screens/shared/motion.test.tsx`, seen on Android 16 | Nobody has judged its smoothness on a real phone |
 | Archive transition | Verified | [run] `screens/letters/letter.test.tsx:89`; [record] journey 08; `ui/components/PutAway.tsx` | The movement itself was read, not looked at |
 | Button feedback | Built, not verified | Colour change in `Button.tsx:52`, slight shrink of cards in `LetterCard.tsx`; [project] a test of the movement, `screens/shared/motion.test.tsx` | No kept picture shows it on a phone |
-| Loading | Built, not verified | `States.tsx:68`; [run] says "Loading" once, `screens/shared/controls.test.tsx:220`; [project] the movement, `screens/shared/motion.test.tsx` | A test only: nobody has watched it on a phone |
+| Loading | Built, not verified | `States.tsx:68`; [run] says "Loading" once, `screens/shared/controls.test.tsx:221`; [project] the movement, `screens/shared/motion.test.tsx` | A test only: nobody has watched it on a phone |
 | 200 to 550 ms, skippable | Verified | As decided (DECISIONS 32): the opening takes 2.4 s, the sealing 3. [run] one tap ends them within 550 ms: `opening.test.tsx:110`, `sealing.test.tsx:103` |  |
 | Reduced motion, animations off, vibration off | Verified | [run] `screens/settings/switches.test.tsx:128,138`, `opening.test.tsx:123` | |
 | Interrupted | Verified | [run] `opening.test.tsx:91-110`, `sealing.test.tsx:116`, `choices.test.tsx:50`; [record] app left while a letter opens, `.maestro/extra/disturbed.yaml` | |
@@ -391,8 +391,8 @@ work that needs nobody else. Pilot: two invited adults with Android phones and a
 | Touch size 48 | Verified | [run] over 50 controls, at 100% and 200% text, `screens/shared/controls.test.tsx:40` | Shared controls; one drawn by a single page is not measured |
 | Text to 200% | Verified | [run] `domain/typography.test.ts:22`; [record] photographed | Large titles stop growing at 1.5 to 1.8 times, tab names at 1.1 |
 | Strong contrast on every paper | Verified | [run] `domain/contrast.test.ts:27-66` | |
-| Not by colour alone | Verified | [run] `screens/shared/controls.test.tsx:119` | |
-| Errors read out | Verified | [run] `screens/shared/controls.test.tsx:140`, `screens/letters/sending.test.tsx:48` | Nobody has listened to it |
+| Not by colour alone | Verified | [run] `screens/shared/controls.test.tsx:120` | |
+| Errors read out | Verified | [run] `screens/shared/controls.test.tsx:141`, `screens/letters/sending.test.tsx:48` | Nobody has listened to it |
 | External keyboard | Built, not verified | Focus ring in `Tap.tsx`; [run] looked at pictures: Tab marks "Questions" in the bar clearly, Enter opens it; [project] Escape repaired, `plugins/escape-closes-dialogs.js`, `tests/pilot/escape.test.ts` | No record was kept of a letter written, sealed, sent and opened by keys alone; repeat it |
 | Slow connection | Verified | [record] journey 02 at EDGE speed; [run] `data/runtime.test.ts:135` | |
 | Long names, long notes | Verified | [record] looked at: a name of 40, a note of 1,500 characters, also at 200% text | |
@@ -422,14 +422,14 @@ work that needs nobody else. Pilot: two invited adults with Android phones and a
 | Expired sessions | Verified | [record] `db/access.test.mjs:116`; [run] `runtime.test.ts:156-164` | |
 | Same account twice | Verified | [record] `db/account.test.mjs:38`; `0300:210` | |
 | Bad or old invitations | Verified | [record] `db/people.test.mjs:83` | |
-| Two devices, two answers | Verified | [run] `two-devices.test.ts:22-48`; [record] `db/concurrency.test.mjs:34` | |
+| Two devices, two answers | Verified | [run] `two-devices.test.ts:22-73`; [record] `db/concurrency.test.mjs:34` | |
 | Double tap | Verified | [run] `write.test.tsx:41`, `letter.test.tsx:125` | |
 | Broken transactions, migration recovery | Verified | [run] `sync.test.ts:130-141` | |
 | Midnight | Verified | [project] nothing is counted by day any more; days and times are UTC, `db/account.test.mjs:203` | |
 | Direct calls, policies, isolation | Verified | [record] `db/access.test.mjs` | |
 | False consent | Verified | [record] `db/family.test.mjs:157,205`; [run] `consent-webhook.test.ts:12` | |
 | Failed sync | Verified | [run] `sync.test.ts:40` | |
-| 10,000 letters | Verified | [run] `search.test.ts:222`; [record] `db/performance.test.mjs:28` | |
+| 10,000 letters | Verified | [run] `search.test.ts:245`; [record] `db/performance.test.mjs:28` | |
 | Settings switches | Verified | [project] `screens/settings/switches.test.tsx:102-187` | |
 
 ## 28 and 29. Code review and CI

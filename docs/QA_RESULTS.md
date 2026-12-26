@@ -1,9 +1,25 @@
 # Test results
 
-State of 2026-12-24, final app code: commit `926f14c`; later commits change only phone tests, pictures and documents. Local servers only, no real people, **no physical phone**.
+State of 2026-12-24, app code of commit `926f14c`. What changed in the app on 2026-12-25 has a section of its own, just below. Local servers only, no real people, **no physical phone**.
 How to repeat each check: [TESTING.md](TESTING.md). GitHub repeats the automated ones when code is pushed; its runs are under *Actions* in the repository.
 
-## Final code, automated
+## Changes of 2026-12-25: Questions, dots, "Preview", the "?" beside "Color"
+
+| Check | Result |
+|---|---|
+| App tests | 919 passed, in 66 files, none failed or skipped; 22 of them are new. (The 915 below count the 18 against the real server too.) An earlier run of all at once, beside a build and a virtual phone, had ten failures by the time limit; those files passed when run again |
+| Script and pilot tests | 98 passed |
+| Types, lint | Passed |
+| Deliberate breaks | 14 in the new code, each loaded, each noticed by a test |
+| Journeys 03 and 09, virtual phone, Android 16 | Passed. The others were not run here |
+| Text twice as large, light | Notes, Questions and the explanation of the color looked at: nothing cut off but the question on the envelope, which ends after two lines |
+| [Gallery](gallery/index.html) | 88 of 140 pictures taken anew, all looked at; the other 52 are of 2026-12-24 |
+| The look for something unopened | 7 to 10 ms among 10,000 letters, 34 to 41 ms among 50,000, on this computer |
+| Database tests, tests against the real local server | Not run: nothing there changed |
+| iPhone, TalkBack, VoiceOver, physical phones | Not tried here. The spoken words are checked by app tests only |
+| Store pictures | Still those of 2026-12-24, without the dots. To be taken anew before a release |
+
+## App code of 2026-12-24, automated
 
 | Check | Passed | Failed | Skipped |
 |---|---|---|---|
@@ -21,7 +37,7 @@ collected stamps had the same content in all 51 tables compared.
 Two single failures are on record. One app test failed once on 2026-12-23 and its name was not kept; it has not been seen again. One database test failed once on 2026-12-24, because it
 counted rows that other tests were writing; it now counts only its own.
 
-## Final code, phones
+## App code of 2026-12-24, phones
 
 | Check | Result |
 |---|---|

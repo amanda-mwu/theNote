@@ -22,14 +22,18 @@ export interface LetterCardProps {
   onOpen?: () => void;
 }
 
-/** An answer that just came, as its own envelope. It leads to the question it belongs to. */
-export function AnswerCard({ letter, name }: { letter: LocalLetter; name: string }) {
+/** An answer that was not looked at yet: a sealed envelope with the question it belongs to on it. Of the answer itself it shows nothing. */
+export function AnswerCard({ letter, name, onOpen }: { letter: LocalLetter; name: string; onOpen?: () => void }) {
   const router = useRouter();
   if (!letter.answer) return null;
+  const open = () => {
+    onOpen?.();
+    router.push(routes.letter(letter.id));
+  };
   return (
     <EnvelopeCard
       {...ANSWER_ENVELOPE} name={name} caption="An answer from" icon="write" date={letterDate(letter.answer.answered_at)} stationery={letter.answer.stationery}
-      opened={false} status="Sealed" onPress={() => router.push(routes.letter(letter.id))}
+      opened={false} status="Sealed" about={{ label: 'You asked', text: excerpt(letter.body, []).text }} favorite={letter.favorite} onPress={open}
     />
   );
 }

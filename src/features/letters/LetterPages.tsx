@@ -5,8 +5,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { LetterList, SearchHit } from '@/data';
 import { EnvelopeListSkeleton, Skeleton, Text } from '@/ui/components';
 
-import { monthName, monthOf } from './format';
-import { LetterCard } from './LetterCard';
+import { isAnswerSealed, monthName, monthOf } from './format';
+import { AnswerCard, LetterCard } from './LetterCard';
 import { usePeople } from './people';
 import { useFirstSync, useRefresh } from './status';
 
@@ -24,10 +24,14 @@ export interface LetterPagesProps {
   /** Names the month above its first letter. */
   months?: boolean;
   insideTabs?: boolean;
+  /** An answer that was not looked at is an envelope with the question on it, instead of the question with a line about the answer. */
+  answersSealed?: boolean;
+  /** Just before the page of a letter opens. */
+  onOpen?: () => void;
 }
 
 /** A list of letters that loads as it is scrolled. Put it in a `Screen` with `scroll={false} padded={false}`. */
-export function LetterPages({ list, header, empty, query = '', months = false, insideTabs = false }: LetterPagesProps) {
+export function LetterPages({ list, header, empty, query = '', months = false, insideTabs = false, answersSealed = false, onOpen }: LetterPagesProps) {
   const { items, hasMore, loadMore } = list;
   const { name } = usePeople();
   const insets = useSafeAreaInsets();
@@ -35,7 +39,10 @@ export function LetterPages({ list, header, empty, query = '', months = false, i
   const refresh = useRefresh();
   const renderItem = useCallback(
     ({ item, index }: { item: SearchHit; index: number }) => {
-      const card = <LetterCard hit={item} name={name(item.letter.other_id)} query={query} />;
+      const shared = { name: name(item.letter.other_id), ...(onOpen ? { onOpen } : {}) };
+      const card = answersSealed && isAnswerSealed(item.letter)
+        ? <AnswerCard letter={item.letter} {...shared} />
+        : <LetterCard hit={item} query={query} {...shared} />;
       const before = index > 0 ? items?.[index - 1] : undefined;
       if (!months || (before && sentIn(before) === sentIn(item))) return card;
       return (
@@ -45,7 +52,7 @@ export function LetterPages({ list, header, empty, query = '', months = false, i
         </View>
       );
     },
-    [name, query, months, items],
+    [name, query, months, items, answersSealed, onOpen],
   );
   return (
     <FlatList

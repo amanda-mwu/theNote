@@ -1,6 +1,7 @@
 export { Text, type TextProps } from './Text';
 export { Tap } from './Tap';
 export { Button, IconButton } from './Button';
+export { Dot } from './Dot';
 export { CharacterCount, LetterInput, TextArea, TextField } from './Field';
 export { useAnnounce, useAnnounceChange } from './announce';
 export { Card, Divider, LetterPaper } from './Surface';

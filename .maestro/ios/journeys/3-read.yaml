@@ -30,6 +30,6 @@ name: 3-read
 - extendedWaitUntil: { visible: "Every letter you received and sent", timeout: 10000 }
 - extendedWaitUntil: { visible: "A note to Ben.*Soup.*", timeout: 10000 }
 # What was put away is not on Notes any more.
-- tapOn: { text: "Notes", index: -1 }
+- tapOn: { text: "Notes.*", index: -1 }
 - extendedWaitUntil: { visible: "Good (morning|afternoon|evening), Ada", timeout: 10000 }
 - assertNotVisible: "A note from Ben.*"

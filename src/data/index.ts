@@ -16,9 +16,9 @@
  *
  * Reading (live, from the encrypted local database, always the open account):
  *   useAccount, usePreferences, usePerson(userId), useAge, useSyncStatus
- *   useNotes(people), useQuestions(tab), useArchive(query, filters): `{ items, hasMore, loadMore }`
+ *   useNotes(people), useQuestions(tab, hushed), useArchive(query, filters): `{ items, hasMore, loadMore }`
  *     useNotes: sealed ones first (`hit.top`), and `regroup` when Notes is entered again
- *   useNewAnswers(exceptPeople, limit)
+ *   useUnopened(exceptPeople): whether a note, a question or an answer is unopened, never how many
  *   useLetter(id), useDrafts, useDraft(id), useOutbox, useReminder
  *
  * Doing: `actions.*`. They reject with `AppError`; show `ERROR_TEXT[error.code]`.
@@ -32,9 +32,9 @@
 export { actions } from '@/state/actions';
 export { CaptchaGate } from '@/state/CaptchaGate';
 export {
-  personName, useAccount, useAge, useAppStart, useArchive, useDraft, useDrafts, useLetter, useNewAnswers, useNotes,
-  useOutbox, usePerson, usePreferences, useQuestions, useReminder, useSession, useSyncStatus,
-  type LetterList, type NoteList, type QuestionTab,
+  personName, useAccount, useAge, useAppStart, useArchive, useDraft, useDrafts, useLetter, useNotes,
+  useOutbox, usePerson, usePreferences, useQuestions, useReminder, useSession, useSyncStatus, useUnopened,
+  type LetterList, type GroupedList, type QuestionTab,
 } from '@/state/hooks';
 export type { SessionState } from '@/state/runtime';
 export type { Enrollment } from './api';

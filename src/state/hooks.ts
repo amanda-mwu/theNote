@@ -3,7 +3,7 @@ import { useStore } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
 
 import type { DraftContent } from '@/data/drafts';
-import type { LetterFilters, LocalLetter, PageCursor, SearchHit } from '@/data/letters';
+import type { LetterFilters, LocalLetter, PageCursor, SearchHit, Unopened } from '@/data/letters';
 import { ignoreClosed, type AccountScope, type Topic } from '@/data/scope';
 import type { Account, Connection } from '@/domain/types';
 
@@ -70,7 +70,7 @@ export interface LetterList {
   loadMore: () => void;
 }
 
-export interface NoteList extends LetterList {
+export interface GroupedList extends LetterList {
   /** Puts letters that were opened meanwhile among the others. Call it when the person comes to the list anew. */
   regroup: () => void;
 }
@@ -79,18 +79,23 @@ const PAGE = 30;
 
 /**
  * Pages of letters. When something changes, everything loaded so far is read again from the top, so
- * nothing is missing or shown twice.
+ * nothing is missing or shown twice. `first` puts what is still sealed before the rest: letters, or answers except those of some people.
  */
-function useLetterPages(filters: LetterFilters, query = '', sealedFirst = false): NoteList {
+function useLetterPages(filters: LetterFilters, query = '', first?: 'letters' | { answersExcept: string[] }): GroupedList {
   const scope = useApp((s) => s.scope);
   const revision = useApp((s) => `${s.revisions.letters}.${query.trim() ? s.revisions.account : 0}`);
-  const key = JSON.stringify([filters, query]);
+  const sealedFirst = first !== undefined;
+  const answersExcept = typeof first === 'object' ? JSON.stringify(first.answersExcept) : undefined;
+  const key = JSON.stringify([filters, query, answersExcept]);
   const [list, setList] = useState<{ scope: AccountScope; key: string; items: SearchHit[]; next: PageCursor | null }>();
   const shown = list && list.scope === scope && list.key === key ? list : undefined;
   const [visit, setVisit] = useState(0);
   /** Letters shown as sealed since the last `regroup`: they stay where they are when they are opened. */
   const top = useRef(new Set<string>());
-  const order = useCallback(() => (sealedFirst ? { sealedFirst: [...top.current] } : {}), [sealedFirst]);
+  const order = useCallback(() => ({
+    ...(sealedFirst ? { sealedFirst: [...top.current] } : {}),
+    ...(answersExcept ? { answersExcept: JSON.parse(answersExcept) as string[] } : {}),
+  }), [sealedFirst, answersExcept]);
   const remember = (items: SearchHit[]) => {
     for (const hit of items) if (hit.top) top.current.add(hit.letter.id);
   };
@@ -147,23 +152,27 @@ function useLetterPages(filters: LetterFilters, query = '', sealedFirst = false)
 }
 
 /** Received notes that were not put away. Sealed ones first (`hit.top`); one that is opened now keeps its place until `regroup`. */
-export const useNotes = (people: Pick<LetterFilters, 'personId' | 'onlyPeople' | 'exceptPeople'> = {}): NoteList =>
-  useLetterPages({ kind: 'note', direction: 'received', archived: false, ...people }, '', true);
+export const useNotes = (people: Pick<LetterFilters, 'personId' | 'onlyPeople' | 'exceptPeople'> = {}): GroupedList =>
+  useLetterPages({ kind: 'note', direction: 'received', archived: false, ...people }, '', 'letters');
 
 export type QuestionTab = 'toAnswer' | 'asked' | 'answered';
 const QUESTION_TABS: Record<QuestionTab, LetterFilters> = {
   toAnswer: { direction: 'received', answered: false, archived: false },
   asked: { direction: 'sent', answered: false, archived: false },
-  // The complete list of new answers: `useNewAnswers` shows only a few of them.
+  // Also a question that was put away, until its answer was looked at.
   answered: { answered: true, current: true },
 };
-/** `letter.answerStatus` is set while your answer waits in the outbox. */
-export const useQuestions = (tab: QuestionTab): LetterList =>
-  useLetterPages({ kind: 'question', ...QUESTION_TABS[tab] });
+/**
+ * `letter.answerStatus` is set while your answer waits in the outbox. Under "answered", answers that were not looked at come first (`hit.top`),
+ * except those of `hushed` people; one that is opened now keeps its place until `regroup`.
+ */
+export const useQuestions = (tab: QuestionTab, hushed: string[] = []): GroupedList =>
+  useLetterPages({ kind: 'question', ...QUESTION_TABS[tab] }, '', tab === 'answered' ? { answersExcept: hushed } : undefined);
 
-/** At most `limit` answers that were not looked at yet, the newest first. */
-export const useNewAnswers = (exceptPeople: string[], limit: number): LocalLetter[] | undefined =>
-  useLocal(['letters'], JSON.stringify([exceptPeople, limit]), (scope) => scope.newAnswers(exceptPeople, limit));
+const NOTHING: Unopened = { notes: false, questions: false, answers: false };
+/** Whether a note, a question or an answer was not opened yet. From the phone's own database: it asks the server for nothing. */
+export const useUnopened = (exceptPeople: string[]): Unopened =>
+  useLocal(['letters'], JSON.stringify(exceptPeople), (scope) => scope.unopened(exceptPeople)) ?? NOTHING;
 
 /**
  * Everything, archived or not, with search. `items[].ranges` are the matches to highlight; use

@@ -24,7 +24,7 @@ jest.mock('@/features/letters/LetterCard', () => {
   const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
     LetterCard: ({ hit }: { hit: { letter: Letter } }) => <Text testID="letter">{hit.letter.id}</Text>,
-    AnswerCard: ({ letter }: { letter: Letter }) => <Text testID="answer">{letter.id}</Text>,
+    AnswerCard: ({ letter }: { letter: Letter }) => <Text testID="letter" accessibilityLabel="sealed answer">{letter.id}</Text>,
   };
 });
 interface MockListProps {
@@ -70,7 +70,7 @@ function mailbox(): Letter[] {
       add({ ...state, kind: 'question' });
       add({ ...state, kind: 'question', answer: { body: 'Yes', stationery: 'cloud', answered_at: OPENED } });
     }
-    // More new answers than fit on top, more than half of them to questions that were put away.
+    // More new answers, more than half of them to questions that were put away.
     for (let i = 0; i < 5; i++) add({ other_id, mine: true, kind: 'question', archived: i % 2 === 0, answer: { body: 'Yes', stationery: 'cloud', answered_at: OPENED } });
     for (let i = 0; i < 35; i++) add({ other_id, kind: i % 4 === 3 ? 'question' : 'note', opened_at: i % 3 === 0 ? OPENED : null });
   }
@@ -88,9 +88,13 @@ const belongs = {
 };
 
 const page = (name: string) => within(screen.getByTestId(name));
-const ids = (name: string, what = 'letter') => page(name).queryAllByTestId(what).map((node) => String(node.props.children));
+const ids = (name: string) => page(name).queryAllByTestId('letter').map((node) => String(node.props.children));
+/** Those that are the envelope of an answer. */
+const envelopes = (name: string) => page(name).queryAllByLabelText('sealed answer').map((node) => String(node.props.children));
 const tap = async (name: string, role: 'radio' | 'button', label: string | RegExp) => {
-  await fireEvent.press(page(name).getByRole(role, { name: label }));
+  // A dot adds words to the name of a tab.
+  const wanted = role === 'radio' && typeof label === 'string' && name === 'questions' ? new RegExp(`^${label}`) : label;
+  await fireEvent.press(page(name).getByRole(role, { name: wanted }));
   await settle();
 };
 /** Scrolls until nothing more comes. */
@@ -152,8 +156,11 @@ async function lookEverywhere(letters: Letter[]) {
   const newest = letters.filter((l) => isNew(l) && l.other_id !== QUIET).sort((a, b) => Date.parse(b.answer!.answered_at) - Date.parse(a.answer!.answered_at));
   for (const tab of ['For you', 'Asked', 'Answered'] as const) {
     await tap('questions', 'radio', tab);
-    expect(ids('questions', 'answer')).toEqual(newest.slice(0, 3).map((l) => l.id));
-    expectList(await all('questions'), belongs[tab]);
+    const list = await all('questions');
+    expectList(list, belongs[tab]);
+    // Unopened answers are envelopes and come first, those of quiet people in their place among the others.
+    expect(sorted(envelopes('questions'))).toEqual(tab === 'Answered' ? which(letters, isNew) : []);
+    if (tab === 'Answered') expect(list.slice(0, newest.length)).toEqual(newest.map((l) => l.id));
   }
   await tap('questions', 'radio', 'For you');
   await fireEvent.press(page('questions').getByRole('checkbox', { name: 'Kept for later' }));
@@ -215,7 +222,7 @@ it('every letter of a mixed mailbox is where it belongs, before and after it is 
   expect(which(now(), (l) => l.archived)).toEqual(which(letters, (l) => l.archived));
 }, 120_000);
 
-it('new answers stand on top of Questions, also for questions put away, but not from quiet people', async () => {
+it('new answers come first under Answered, also for questions put away, but not from quiet people, and are nowhere else', async () => {
   const { deliver } = await open();
   const asked = (other_id: string, patch: Partial<Letter> = {}) =>
     makeLetter({ mine: true, kind: 'question', other_id, answer: { body: 'Yes', stationery: 'cloud', answered_at: OPENED }, ...patch });
@@ -223,8 +230,14 @@ it('new answers stand on top of Questions, also for questions put away, but not 
   const quiet = Array.from({ length: 40 }, () => asked(QUIET, { sent_at: '2026-12-20T00:00:00Z' }));
   const [plain, away, looked] = [asked(BEN), asked(DAN, { archived: true }), asked(BEN, { opened_at: OPENED })];
   await deliver([...quiet, plain, away, looked]);
-  expect(sorted(ids('questions', 'answer'))).toEqual(sorted([plain.id, away.id]));
-  expect(ids('notes', 'answer')).toEqual([]);
+  expect(ids('questions')).toEqual([]);
+  await tap('questions', 'radio', 'Asked');
+  expect(ids('questions')).toEqual([]);
+  await tap('questions', 'radio', 'Answered');
+  const list = await all('questions');
+  expect(sorted(list.slice(0, 2))).toEqual(sorted([plain.id, away.id]));
+  expect(sorted(list.slice(2, 42))).toEqual(sorted(quiet.map((l) => l.id)));
+  expect(list.slice(42)).toEqual([looked.id]);
   expect(ids('notes')).toEqual([]);
 });
 
@@ -236,24 +249,21 @@ it('every new answer is under Answered, however many there are, until it was loo
   }));
   const quiet = makeLetter({ mine: true, kind: 'question', other_id: QUIET, archived: true, answer: { body: 'Yes', stationery: 'cloud', answered_at: '2026-12-20T10:00:00Z' } });
   await deliver([...letters, quiet]);
-  expect(ids('questions', 'answer')).toEqual(letters.slice(0, 3).map((l) => l.id));
-  await tap('questions', 'button', 'More new answers are under Answered');
-  expect(page('questions').getByRole('radio', { name: 'Answered' })).toBeChecked();
-  expect(page('questions').queryByRole('button', { name: /^More new answers/ })).toBeNull();
-  expect(sorted(ids('questions'))).toEqual(sorted([...letters, quiet].map((l) => l.id)));
+  expect(page('questions').getByRole('radio', { name: 'For you' })).toBeChecked(); // nothing changes the tab by itself
+  await tap('questions', 'radio', 'Answered');
+  expect(ids('questions')).toEqual([...letters, quiet].map((l) => l.id));
+  expect(envelopes('questions')).toEqual(ids('questions'));
 
   const look = (seen: Letter[]) => act(async () => {
     for (const l of seen) await t.runtime.scope().patch((o) => o.setLetterState(l.id, { opened: true }));
     await tick(25);
   });
   await look([letters[0]!, letters[4]!]);
-  expect(ids('questions', 'answer')).toEqual([letters[1]!.id, letters[2]!.id, letters[3]!.id]);
+  expect(ids('questions')).toEqual([letters[1]!.id, letters[2]!.id, letters[3]!.id, quiet.id]);
   await tap('questions', 'radio', 'Asked');
-  expect(page('questions').queryByRole('button', { name: /^More new answers/ })).toBeNull(); // three are all of them
   await look(letters);
   await tap('questions', 'radio', 'Answered');
-  // Only the quiet person's is left: in the list, but on no card. And "Answers will gather here" is not said while there is one.
-  expect(ids('questions', 'answer')).toEqual([]);
+  // Only the quiet person's is left. And "Answers will gather here" is not said while there is one.
   expect(ids('questions')).toEqual([quiet.id]);
   expect(page('questions').queryByText('Answers will gather here')).toBeNull();
   await look([quiet]);
@@ -325,7 +335,7 @@ it('leads from Notes to the notes one sent and began, also when nothing is there
 it('hands out a new answer without its words', async () => {
   const { t, deliver } = await open();
   await deliver([makeLetter({ mine: true, kind: 'question', opened_at: null, answer: { body: 'By the lake', stationery: 'cloud', answered_at: OPENED } })]);
-  expect(await t.runtime.scope().newAnswers([], 3)).toMatchObject([{ answer: { body: '' } }]);
+  expect((await t.runtime.scope().find({ answered: true }, { sealedFirst: [], answersExcept: [] })).items).toMatchObject([{ top: true, letter: { answer: { body: '' } } }]);
 });
 
 it('Sent shows one kind, or both', async () => {

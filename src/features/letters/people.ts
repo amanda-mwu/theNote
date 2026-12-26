@@ -12,19 +12,24 @@ export interface People {
   all: Connection[];
   /** User ids of those kept quiet. Sorted: it is part of a list's key. */
   quiet: string[];
+  /** Quiet or blocked: what they sent is never pointed out. Sorted, too. */
+  hushed: string[];
   byUser: ReadonlyMap<string, Connection>;
   name: (userId: string) => string;
 }
 
 /** Everyone the account is or was connected with, by user id. */
 export function usePeople(): People {
-  const connections = useAccount()?.connections;
+  const account = useAccount();
+  const connections = account?.connections;
+  const blocked = account?.blocked;
   return useMemo(() => {
     const all = [...(connections ?? [])].sort(
       (a, b) => Number(b.favorite) - Number(a.favorite) || personName(a).localeCompare(personName(b)),
     );
     const byUser = new Map(all.map((c) => [c.user_id, c]));
     const quiet = all.filter((c) => c.muted).map((c) => c.user_id).sort();
-    return { all, quiet, byUser, name: (userId) => nameOf(byUser.get(userId)) };
-  }, [connections]);
+    const hushed = [...new Set([...quiet, ...(blocked ?? []).map((b) => b.user_id)])].sort();
+    return { all, quiet, hushed, byUser, name: (userId) => nameOf(byUser.get(userId)) };
+  }, [connections, blocked]);
 }

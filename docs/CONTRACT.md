@@ -198,9 +198,12 @@ Report snapshots and audit rows survive without a link to the profile for the do
 - `mod_act` also takes `suspend_and_remove`. Reports with the reason `threat` or `self_harm` alert like `child_safety` and are listed right after it.
 - **Unsent letters.** Letters to one person go out in the order they were written. A letter refused because the connection ended can be sent again once the two are
   connected again. After an attempt with an unknown outcome, taking it back says that it may already have arrived.
-- **Answers.** Words someone wrote are always reachable, also when the question is gone or was answered on another device. Questions shows the
-  three newest unseen answers on top, by the date of the answer, also when the question was put away; not those of people the reader has made quiet. All of them are
-  under "Answered" until they were looked at. Notes shows none.
+- **Answers.** Words someone wrote are always reachable, also when the question is gone or was answered on another device. Every
+  exchange stands once, under one of "For you", "Asked" and "Answered". An unseen answer is a sealed envelope under "Answered", also when the question was put away: who
+  answered and what was asked, nothing of the answer. These come first, by the date of the answer; those of people who are quiet or blocked stay among the others by date.
+- **Dots.** Notes has one while a received note is unopened, "For you" while a received question is, "Answered" while an answer is, Questions while either is. Read from
+  the letters on the phone (`opened_at`), all of them, whatever a list shows; no call of its own, no new column. Only opening the letter ends it. Not counted: people who are quiet or
+  blocked, and unopened notes and questions that were put away. Never a number, never a notice, and the sender learns nothing.
 
 ## Private registration (2026-12-23)
 Two switches in `private.settings`, both off by default and set by the owner in SQL: `registration` (`open` | `invited`) and `adults_only`.

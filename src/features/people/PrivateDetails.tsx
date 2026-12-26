@@ -47,7 +47,7 @@ export function PrivateDetails({ person }: { person: Connection }) {
         </Rows>
       </Section>
 
-      <Section title="Color">
+      <Section title="Color" help="A ring around their picture, so you find them faster. Only you see it.">
         <PersonColorPicker value={person.color} onChange={(color) => change({ color })} />
         {person.color ? <Button label="No color" variant="quiet" size="inline" onPress={() => change({ color: null })} /> : null}
       </Section>
