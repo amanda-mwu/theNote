@@ -59,8 +59,8 @@ Collected, nothing built yet. One new version for all of them, after the testing
 | What the owner met, 2026-12-25 | Change | State |
 |---|---|---|
 | "Read it once more", before sending, was not understood | Call it "Preview", for notes and questions | wanted by the owner |
-| An accepted request did not show on the open People page until it was dragged down | People, Notes and Questions ask the server when they are opened. Still no alerts, and nobody learns what the other one did | suggested |
-| "Color" in the private details of a person does not say what it is for | A line of explanation: a ring around their picture, seen only by you | suggested |
+| An accepted request did not show on the open People page until it was dragged down | None: dragging down to refresh is fine | decided by the owner, stays as it is |
+| "Color" in the private details of a person does not say what it is for | A "?" next to the title "Color". A tap shows what it is for (a ring around their picture, seen only by you), another tap hides it. Hidden at first; at least 48 to touch, and read out by TalkBack and VoiceOver as open or closed | wanted by the owner |
 
 ## Ideas for later, none of them needed for the pilot
 - After opening, keep the envelope with its stamp small below the letter, as a keepsake.
