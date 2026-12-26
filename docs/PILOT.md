@@ -39,7 +39,8 @@ hour could hand you a false app. Never do it in a Wi-Fi you share with people yo
 **Never install an app that the information pages offer** (terms, privacy, help; the address ending in `:55422`). They aren't encrypted either, and the real ones
 never offer one.
 
-For a quick look without a phone: `powershell -ExecutionPolicy Bypass -File START-THE-NOTE.ps1 -Browser`.
+For a quick look without a phone: `powershell -ExecutionPolicy Bypass -File START-THE-NOTE.ps1 -Browser`, then `http://localhost:8090`. Only this address works; the server
+refuses the page from any other port, and the app would then say that you are offline.
 
 ## Try these together
 

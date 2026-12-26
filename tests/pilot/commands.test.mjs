@@ -2,7 +2,9 @@
 //   node --test "tests/pilot/*.test.mjs"
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 
@@ -34,6 +36,22 @@ test('no container gets the whole folder with the secrets', () => {
   // Read, not run: signing needs the image of the Android build.
   const mounts = [...readFileSync(join(root, 'scripts/pilot.mjs'), 'utf8').matchAll(/'-v', `(.*?):\//g)].map(([, from]) => from);
   assert.deepEqual(mounts, ["${join(root, 'dist')}", '${keyFile}', '${www}']);
+});
+
+test('the browser preview opens on the one port the server accepts', () => {
+  const [, port] = /const WEB_PORT = (\d+);/.exec(readFileSync(join(root, 'scripts/pilot.mjs'), 'utf8'));
+  const accepted = /map \$http_origin \$origin \{(.*)\}/.exec(readFileSync(join(root, 'tools/pilot/gateway.conf'), 'utf8'))[1];
+  assert.equal(accepted.trim(), `default ""; "http://localhost:${port}" $http_origin;`);
+});
+
+test('the browser preview does not start while its port is taken', async (t) => {
+  const { run } = pilot(t, {});
+  const other = createServer();
+  t.after(() => other.close());
+  other.listen(8090, '::');
+  // Taken already, by a preview that is open: just as good.
+  await Promise.race([once(other, 'listening'), once(other, 'error')]).catch((e) => assert.equal(e.code, 'EADDRINUSE'));
+  assert.match(run('browser'), /needs port 8090, and a program on this computer already uses it/);
 });
 
 test('stopping while Docker is off says whether the server could come back by itself', (t) => {

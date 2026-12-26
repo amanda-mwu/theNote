@@ -25,6 +25,8 @@ const PAGES_PORT = Number(process.env.PILOT_PAGES_PORT ?? PORT + 1);
 const DOOR_PORT = Number(process.env.PILOT_DOOR_PORT ?? PORT + 2);
 /** On this computer only, and only for the browser preview. */
 const BRIDGE_PORT = Number(process.env.PILOT_BRIDGE_PORT ?? PORT + 4);
+/** The browser preview's page. The server accepts a page from here only: tools/pilot/gateway.conf names the same port. */
+const WEB_PORT = 8090;
 const ALL_PORTS = [PORT, PAGES_PORT, DOOR_PORT, MAIL_PORT];
 /** Only the tests make it shorter. */
 const DOOR_SECONDS = Math.min(Number(process.env.PILOT_DOOR_SECONDS) || 1800, 1800);
@@ -552,6 +554,13 @@ async function build() {
 
 /** The browser does not know the pilot's certificate. A stand-in on this computer does, only while the preview is open. */
 async function browser() {
+  // Asked by connecting: on Windows a port can look free although a program listens on it for all addresses. On another port the app would say "offline".
+  for (const port of [WEB_PORT, BRIDGE_PORT]) {
+    if (await isOpen('127.0.0.1', port) || await isOpen('::1', port)) {
+      stopWith(`The browser preview needs port ${port}, and a program on this computer already uses it.`,
+        'Perhaps a preview is still open in another window: press Ctrl+C there. Then try again.');
+    }
+  }
   const { state } = await start();
   const { cert: ca } = authority();
   const bridge = createWebServer((from, to) => {
@@ -564,8 +573,8 @@ async function browser() {
     from.pipe(call);
   });
   await new Promise((done, fail) => { bridge.once('error', fail).listen(BRIDGE_PORT, '127.0.0.1', done); });
-  say('\nOpening the browser preview at http://localhost:8081 (quick look only: its storage is not encrypted). Close with Ctrl+C.');
-  const expo = spawn('npx expo start --web --port 8081', {
+  say(`\nOpening the browser preview at http://localhost:${WEB_PORT} (quick look only: its storage is not encrypted). Close with Ctrl+C.`);
+  const expo = spawn(`npx expo start --web --port ${WEB_PORT}`, {
     cwd: root, stdio: 'inherit', shell: true,
     env: { ...process.env, APP_VARIANT: 'development', EXPO_PUBLIC_VARIANT: 'development', EXPO_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${BRIDGE_PORT}`, EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: state.key },
   });
