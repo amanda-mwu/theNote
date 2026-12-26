@@ -1,17 +1,17 @@
 == Run
-commit 926f14c954, run 51707913104, 2026-12-25T02:52:42.817Z
+commit 1264622d55, run 51911061245, 2026-12-26T07:28:26.109Z
 
 == Steps (seconds)
-01-first-start	passed	71
-02-send-a-note	passed	126
-03-question-and-answer	passed	138
-04-offline	passed	71
-05-delete-account	passed	92
-06-connect-and-block	passed	229
-07-reminder	passed	44
-08-keep-and-find	passed	175
-09-answer-later	passed	192
-10-parent-and-child	passed	466
+01-first-start	passed	81
+02-send-a-note	passed	144
+03-question-and-answer	passed	151
+04-offline	passed	81
+05-delete-account	passed	102
+06-connect-and-block	passed	250
+07-reminder	passed	54
+08-keep-and-find	passed	195
+09-answer-later	FAILED	289
+10-parent-and-child	passed	502
 
 == Versions
 v24.22.3
@@ -20,14 +20,64 @@ openjdk version "17.0.21.1" 2026-11-17
 Android 14 (API 34), virtual
 
 == Journeys
-passed  01-first-start  64.882
-passed  02-send-a-note  119.444
-passed  03-question-and-answer  130.982
-passed  04-offline  64.54
-passed  05-delete-account  85.412
-passed  06-connect-and-block  222.01
-passed  07-reminder  38.447
-passed  08-keep-and-find  168.336
-passed  09-answer-later  185.153
-passed  10-parent-and-child  460.101
+passed  01-first-start  73.079
+passed  02-send-a-note  135.231
+passed  03-question-and-answer  141.894
+passed  04-offline  72.489
+passed  05-delete-account  93.116
+passed  06-connect-and-block  241.438
+passed  07-reminder  44.099
+passed  08-keep-and-find  185.124
+FAILED  09-answer-later  280.737
+        Element not found: Text matching regex: Answered.*
+passed  10-parent-and-child  492.365
+
+== What was on the screen when it failed
+09-answer-later, step 108: Element not found: Text matching regex: Answered.*
+    Back 207x126
+    Overview 208x126
+    Home 210x126
+    7:20 AM = 7:20 87x127
+    Android System notification: 58x127
+    Wifi signal full. 39x39
+    Phone signal full. 39x58
+    Battery charging, 100 percent. 20x127
+    Good morning, Mina 886x84
+    Settings 126x126
+    Sam would like to write with you. 861x56
+    Open People 252x126
+    Open People 252x63
+    Sent 226x126
+    Sent 84x56
+    Drafts 256x126
+    Drafts 114x56
+    Everyone 311x126
+    Everyone 169x56
+    Theo 96x126
+    Theo 56x56
+    A note from Kit, December 25, Sealed 996x341
+    A note from 198x53
+    Kit 580x90
+    December 25 224x53
+    Sealed 115x48
+    A note from Ada, December 22, Sealed 996x341
+    A note from 198x53
+    Ada 580x90
+    December 22 224x53
+    Sealed 115x48
+    A note from Theo, December 17, Sealed 996x341
+    A note from 198x53
+    Theo 580x90
+    December 17 224x53
+    Sealed 115x48
+    Notes, unopened note inside [selected] 216x157
+    Notes 96x48
+    Questions, unopened question and answer inside 216x157
+    Questions 164x48
+
+== Last lines of 09-answer-later
+Waiting for flows to complete...
+[Failed] 09-answer-later (4m 41s) (Element not found: Text matching regex: Answered.*)
+
+1/1 Flow Failed
 
