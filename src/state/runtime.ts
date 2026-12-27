@@ -406,7 +406,7 @@ export class Runtime {
     await this.reveal(scope, epoch);
     if (wasPaused) await this.restoreReminder(scope);
     // The store may ask the person something, so somebody has to be there.
-    if (this.watched && this.signalChecked !== user.id) {
+    if (this.watched && this.active && this.signalChecked !== user.id) {
       this.signalChecked = user.id;
       void this.checkAgeSignal(user, epoch); // may wait for the person, so not inside the lane
     }

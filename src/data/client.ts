@@ -6,10 +6,21 @@ import type { KeyValue } from './secureStore';
 
 const TIMEOUT_MS = 20_000;
 
+/** What the sign-in service says when a session is really over. `invalid_grant` is its older wording, `validation_failed` a token that is none. */
+const SESSION_OVER = [
+  'refresh_token_not_found', 'refresh_token_already_used', 'session_not_found', 'session_expired', 'user_banned', 'user_not_found', 'invalid_grant',
+  'validation_failed',
+];
+
 /**
- * "Too many requests" while a session is renewed is no word about the session. The library would take it for one, end the session, and the app
- * would delete drafts and unsent letters with it. As 503 it is tried again later.
+ * The library ends the session after nearly every refused renewal, and the app deletes drafts and unsent letters with it. But "too many requests",
+ * or a page from something on the way to the server, is no word about the session. As 503 it is tried again later.
  */
+async function refusal(reply: Response): Promise<Response> {
+  if (reply.status < 400 || reply.status >= 500) return reply;
+  const said = await reply.clone().json().catch(() => null) as { code?: unknown; error_code?: unknown; error?: unknown } | null;
+  return [said?.code, said?.error_code, said?.error].some((code) => SESSION_OVER.includes(code as string)) ? reply : new Response(null, { status: 503 });
+}
 const isRenewal = (input: Parameters<typeof fetch>[0]) =>
   /\/auth\/v1\/token\?grant_type=refresh_token$/.test(typeof input === 'string' ? input : 'url' in input ? input.url : input.href);
 
@@ -27,7 +38,7 @@ const fetchWithTimeout: typeof fetch = async (input, init) => {
   if (typeof document === 'undefined') headers.set('cache-control', 'no-store');
   try {
     const reply = await fetch(input, { ...init, headers, credentials: 'omit', signal: abort.signal });
-    return reply.status === 429 && isRenewal(input) ? new Response(null, { status: 503 }) : reply;
+    return isRenewal(input) ? await refusal(reply) : reply;
   } finally {
     clearTimeout(timer);
     init?.signal?.removeEventListener('abort', cancel);

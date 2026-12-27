@@ -4,6 +4,7 @@ import type { StationeryId } from '../../domain/catalog';
 import { visibleCount } from '../../domain/text';
 import { Icon, type IconName } from '../../art';
 import { maxFontScale, scaleText, useTheme } from '../theme';
+import { useTyped } from '../typed';
 import { useAnnounce } from './announce';
 import { Text } from './Text';
 
@@ -55,9 +56,10 @@ export interface TextFieldProps extends Omit<TextInputProps, 'style'> {
   ref?: ComponentProps<typeof TextInput>['ref'];
 }
 
-export function TextField({ label, icon, helper, error, trailing, limit, multiline, onFocus, onBlur, editable = true, ref, ...input }: TextFieldProps) {
+export function TextField({ label, icon, helper, error, trailing, limit, multiline, onFocus, onBlur, onChangeText, editable = true, ref, ...input }: TextFieldProps) {
   const { colors, radii, typography, fontScale } = useTheme();
   const [focused, setFocused] = useState(false);
+  const typed = useTyped(input.value, !icon); // What is searched for is no loss.
   const body = scaleText(typography.body, fontScale);
   useAnnounce(error);
   return (
@@ -86,6 +88,7 @@ export function TextField({ label, icon, helper, error, trailing, limit, multili
           allowFontScaling={false}
           editable={editable}
           multiline={multiline}
+          onChangeText={(text) => { typed(); onChangeText?.(text); }}
           onFocus={(e) => { setFocused(true); onFocus?.(e); }}
           onBlur={(e) => { setFocused(false); onBlur?.(e); }}
           style={[

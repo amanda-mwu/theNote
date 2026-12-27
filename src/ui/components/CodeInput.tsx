@@ -3,6 +3,7 @@ import { Platform, StyleSheet, TextInput, View } from 'react-native';
 import { Icon } from '../../art';
 import { EMAIL_CODE_LENGTH } from '../../domain/limits';
 import { useTheme } from '../theme';
+import { useTyped } from '../typed';
 import { useAnnounce } from './announce';
 import { Text } from './Text';
 
@@ -32,6 +33,7 @@ export function CodeInput({
   const { colors, radii, fonts } = useTheme();
   const [focused, setFocused] = useState(false);
   useAnnounce(error);
+  const typed = useTyped(value);
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const wasDisabled = useRef(false);
   useEffect(() => {
@@ -41,6 +43,7 @@ export function CodeInput({
   const change = (text: string) => {
     const code = text.replace(/\D/g, '').slice(0, length);
     if (disabled || code === value) return;
+    typed();
     onChange(code);
     if (code.length === length) onComplete?.(code);
   };

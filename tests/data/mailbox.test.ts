@@ -196,6 +196,31 @@ describe('nothing of an account stays', () => {
     expect(t.mailbox.record).toBeNull();
   });
 
+  it('so is one whose last question comes back after that', async () => {
+    const t = await opened([note()]);
+    const { scope } = t.state();
+    const { first } = scope!.db;
+    let answer = () => undefined as void;
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    let asked = false;
+    scope!.db.first = (async (text: string, params?: never) => {
+      const row = await first.call(scope!.db, text, params);
+      if (JSON.stringify([text, params]).includes('mailboxColor')) {
+        asked = true;
+        await held;
+      }
+      return row;
+    }) as never;
+    scope!.changed('letters');
+    await until(() => asked, 'the last question');
+    const leaving = t.runtime.leave();
+    expect(t.mailbox.record).toBeNull();
+    answer();
+    await leaving;
+    await tick(30);
+    expect(t.mailbox.record).toBeNull();
+  });
+
   it('the next person sees their own', async () => {
     const t = await opened([note()]);
     t.auth.signIn(ben);
@@ -342,32 +367,49 @@ describe('looking for new letters while the app is closed', () => {
     expect(t.mailbox.mail).toBe('note');
     expect(t.mailbox.mayCheck).toBe(may);
   });
+
+  it.each(['child', undefined])('ends when the age becomes %s, also if the picture stays the same', async (band) => {
+    const t = await opened([note()], 'teen');
+    expect(t.mailbox.mayCheck).toBe(true);
+    Object.assign(t.server.mailboxes.get(ANA)!.account.profile, { age_band: band });
+    await t.state().scope!.sync({ fresh: true });
+    await until(() => !t.mailbox.mayCheck, 'the end of the checks');
+    expect(t.mailbox.mail).toBe('note');
+  });
 });
 
-it('"too many requests" while a session is renewed is no sign-out; a refusal is', async () => {
+describe('a renewal that is refused', () => {
   const session = {
     access_token: `x.${Buffer.from(JSON.stringify({ exp: 1, sub: ANA })).toString('base64url')}.x`, refresh_token: 'r', token_type: 'bearer',
     expires_in: 3600, expires_at: 1, user: { id: ANA, email: user.email },
   };
   const real = globalThis.fetch;
-  const left = async (status: number) => {
+  afterEach(() => void (globalThis.fetch = real));
+  const left = async (status: number, body: string) => {
     const kept = new Map([['thenote.session', JSON.stringify(session)]]);
-    globalThis.fetch = (async () => new Response(JSON.stringify({ code: 'over_request_rate_limit', msg: 'x' }), { status, headers: { 'content-type': 'application/json' } })) as never;
+    globalThis.fetch = (async () => new Response(body, { status })) as never;
     const client = createSupabase('https://example.com', `key-${uuid()}`, {
       get: async (key) => kept.get(key) ?? null, set: async (key, value) => void kept.set(key, value), remove: async (key) => void kept.delete(key),
     });
     let ended = false;
     client.auth.onAuthStateChange((event) => void (ended ||= event === 'SIGNED_OUT'));
     // It tries again for a while; what counts is that the session is still there in the meantime.
-    await Promise.race([client.auth.getSession(), tick(1500)]);
+    await Promise.race([client.auth.getSession(), tick(700)]);
     client.auth.stopAutoRefresh();
-    return { kept: kept.has('thenote.session'), ended };
+    return kept.has('thenote.session') && !ended;
   };
-  try {
-    const [busy, refused] = [await left(429), await left(400)];
-    expect(busy).toEqual({ kept: true, ended: false });
-    expect(refused).toEqual({ kept: false, ended: true });
-  } finally {
-    globalThis.fetch = real;
-  }
+  const HTML = '<html>Nothing here</html>';
+  it.each([
+    [429, '{"code":"over_request_rate_limit"}'], [401, '{"message":"No API key found in request"}'], [403, HTML], [404, HTML], [404, '{"code":"PGRST125"}'],
+    [408, ''], [409, '{"code":"conflict"}'], [421, ''], [500, HTML], [503, ''], [200, HTML],
+  ])('%s %s says nothing about the session', async (status, body) => {
+    expect(await left(status, body)).toBe(true);
+  });
+  // As the server of this project words it, the new form and the old one.
+  it.each([
+    [400, '{"code":"refresh_token_not_found","message":"Invalid Refresh Token: Refresh Token Not Found"}'], [400, '{"code":400,"error_code":"refresh_token_not_found","msg":"x"}'],
+    [400, '{"code":"refresh_token_already_used"}'], [403, '{"code":"session_not_found"}'], [403, '{"code":"user_banned"}'], [400, '{"error":"invalid_grant","error_description":"x"}'],
+  ])('%s %s ends it', async (status, body) => {
+    expect(await left(status, body)).toBe(false);
+  });
 });

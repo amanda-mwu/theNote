@@ -283,6 +283,7 @@ describe('a damaged file', () => {
     const offline = await launch(false);
     await offline.setReminder({ enabled: true, hour: 8, minute: 30 });
     const scope = offline.scope();
+    await writeSetting(scope.db, 'mailboxColor', 'espresso');
     await scope.moveDraft('note', 'note', { kind: 'note', connectionId: 'conn-ben', letterId: null, body: 'my draft', style: {} });
     await scope.sendLetter({ kind: 'note', connectionId: 'conn-ben', body: 'my unsent letter', style: STYLE });
     disk.stop();
@@ -325,6 +326,7 @@ describe('a damaged file', () => {
     const runtime = await t.launch();
     await expectWhole(t, runtime, 'kept');
     expect(await runtime.reminder()).toMatchObject({ enabled: true, hour: 8, minute: 30 });
+    expect(await readSetting(runtime.scope().db, 'mailboxColor')).toBe('espresso');
     // Repaired once and not again: this launch needs no server, and nothing is left behind.
     expect((await t.launch(false)).store.getState().session.state).toBe('ready');
     expect([...t.keys.values.keys()].sort()).toEqual(['thenote.accounts', `thenote.dbkey.${ANA}`]);

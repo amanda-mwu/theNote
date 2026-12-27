@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// The icons of the shortcuts, drawn on 24 by 24 (docs/WIDGET.md, "Look"; the same as in src/art/Icon.tsx).
 enum MailboxIcon {

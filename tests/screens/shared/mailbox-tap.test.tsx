@@ -1,11 +1,14 @@
 /** A tap on the mailbox of the home screen, through the real navigator: where it leads, and what it never does. */
-import { act, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import { router, Stack, useLocalSearchParams, usePreventRemove, type Href } from 'expo-router';
 import { renderRouter } from 'expo-router/testing-library';
 import { useState } from 'react';
 import { Text } from 'react-native';
 
 import Mailbox from '@/app/mailbox';
+import { CodeInput } from '@/ui/components/CodeInput';
+import { TextField } from '@/ui/components/Field';
+import { ThemeProvider } from '@/ui/theme';
 
 const mockGo = jest.fn<Promise<string>, []>();
 jest.mock('@/data', () => ({ actions: { mailboxGo: () => mockGo() } }));
@@ -24,8 +27,20 @@ const Guarded = () => {
   usePreventRemove(true, held);
   return <Text testID="page">guarded</Text>;
 };
+const Form = () => {
+  const [text, setText] = useState('');
+  const [code, setCode] = useState('');
+  return (
+    <>
+      <Text testID="page">form</Text>
+      <TextField label="Address" value={text} onChangeText={setText} />
+      <TextField label="Search" icon="search" value={text} onChangeText={setText} />
+      <CodeInput label="Code" value={code} onChange={setCode} />
+    </>
+  );
+};
 const pages = {
-  _layout: () => <Stack />, code: Guarded, index: page('notes'), questions: page('questions'), write: page('write'), 'letter/[id]': page('letter'), mailbox: Mailbox,
+  _layout: () => <ThemeProvider mode="light" reducedMotion><Stack /></ThemeProvider>, code: Guarded, form: Form, index: page('notes'), questions: page('questions'), write: page('write'), 'letter/[id]': page('letter'), mailbox: Mailbox,
 };
 const tap = (url: string) => act(async () => router.push(url as Href));
 const now = () => String(screen.getByTestId('page').props.children);
@@ -88,4 +103,40 @@ it.each(['/mailbox', '/mailbox?go=notes', '/mailbox?go=questions'])('%s: a page 
   await tap(url);
   expect(now()).toBe('guarded');
   expect(held).toHaveBeenCalledTimes(1);
+});
+
+describe('a page with a form', () => {
+  it.each([['Address', 'mina@example.com'], ['Code, 8 digits', '1234']])('with something typed in "%s" stays as it is, until that is deleted', async (label, text) => {
+    await start('/');
+    await tap('/form');
+    await fireEvent.changeText(screen.getByLabelText(label), text);
+    await tap('/mailbox?go=notes');
+    expect(now()).toBe('form');
+    // The same page, not a new one.
+    if (label === 'Address') expect(screen.getByLabelText(label)).toHaveDisplayValue(text);
+    await fireEvent.changeText(screen.getByLabelText(label), '');
+    await tap('/mailbox?go=notes');
+    expect(now()).toBe('notes #1');
+  });
+  it('untouched, or with a search only, makes way', async () => {
+    await start('/');
+    for (const search of [false, true]) {
+      await tap('/form');
+      if (search) await fireEvent.changeText(screen.getByLabelText('Search'), 'tea');
+      await tap('/mailbox?go=notes');
+      expect(now()).toBe('notes #1');
+    }
+  });
+});
+
+it('somebody who goes on before the answer comes is left alone', async () => {
+  let answer: (place: string) => void = () => undefined;
+  mockGo.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+  await start('/');
+  await tap('/letter/1');
+  const letter = now();
+  await tap('/mailbox');
+  await act(async () => router.back());
+  await act(async () => answer('notes'));
+  expect(now()).toBe(letter);
 });

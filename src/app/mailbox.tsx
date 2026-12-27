@@ -4,10 +4,11 @@ import { useEffect, useRef } from 'react';
 import { actions } from '@/data';
 import { Screen } from '@/ui/components';
 import { routes } from '@/ui/routes';
+import { somethingTyped } from '@/ui/typed';
 
 /**
  * Where the mailbox on the home screen leads (docs/WIDGET.md). Any app can open this address, so it only ever turns to a page: it opens no
- * letter and changes nothing. Somebody who is writing finds their page as they left it.
+ * letter and changes nothing. Somebody who is writing finds their page as they left it, and nobody loses what stands in a field.
  */
 export default function Mailbox() {
   const { go } = useLocalSearchParams<{ go?: string | string[] }>();
@@ -23,7 +24,7 @@ export default function Mailbox() {
     const leave = () => void (behind && router.back());
     const turnTo = (page: Href) => {
       leave();
-      router.dismissTo(page);
+      if (!somethingTyped()) router.dismissTo(page);
     };
     if (go === 'write') {
       if (!behind) router.replace(routes.write());
@@ -33,7 +34,11 @@ export default function Mailbox() {
       }
     } else if (go === 'notes') turnTo(routes.notes);
     else if (go === 'questions') turnTo(routes.questions);
-    else void actions.mailboxGo().then((place) => turnTo(place === 'notes' ? routes.notes : routes.questionsPage(place)), () => turnTo(routes.notes));
+    else {
+      // Unless the person went on by themselves meanwhile.
+      const then = (page: Href) => void (navigation.isFocused() && turnTo(page));
+      void actions.mailboxGo().then((place) => then(place === 'notes' ? routes.notes : routes.questionsPage(place)), () => then(routes.notes));
+    }
   }, [go, navigation, router]);
   return <Screen>{null}</Screen>;
 }
