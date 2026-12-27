@@ -81,7 +81,7 @@ WorkManager wakes the app without a screen, and the app makes one ordinary sync 
 
 ## Limits
 - A changed text size of the phone rearranges the widget at once if the app is running, otherwise the next time the app is used or looks.
-- Not tried: any physical phone, Android versions other than 16, the battery over days. A look was forced, not waited for.
+- Not tried: any physical phone, Android versions other than 16 and (briefly) 7, iOS versions other than 26.4, the battery over days. A look was forced, not waited for.
 
 ## Look
 Both platforms use these values; `look` decides between light and dark. Contrast on its own ground is in brackets.
