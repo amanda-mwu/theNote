@@ -1,0 +1,40 @@
+== Run
+commit b6d3ce5474, run 52032223493, 2026-12-27T00:40:14.069Z
+
+== Steps (seconds)
+The run ended before the journeys began.
+
+== Versions
+ProductName:		macOS
+ProductVersion:		26.7.3
+BuildVersion:		25G342
+Xcode 26.6
+Build version 17F113
+v24.24.0
+
+== build-errors
+1 | protocol _BridgedStoredNSError {
+2 | public static func == (lhs: Self, rhs: Self) -> Bool}
+  |                    `- note: candidate would match if 'MailboxIcon.Step' conformed to '_BridgedStoredNSError'
+3 | 
+
+CoreFoundation._CFObject.==:2:20: note: candidate would match if 'MailboxIcon.Step' conformed to '_CFObject'
+1 | protocol _CFObject {
+2 | public static func == (left: Self, right: Self) -> Bool}
+  |                    `- note: candidate would match if 'MailboxIcon.Step' conformed to '_CFObject'
+3 | 
+
+Swift.Equatable.==:2:13: note: protocol requires function '==' with type '(MailboxIcon.Step, MailboxIcon.Step) -> Bool'
+1 | protocol Equatable {
+2 | static func == (lhs: Self, rhs: Self) -> Bool}
+  |             `- note: protocol requires function '==' with type '(MailboxIcon.Step, MailboxIcon.Step) -> Bool'
+3 | 
+
+modules/mailbox-widget/ios-widget/MailboxIcon.swift:16:22: error: type 'CGPoint' has no member 'zero'
+14 |   static func steps(_ text: String) -> [Step] {
+15 |     var steps: [Step] = []
+16 |     var at = CGPoint.zero
+   |                      `- error: type 'CGPoint' has no member 'zero'
+17 |     let scanner = Scanner(string: text)
+18 |     scanner.charactersToBeSkipped = .whitespaces
+
