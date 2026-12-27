@@ -154,6 +154,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     './plugins/no-reply-cache.js',
     './plugins/no-memory-sampling.js',
     './plugins/mailbox-widget.js',
+    './plugins/newest-address.js',
     ...(pilotCa === null ? [] : [['./plugins/pilot-ca.js', { certificate: pilotCa }] as [string, { certificate: string }]]),
     ['expo-router', { root: './src/app', sitemap: false }],
     ['expo-sqlite', { useSQLCipher: true, enableFTS: false }],

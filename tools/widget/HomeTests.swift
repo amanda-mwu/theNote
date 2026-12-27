@@ -6,7 +6,7 @@ import XCTest
 final class HomeTests: XCTestCase {
   private lazy var home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
   private let environment = ProcessInfo.processInfo.environment
-  private lazy var name = environment["APP_NAME"] ?? "The Note (Preview)"
+  private lazy var appName = environment["APP_NAME"] ?? "The Note (Preview)"
   private lazy var app = XCUIApplication(bundleIdentifier: environment["APP_ID"] ?? "dev.thenote.app.preview")
   private lazy var out = URL(fileURLWithPath: environment["OUT"] ?? NSTemporaryDirectory(), isDirectory: true)
 
@@ -117,7 +117,7 @@ final class HomeTests: XCTestCase {
     search.typeText("The Note")
     sleep(3)
     // Not the icon of the app on the page behind the list.
-    let found = named("label BEGINSWITH %@", name).allElementsBoundByIndex.filter { $0.elementType != .icon && $0.isHittable && $0.frame.minY > search.frame.maxY }
+    let found = named("label BEGINSWITH %@", appName).allElementsBoundByIndex.filter { $0.elementType != .icon && $0.isHittable && $0.frame.minY > search.frame.maxY }
     guard let entry = found.first else { throw stop("the list of widgets does not have the app") }
     entry.tap()
     let button = named("label CONTAINS %@", "Add Widget").allElementsBoundByIndex.last { $0.elementType == .button }
@@ -138,7 +138,7 @@ final class HomeTests: XCTestCase {
     var frames: [CGRect] = []
     for icon in home.icons.allElementsBoundByIndex {
       let frame = icon.frame
-      let ours = icon.label.hasPrefix(name) || icon.label.hasPrefix("Mailbox") || mailboxes.contains { frame.contains(CGPoint(x: $0.midX, y: $0.midY)) }
+      let ours = icon.label.hasPrefix(appName) || icon.label.hasPrefix("Mailbox") || mailboxes.contains { frame.contains(CGPoint(x: $0.midX, y: $0.midY)) }
       if ours, frame.width > 120, frame.height > 120, frame.height < home.frame.height * 0.45, !frames.contains(where: { $0.intersects(frame) }) { frames.append(frame) }
     }
     return frames
