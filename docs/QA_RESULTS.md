@@ -27,6 +27,8 @@ Branch `feature/home-screen-widget`, not merged. Android: **virtual phones only*
 | Opened from its icon after a look, while Android still kept the app | A letter that came in between appears |
 | Phone restarted, then opened from the recent apps after a tap on "Write" | Opens Notes, not the old address |
 | Android 7: both sizes in the list; the medium one put on the home screen, signed out and with letters; a tap with the app closed | Worked, no crash. An earlier build of the same day |
+| Journeys 02, 03, 06 and 08 (a note; question and answer; connecting and blocking; keeping and finding), virtual phone, Android 16 | Passed. The other six were not run here |
+| Release build for the processors of real Android phones (arm64) | Built without an error; not installed on a phone |
 | iPhone: the widget's own code on a Mac at GitHub | Compiles; 198 of 198 records (11 states, 6 colors, 3 looks) drawn without a problem |
 | **iPhone simulator: pending** | The journey on the home screen (`.github/workflows/widget-ios.yml`) has not passed yet |
 

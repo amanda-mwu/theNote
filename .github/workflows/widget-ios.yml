@@ -207,7 +207,8 @@ jobs:
   # Apart from the build, on a Linux machine: no package of the build ever runs with a token that may write.
   publish:
     needs: simulator
-    # Only when there is a report: GitHub sometimes has no machine to give.
+    # Only when there is a report. When GitHub has no Mac to give, the run fails after about 15 minutes, without one: ci-results then still shows
+    # the run before. Nothing was tested; start it again.
     if: ${{ !cancelled() && needs.simulator.outputs.report == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
