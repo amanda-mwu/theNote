@@ -18,9 +18,11 @@ on:
       - assets/images/**
       - assets/fonts/**
       - plugins/**
+      - modules/**
       - app.config.ts
       - babel.config.js
       - metro.config.js
+      - package.json
       - package-lock.json
       - supabase/migrations/**
       - .maestro/ios/**
@@ -124,7 +126,7 @@ jobs:
         id: built
         with:
           path: build/Build/Products/Release-iphonesimulator
-          key: ios-arm64-${{ hashFiles('src/**', 'assets/images/**', 'assets/fonts/**', 'plugins/**', 'app.config.ts', 'babel.config.js', 'metro.config.js', 'package-lock.json') }}
+          key: ios-arm64-${{ hashFiles('src/**', 'assets/images/**', 'assets/fonts/**', 'plugins/**', 'modules/**', 'app.config.ts', 'babel.config.js', 'metro.config.js', 'package.json', 'package-lock.json') }}
       - name: Native project and pods
         if: steps.built.outputs.cache-hit != 'true'
         timeout-minutes: 20

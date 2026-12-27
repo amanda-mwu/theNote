@@ -70,7 +70,7 @@ export default function DevicesScreen() {
               {others.map((session) => (
                 <ListRow
                   key={session.id} icon="device" title={deviceName(session.user_agent)}
-                  subtitle={`Last used ${formatDateTime(session.last_used_at)}`}
+                  subtitle={`Last connected ${formatDateTime(session.last_used_at)}`}
                   accessibilityHint="Opens the option to sign it out" onPress={() => ask(session)}
                 />
               ))}

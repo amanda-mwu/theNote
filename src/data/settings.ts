@@ -1,3 +1,4 @@
+import type { MailboxColorId } from '@/domain/catalog';
 import type { Account, AccountState } from '@/domain/types';
 
 import type { Sql } from './db';
@@ -13,6 +14,7 @@ export interface Settings {
   minVersion: string;
   lastSyncedAt: string;
   reminder: ReminderSetting;
+  mailboxColor: MailboxColorId;
 }
 
 export async function readSetting<K extends keyof Settings>(sql: Sql, key: K): Promise<Settings[K] | null> {

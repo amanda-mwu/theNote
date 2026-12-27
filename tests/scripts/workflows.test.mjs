@@ -40,6 +40,9 @@ function start(file, { event = 'push', told = 'public', is = told, tick = false,
 }
 
 const hand = { event: 'workflow_dispatch' };
+const PHONES = ['ios.yml', 'android.yml', 'widget-ios.yml'];
+// The widget is developed on a branch of its own.
+const branchOf = (file) => (file === 'widget-ios.yml' ? 'feature/home-screen-widget' : 'main');
 const table = [
   // what happens, how it is started, the small machine that asks, the Mac or emulator
   ['public, push', {}, true, true],
@@ -60,7 +63,7 @@ const table = [
   ['private since a moment ago, by hand, box not ticked', { ...hand, is: 'private' }, true, false],
   ['GitHub gave no answer', { is: '' }, true, false],
 ];
-for (const file of ['ios.yml', 'android.yml']) {
+for (const file of PHONES) {
   for (const [name, how, asked, machine] of table) {
     test(`${file}: ${name}: ${machine ? 'starts' : 'does not start'}`, () => {
       const run = start(file, how);
@@ -74,7 +77,7 @@ for (const file of ['ios.yml', 'android.yml']) {
   test(`${file}: by hand the answer is no unless somebody says yes, and nothing else starts it`, () => {
     const { on } = files[file];
     assert.deepEqual(Object.keys(on).sort(), ['push', 'workflow_dispatch']);
-    assert.deepEqual(on.push.branches, ['main']);
+    assert.deepEqual(on.push.branches, [branchOf(file)]);
     for (const input of Object.values(on.workflow_dispatch.inputs)) assert.deepEqual([input.type, input.default], ['boolean', false]);
     assert.match(on.workflow_dispatch.inputs.use_included_minutes.description, /private.*included minutes.*\$/);
   });
@@ -92,7 +95,7 @@ function goesOn({ job, context }, answer) {
   assert.ifError(error);
   return status === 0;
 }
-for (const file of ['ios.yml', 'android.yml']) {
+for (const file of PHONES) {
   test(`${file}: a job that waited asks again, and ends at once when it may not go on`, () => {
     const push = start(file, {}), unticked = start(file, hand), ticked = start(file, { ...hand, tick: true }), again = start(file, { ...hand, tick: true, attempt: 2 });
     for (const run of [push, unticked, ticked, again]) assert.equal(goesOn(run, 'public'), true);
@@ -120,30 +123,38 @@ test('what a run by hand can cost at most is what its box says', () => {
     const { phone, limit } = start(file, { ...hand, told: 'private', tick: true });
     return Object.entries(files[file].jobs).reduce((sum, [name, job]) => sum + price[job['runs-on']] * (name === phone ? limit : job['timeout-minutes']), 0);
   };
-  for (const file of ['ios.yml', 'android.yml']) {
+  for (const file of PHONES) {
     const said = /at most \$([\d.]+) /.exec(files[file].on.workflow_dispatch.inputs.use_included_minutes.description)[1];
     assert.equal(said, cost(file).toFixed(2));
   }
   assert.ok(2 * cost('ios.yml') + cost('android.yml') < 12);
   assert.equal(start('ios.yml', {}).limit, 145);
+  assert.equal(start('widget-ios.yml', {}).limit, 110);
 });
 
-test('what starts anything at all: no clock, no other workflow than these, and a push only on main', () => {
+test('what starts anything at all: no clock, no other workflow than these, and a push only on main or on the branch of the widget', () => {
   const starts = Object.fromEntries(Object.entries(files).map(([file, { on }]) => [file, Object.keys(on).sort().join()]));
   assert.deepEqual(starts, {
     'android.yml': 'push,workflow_dispatch', 'ci.yml': 'push,workflow_dispatch', 'ios-again.yml': 'workflow_run', 'ios.yml': 'push,workflow_dispatch', 'repository-scan.yml': 'pull_request,push',
+    'widget-ios.yml': 'push,workflow_dispatch',
   });
-  for (const { on } of Object.values(files)) if (on.push) assert.deepEqual(on.push.branches, ['main']);
+  for (const [file, { on }] of Object.entries(files)) if (on.push) assert.deepEqual(on.push.branches, [branchOf(file)], file);
+  // Each stops only runs of its own.
+  assert.equal(new Set(PHONES.map((file) => start(file, {}).group)).size, PHONES.length);
 });
 
 test('a finished app from the cache is used only for the same sources, and a change of them starts the phones', () => {
-  for (const file of ['ios.yml', 'android.yml']) {
+  const keys = {};
+  for (const file of PHONES) {
     const { on, jobs: { now: _now, publish: _publish, ...phone } } = files[file];
     const [{ steps }] = Object.values(phone);
-    const sources = [...steps.find((step) => step.id === 'built').with.key.matchAll(/'([^']+)'/g)].map(([, name]) => name);
-    for (const name of ['src/**', 'plugins/**', 'app.config.ts', 'babel.config.js', 'metro.config.js', 'package-lock.json']) assert.ok(sources.includes(name), `${file} ${name}`);
+    keys[file] = steps.find((step) => step.id === 'built').with.key;
+    const sources = [...keys[file].matchAll(/'([^']+)'/g)].map(([, name]) => name);
+    for (const name of ['src/**', 'plugins/**', 'modules/**', 'app.config.ts', 'babel.config.js', 'metro.config.js', 'package.json', 'package-lock.json']) assert.ok(sources.includes(name), `${file} ${name}`);
     for (const name of sources) assert.ok(on.push.paths.includes(name), `${file} ${name}`);
   }
+  // The same app, so each may use what the other has built.
+  assert.equal(keys['widget-ios.yml'], keys['ios.yml']);
 });
 
 test('ios-again.yml: never while private, never when repeated itself, only for the newest commit and not for ever', () => {
@@ -157,7 +168,7 @@ test('ios-again.yml: never while private, never when repeated itself, only for t
 });
 
 test('every job: a standard machine, a time limit, and only the rights it needs', () => {
-  const rights = { 'ios.yml publish': { contents: 'write' }, 'android.yml publish': { contents: 'write' }, 'ios-again.yml again': { actions: 'write' } };
+  const rights = { 'ios.yml publish': { contents: 'write' }, 'android.yml publish': { contents: 'write' }, 'ios-again.yml again': { actions: 'write' }, 'widget-ios.yml publish': { contents: 'write' } };
   for (const { file, name, job } of jobs) {
     const which = `${file} ${name}`;
     assert.ok(['ubuntu-latest', 'ubuntu-24.04', 'macos-26'].includes(job['runs-on']), which);

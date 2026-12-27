@@ -3,8 +3,11 @@ import { useStore } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
 
 import type { DraftContent } from '@/data/drafts';
-import type { LetterFilters, LocalLetter, PageCursor, SearchHit, Unopened } from '@/data/letters';
+import type { LetterFilters, LocalLetter, PageCursor, SearchHit } from '@/data/letters';
 import { ignoreClosed, type AccountScope, type Topic } from '@/data/scope';
+import { readSetting } from '@/data/settings';
+import type { MailboxColorId } from '@/domain/catalog';
+import { isMailboxColor, MAILBOX_COLOR_DEFAULT, NOTHING_UNOPENED, type Unopened } from '@/domain/mailbox';
 import type { Account, Connection } from '@/domain/types';
 
 import { app, startApp } from './app';
@@ -169,10 +172,9 @@ const QUESTION_TABS: Record<QuestionTab, LetterFilters> = {
 export const useQuestions = (tab: QuestionTab, hushed: string[] = []): GroupedList =>
   useLetterPages({ kind: 'question', ...QUESTION_TABS[tab] }, '', tab === 'answered' ? { answersExcept: hushed } : undefined);
 
-const NOTHING: Unopened = { notes: false, questions: false, answers: false };
 /** Whether a note, a question or an answer was not opened yet. From the phone's own database: it asks the server for nothing. */
 export const useUnopened = (exceptPeople: string[]): Unopened =>
-  useLocal(['letters'], JSON.stringify(exceptPeople), (scope) => scope.unopened(exceptPeople)) ?? NOTHING;
+  useLocal(['letters'], JSON.stringify(exceptPeople), (scope) => scope.unopened(exceptPeople)) ?? NOTHING_UNOPENED;
 
 /**
  * Everything, archived or not, with search. `items[].ranges` are the matches to highlight; use
@@ -218,5 +220,12 @@ export function useDraft(id: string) {
 }
 
 // ---- This device ----
+
+/** Of the mailbox on the home screen. Undefined while loading. */
+export const useMailboxColor = (): MailboxColorId | undefined =>
+  useLocal(['settings'], 'mailbox', async (scope) => {
+    const color = await readSetting(scope.db, 'mailboxColor');
+    return isMailboxColor(color) ? color : MAILBOX_COLOR_DEFAULT;
+  });
 
 export const useReminder = () => useLocal(['settings'], '', () => app().reminder());

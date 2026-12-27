@@ -11,7 +11,7 @@ export { ConfirmDialog, Sheet, ToastProvider, useToast } from './Overlays';
 export { Banner, EmptyState, EnvelopeListSkeleton, ErrorState, OfflineBanner, Skeleton } from './States';
 export { Header, Screen } from './Screen';
 export { CodeInput } from './CodeInput';
-export { AvatarPicker, EnvelopePicker, PersonColorPicker, SealPicker, StationeryPicker } from './Pickers';
+export { AvatarPicker, EnvelopePicker, MailboxColorPicker, PersonColorPicker, SealPicker, StationeryPicker } from './Pickers';
 export { EnvelopeOpening } from './EnvelopeOpening';
 export { EnvelopeSealing } from './EnvelopeSealing';
 export { FavoriteButton } from './Celebrate';

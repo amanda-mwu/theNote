@@ -1,0 +1,246 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 54;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		A00000000000000000000002 /* Stand.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000003 /* Stand.swift */; };
+		A00000000000000000000004 /* MailboxIcon.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000005 /* MailboxIcon.swift */; };
+		A00000000000000000000006 /* MailboxRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000007 /* MailboxRecord.swift */; };
+		A00000000000000000000008 /* MailboxView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000009 /* MailboxView.swift */; };
+		A00000000000000000000010 /* MailboxStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000011 /* MailboxStore.swift */; };
+		A00000000000000000000012 /* HomeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000013 /* HomeTests.swift */; };
+		A00000000000000000000014 /* drawable-nodpi in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000015 /* drawable-nodpi */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		A00000000000000000000003 /* Stand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Stand.swift; path = "Stand.swift"; sourceTree = "<group>"; };
+		A00000000000000000000013 /* HomeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HomeTests.swift; path = "HomeTests.swift"; sourceTree = "<group>"; };
+		A00000000000000000000005 /* MailboxIcon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MailboxIcon.swift; path = "../../modules/mailbox-widget/ios-widget/MailboxIcon.swift"; sourceTree = "<group>"; };
+		A00000000000000000000007 /* MailboxRecord.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MailboxRecord.swift; path = "../../modules/mailbox-widget/ios-widget/MailboxRecord.swift"; sourceTree = "<group>"; };
+		A00000000000000000000009 /* MailboxView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MailboxView.swift; path = "../../modules/mailbox-widget/ios-widget/MailboxView.swift"; sourceTree = "<group>"; };
+		A00000000000000000000011 /* MailboxStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MailboxStore.swift; path = "../../modules/mailbox-widget/ios/MailboxStore.swift"; sourceTree = "<group>"; };
+		A00000000000000000000015 /* drawable-nodpi */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "drawable-nodpi"; path = "../../modules/mailbox-widget/art/drawable-nodpi"; sourceTree = "<group>"; };
+		A00000000000000000000016 /* Stand.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Stand.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A00000000000000000000017 /* HomeTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HomeTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		A00000000000000000000018 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A00000000000000000000019 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		A00000000000000000000020 = {
+			isa = PBXGroup;
+			children = (
+				A00000000000000000000003 /* Stand.swift */,
+				A00000000000000000000013 /* HomeTests.swift */,
+				A00000000000000000000005 /* MailboxIcon.swift */,
+				A00000000000000000000007 /* MailboxRecord.swift */,
+				A00000000000000000000009 /* MailboxView.swift */,
+				A00000000000000000000011 /* MailboxStore.swift */,
+				A00000000000000000000015 /* drawable-nodpi */,
+				A00000000000000000000021 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		A00000000000000000000021 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A00000000000000000000016 /* Stand.app */,
+				A00000000000000000000017 /* HomeTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		A00000000000000000000022 /* Stand */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A00000000000000000000023 /* Build configuration list for PBXNativeTarget "Stand" */;
+			buildPhases = (
+				A00000000000000000000024 /* Sources */,
+				A00000000000000000000018 /* Frameworks */,
+				A00000000000000000000025 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Stand;
+			productName = Stand;
+			productReference = A00000000000000000000016 /* Stand.app */;
+			productType = "com.apple.product-type.application";
+		};
+		A00000000000000000000026 /* HomeTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A00000000000000000000027 /* Build configuration list for PBXNativeTarget "HomeTests" */;
+			buildPhases = (
+				A00000000000000000000028 /* Sources */,
+				A00000000000000000000019 /* Frameworks */,
+				A00000000000000000000029 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = HomeTests;
+			productName = HomeTests;
+			productReference = A00000000000000000000017 /* HomeTests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A00000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				LastUpgradeCheck = 2600;
+			};
+			buildConfigurationList = A00000000000000000000030 /* Build configuration list for PBXProject "Home" */;
+			compatibilityVersion = "Xcode 12.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = A00000000000000000000020;
+			productRefGroup = A00000000000000000000021 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A00000000000000000000022 /* Stand */,
+				A00000000000000000000026 /* HomeTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		A00000000000000000000025 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A00000000000000000000014 /* drawable-nodpi in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A00000000000000000000029 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		A00000000000000000000024 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A00000000000000000000002 /* Stand.swift in Sources */,
+				A00000000000000000000004 /* MailboxIcon.swift in Sources */,
+				A00000000000000000000006 /* MailboxRecord.swift in Sources */,
+				A00000000000000000000008 /* MailboxView.swift in Sources */,
+				A00000000000000000000010 /* MailboxStore.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A00000000000000000000028 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A00000000000000000000012 /* HomeTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		A00000000000000000000031 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		A00000000000000000000032 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Stand.entitlements;
+				INFOPLIST_FILE = Stand.plist;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = dev.thenote.app.preview;
+			};
+			name = Release;
+		};
+		A00000000000000000000033 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @loader_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = dev.thenote.hometests;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		A00000000000000000000030 /* Build configuration list for PBXProject "Home" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A00000000000000000000031 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A00000000000000000000023 /* Build configuration list for PBXNativeTarget "Stand" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A00000000000000000000032 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A00000000000000000000027 /* Build configuration list for PBXNativeTarget "HomeTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A00000000000000000000033 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = A00000000000000000000001 /* Project object */;
+}

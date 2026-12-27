@@ -18,6 +18,8 @@ export type SettingsPage =
 export const routes = {
   notes: to('/'),
   questions: to('/questions'),
+  /** Opens one of the pages under Questions. Without it the page that was open stays. */
+  questionsPage: (show: 'toAnswer' | 'answered') => to('/questions', { show }),
   /** Without `person` the archive keeps whatever was searched last. */
   archive: (options: { person?: string } = {}) => to('/archive', options),
   people: to('/people'),

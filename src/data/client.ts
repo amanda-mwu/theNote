@@ -7,6 +7,13 @@ import type { KeyValue } from './secureStore';
 const TIMEOUT_MS = 20_000;
 
 /**
+ * "Too many requests" while a session is renewed is no word about the session. The library would take it for one, end the session, and the app
+ * would delete drafts and unsent letters with it. As 503 it is tried again later.
+ */
+const isRenewal = (input: Parameters<typeof fetch>[0]) =>
+  /\/auth\/v1\/token\?grant_type=refresh_token$/.test(typeof input === 'string' ? input : 'url' in input ? input.url : input.href);
+
+/**
  * A request without an answer after 20 seconds counts as "no connection". No reply may be kept on the phone outside the encrypted database:
  * the header stops Android, `plugins/no-reply-cache.js` the iPhone. (The browser preview would need the server's consent for the header.)
  * Cookies are neither sent nor kept: the app signs in with its token alone.
@@ -19,7 +26,8 @@ const fetchWithTimeout: typeof fetch = async (input, init) => {
   const headers = new Headers(init?.headers);
   if (typeof document === 'undefined') headers.set('cache-control', 'no-store');
   try {
-    return await fetch(input, { ...init, headers, credentials: 'omit', signal: abort.signal });
+    const reply = await fetch(input, { ...init, headers, credentials: 'omit', signal: abort.signal });
+    return reply.status === 429 && isRenewal(input) ? new Response(null, { status: 503 }) : reply;
   } finally {
     clearTimeout(timer);
     init?.signal?.removeEventListener('abort', cancel);

@@ -1,0 +1,17 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <!-- Not exported: only the system speaks to them. -->
+    <receiver android:name=".SmallMailbox" android:exported="false" android:label="@string/mailbox_small_name">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/mailbox_small" />
+    </receiver>
+    <receiver android:name=".MediumMailbox" android:exported="false" android:label="@string/mailbox_medium_name">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/mailbox_medium" />
+    </receiver>
+  </application>
+</manifest>

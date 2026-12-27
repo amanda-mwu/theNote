@@ -1,0 +1,5 @@
+appId: ${APP_ID}
+name: widget-sign-out
+---
+- launchApp
+- runFlow: ../../.maestro/helpers/sign-out.yaml

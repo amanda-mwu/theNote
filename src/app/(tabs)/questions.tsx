@@ -1,5 +1,5 @@
-import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useArchive, useDrafts, useOutbox, useQuestions, useUnopened, type QuestionTab } from '@/data';
@@ -45,6 +45,16 @@ export default function Questions() {
     regroup();
     setTab(next);
   };
+  // From the mailbox on the home screen. Forgotten at once, so that the same tap works again.
+  const { show } = useLocalSearchParams<{ show?: string }>();
+  useEffect(() => {
+    const wanted = TABS.find((o) => o.value === show);
+    if (!wanted) return;
+    regroup();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- an address was opened
+    setTab(wanted.value);
+    router.setParams({ show: undefined });
+  }, [show, regroup, router]);
   const ask = { label: 'Ask a question', onPress: () => router.push(routes.write({ kind: 'question' })) };
 
   const empty = later ? (

@@ -332,6 +332,23 @@ export function makeRuntime(server = new FakeServer()) {
     schedule: async (hour: number, minute: number) => void (reminders.scheduled = `${hour}:${minute}`),
     cancel: async () => void (reminders.scheduled = null),
   };
+  /** The home screen. `calls` in the order they came; `record` is what lies there now. */
+  const mailbox = {
+    record: null as string | null, mayCheck: false, calls: [] as string[], fails: false,
+    show(record: string, mayCheck: boolean) {
+      if (mailbox.fails) throw new Error('no widgets here');
+      Object.assign(mailbox, { record, mayCheck });
+      mailbox.calls.push((JSON.parse(record) as { mail: string }).mail);
+    },
+    clear() {
+      if (mailbox.fails) throw new Error('no widgets here');
+      Object.assign(mailbox, { record: null, mayCheck: false });
+      mailbox.calls.push('clear');
+    },
+    get mail() {
+      return mailbox.record === null ? null : (JSON.parse(mailbox.record) as { mail: string }).mail;
+    },
+  };
   const signal = { applies: null as boolean | null, shared: true, maxAge: null as number | null, reads: 0 };
   const first = { launch: false };
   let keyNumber = 0;
@@ -341,6 +358,7 @@ export function makeRuntime(server = new FakeServer()) {
     vault: vault(),
     deviceStore: keys,
     reminders,
+    mailbox,
     version: '1.4.0',
     ageSignal: {
       applies: async () => signal.applies,
@@ -360,5 +378,5 @@ export function makeRuntime(server = new FakeServer()) {
   /** Only what is stored survives, not what the ended app was in the middle of. */
   const restart = () => new Runtime({ ...deps, vault: vault() });
   const state = () => runtime.store.getState();
-  return { server, auth, keys, files, reminders, signal, first, deps, runtime, state, restart };
+  return { server, auth, keys, files, reminders, mailbox, signal, first, deps, runtime, state, restart };
 }

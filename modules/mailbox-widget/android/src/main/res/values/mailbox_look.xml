@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- docs/WIDGET.md, "Look" -->
+<resources>
+  <attr name="mailboxCard" format="color" />
+  <attr name="mailboxInk" format="color" />
+  <attr name="mailboxMuted" format="color" />
+  <attr name="mailboxChip" format="color" />
+  <dimen name="mailbox_corner">24dp</dimen>
+  <style name="Mailbox.Light" parent="">
+    <item name="mailboxCard">#FFF9F1</item>
+    <item name="mailboxInk">#30242D</item>
+    <item name="mailboxMuted">#64525F</item>
+    <item name="mailboxChip">#F6ECE0</item>
+  </style>
+  <style name="Mailbox.Dark" parent="">
+    <item name="mailboxCard">#30242C</item>
+    <item name="mailboxInk">#F9EEE3</item>
+    <item name="mailboxMuted">#D3C1C7</item>
+    <item name="mailboxChip">#4A3A44</item>
+  </style>
+  <!-- Follows the phone. -->
+  <style name="Mailbox" parent="Mailbox.Light" />
+</resources>

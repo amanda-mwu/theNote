@@ -57,7 +57,7 @@ const ACCOUNT_SCREENS = [
   '(tabs)', 'letter/[id]', 'answer/[id]', 'practice', 'drafts', 'sent', 'person/[id]', 'just-for-you/[id]', 'add-person', 'personalize',
   'report', 'settings/index', 'settings/account', 'settings/devices', 'settings/appearance', 'settings/notifications',
   'settings/accessibility', 'settings/privacy', 'settings/blocked', 'settings/export', 'settings/delete', 'settings/reports',
-  'settings/email', 'settings/recovery-code',
+  'settings/email', 'settings/recovery-code', 'mailbox',
   'family/index', 'family/start', 'family/[id]/index', 'family/[id]/export', 'family/[id]/delete',
 ];
 

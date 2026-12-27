@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="mailbox">Mailbox</string>
+  <string name="mailbox_line">A little space for you.</string>
+  <string name="mailbox_small_name">Mailbox</string>
+  <string name="mailbox_small_about">A small mailbox. Its flag goes up when something unopened waits for you.</string>
+  <string name="mailbox_medium_name">Mailbox with shortcuts</string>
+  <string name="mailbox_medium_about">The mailbox, with ways to Notes, Questions and writing.</string>
+  <string name="mailbox_notes">Notes</string>
+  <string name="mailbox_questions">Questions</string>
+  <string name="mailbox_write">Write</string>
+</resources>

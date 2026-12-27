@@ -1,0 +1,22 @@
+# Theo of supabase/seed.sql signs in. One note from Mina waits for him unopened. Without clearState: that could take the widgets off the home screen.
+appId: ${APP_ID}
+name: widget-sign-in
+---
+- launchApp
+- extendedWaitUntil: { visible: "I have an account", timeout: 120000 }
+- tapOn: "I have an account"
+- tapOn: { text: "Email", index: 1 }
+# A busy Mac sometimes loses keys of the test tool, as in .maestro/ios/journeys/1-begin.yaml.
+- inputText: "theo@example.com"
+- runFlow:
+    when: { notVisible: "theo@example.com" }
+    commands:
+      - eraseText: 30
+      - inputText: "theo@example.com"
+- tapOn: "Email me a code"
+- extendedWaitUntil: { visible: "Check your email", timeout: 20000 }
+- runScript: { file: ../../.maestro/helpers/code.js, env: { EMAIL: "theo@example.com" } }
+- tapOn: "Code from the email, 8 digits"
+- inputText: ${output.code}
+- extendedWaitUntil: { visible: "Good (morning|afternoon|evening), Theo", timeout: 30000 }
+- extendedWaitUntil: { visible: "A note from Mina.*Sealed", timeout: 30000 }

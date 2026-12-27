@@ -1,6 +1,7 @@
 import type { EnvelopeId, SealId, StampId, StationeryId } from '@/domain/catalog';
 import type { LetterKind } from '@/domain/limits';
-import type { Letter } from '@/domain/types';
+import { NOTHING_UNOPENED, type Unopened } from '@/domain/mailbox';
+import type { Account, Letter } from '@/domain/types';
 
 import type { Sql, SqlValue } from './db';
 import type { OutboxStatus } from './outbox';
@@ -120,21 +121,27 @@ const withoutUnseen = (letter: LocalLetter): LocalLetter => {
   return letter;
 };
 
-/** Whether there is anything the reader did not open yet. Never how many. */
-export interface Unopened { notes: boolean; questions: boolean; answers: boolean }
+/** People whose letters are never pointed out: kept quiet, or blocked. Sorted, so that it can be part of a key. */
+export const hushedPeople = ({ connections, blocked }: Pick<Account, 'connections' | 'blocked'>): string[] =>
+  [...new Set([...connections.filter((c) => c.muted), ...blocked].map((person) => person.user_id))].sort();
 
 /**
- * Looks through the whole mailbox on this phone, whatever a list shows. Received notes and questions count while they are on their own page, so not
- * those that were put away; answers count also then, because they stay under "Answered" until they were looked at.
+ * Whether there is anything the reader did not open yet, for the dots and for the mailbox on the home screen. Looks through the whole mailbox on
+ * this phone, whatever a list shows. Received notes and questions count while they are on their own page, so not those that were put away;
+ * answers count also then, because they stay under "Answered" until they were looked at. It stops at the second letter of each kind: nobody
+ * learns how many there are.
  */
 export async function findUnopened(sql: Sql, exceptPeople: string[]): Promise<Unopened> {
-  const exists = (condition: string) => `EXISTS (SELECT 1 FROM letters_now WHERE ${condition} AND other_id NOT IN (SELECT id FROM hushed))`;
-  const received = (kind: LetterKind) => exists(`mine = 0 AND kind = '${kind}' AND opened_at IS NULL AND archived = 0`);
-  const [row] = await sql.all<Record<keyof Unopened, number>>(
-    `WITH hushed (id) AS (${ANY_OF}) SELECT ${received('note')} AS notes, ${received('question')} AS questions, ${exists(UNSEEN_ANSWER)} AS answers`,
+  const upToTwo = (condition: string) =>
+    `(SELECT count(*) FROM (SELECT 1 FROM letters_now WHERE ${condition} AND other_id NOT IN (SELECT id FROM hushed) LIMIT 2))`;
+  const received = (kind: LetterKind) => upToTwo(`mine = 0 AND kind = '${kind}' AND opened_at IS NULL AND archived = 0`);
+  const [row] = await sql.all<Record<'notes' | 'questions' | 'answers', number>>(
+    `WITH hushed (id) AS (${ANY_OF}) SELECT ${received('note')} AS notes, ${received('question')} AS questions, ${upToTwo(UNSEEN_ANSWER)} AS answers`,
     [JSON.stringify(exceptPeople)],
   );
-  return { notes: row?.notes === 1, questions: row?.questions === 1, answers: row?.answers === 1 };
+  if (!row) return NOTHING_UNOPENED;
+  const { notes, questions, answers } = row;
+  return { notes: notes > 0, questions: questions > 0, answers: answers > 0, several: notes + questions + answers > 1 };
 }
 
 export interface PersonNames { userId: string; names: string[] }

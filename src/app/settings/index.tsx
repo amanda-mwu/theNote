@@ -26,7 +26,7 @@ export default function SettingsScreen() {
       </Rows>
       <Rows>
         <ListRow
-          title="Personalize" subtitle="Paper, envelope and seal" icon="palette"
+          title="Personalize" subtitle="Paper, envelope, seal and mailbox" icon="palette"
           onPress={() => router.push(routes.personalize)}
         />
       </Rows>

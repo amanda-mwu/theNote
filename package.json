@@ -2,7 +2,7 @@
   "name": "the-note",
   "version": "0.1.0",
   "private": true,
-  "main": "expo-router/entry",
+  "main": "src/entry.ts",
   "scripts": {
     "start": "expo start",
     "android": "expo run:android",

@@ -1,0 +1,23 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'dev.thenote'
+version = '1.0.0'
+
+android {
+  namespace "expo.modules.mailboxwidget"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+    consumerProguardFiles 'consumer-rules.pro'
+  }
+  // The pictures are shared with the iPhone and with the preview in the app.
+  sourceSets.main.res.srcDirs += '../art'
+}
+
+dependencies {
+  implementation 'androidx.work:work-runtime-ktx:2.10.5'
+  implementation 'com.facebook.react:react-android'
+}

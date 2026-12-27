@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import {
-  AVATARS, ENVELOPES, PERSON_COLORS, SEALS, STATIONERY,
-  type AvatarId, type EnvelopeId, type PersonColor, type SealId, type StationeryId,
+  AVATARS, ENVELOPES, MAILBOX_COLORS, PERSON_COLORS, SEALS, STATIONERY,
+  type AvatarId, type EnvelopeId, type MailboxColorId, type PersonColor, type SealId, type StationeryId,
 } from '../../domain/catalog';
-import { AvatarArt, avatarName, EnvelopeArt, Icon, SealArt, StationerySwatch } from '../../art';
+import { AvatarArt, avatarName, EnvelopeArt, Icon, MailboxArt, SealArt, StationerySwatch } from '../../art';
 import { useTheme } from '../theme';
 import { Tap } from './Tap';
 import { Text } from './Text';
@@ -77,6 +77,16 @@ export const SealPicker = ({ value, onChange }: PickerProps<SealId>) => (
     options={SEALS.map((s) => ({ ...s, art: <SealArt id={s.id} size={56} /> }))}
   />
 );
+
+export const MailboxColorPicker = ({ value, onChange }: PickerProps<MailboxColorId>) => {
+  const { isDark } = useTheme();
+  return (
+    <Options
+      label="Mailbox color" value={value} onChange={onChange} cell={{ width: 76, height: 76 }}
+      options={MAILBOX_COLORS.map((c) => ({ ...c, art: <MailboxArt color={c.id} look={isDark ? 'dark' : 'light'} size={76} /> }))}
+    />
+  );
+};
 
 export const AvatarPicker = ({ value, onChange }: { value: AvatarId | null; onChange: (id: AvatarId) => void }) => (
   <Options

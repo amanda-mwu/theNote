@@ -10,6 +10,7 @@ import { ageSignal } from '@/data/platform/ageRange';
 import { device } from '@/data/platform/device';
 import { databaseFiles } from '@/data/platform/files';
 import { keychain } from '@/data/platform/keychain';
+import { mailbox } from '@/data/platform/mailbox';
 import { reminders } from '@/data/platform/notifications';
 import { ChunkedStore } from '@/data/secureStore';
 import { Vault } from '@/data/vault';
@@ -27,6 +28,7 @@ function create(): Runtime {
     vault: new Vault(keychain, databaseFiles, device.randomKey),
     deviceStore: keychain,
     reminders,
+    mailbox,
     version: Constants.expoConfig?.version ?? '',
     ageSignal,
     isFirstLaunch: device.isFirstLaunch,

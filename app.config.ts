@@ -122,6 +122,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       'android.permission.USE_BIOMETRIC',
       'android.permission.USE_FINGERPRINT',
       'com.google.android.gms.permission.AD_ID',
+      'android.permission.FOREGROUND_SERVICE', // of the library that wakes the app for the mailbox; that work never needs it
       // Added by libraries for push messages and install tracking. The app has neither.
       'com.google.android.c2dm.permission.RECEIVE',
       'com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE',
@@ -152,6 +153,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     './plugins/escape-closes-dialogs.js',
     './plugins/no-reply-cache.js',
     './plugins/no-memory-sampling.js',
+    './plugins/mailbox-widget.js',
     ...(pilotCa === null ? [] : [['./plugins/pilot-ca.js', { certificate: pilotCa }] as [string, { certificate: string }]]),
     ['expo-router', { root: './src/app', sitemap: false }],
     ['expo-sqlite', { useSQLCipher: true, enableFTS: false }],

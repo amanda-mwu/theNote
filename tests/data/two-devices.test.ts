@@ -50,7 +50,7 @@ describe('two phones of one person', () => {
     const letters = [makeLetter(), makeLetter({ kind: 'question' }), makeLetter({ kind: 'question', mine: true, answer, archived: true })];
     for (const letter of letters) server.put(ANA, letter);
     const [a, b] = [await phone(), await phone()];
-    const [all, none] = [{ notes: true, questions: true, answers: true }, { notes: false, questions: false, answers: false }];
+    const [all, none] = [{ notes: true, questions: true, answers: true, several: true }, { notes: false, questions: false, answers: false, several: false }];
     expect([await a.scope.unopened([]), await b.scope.unopened([])]).toEqual([all, all]);
 
     a.net.online = false;

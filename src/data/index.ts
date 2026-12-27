@@ -19,7 +19,7 @@
  *   useNotes(people), useQuestions(tab, hushed), useArchive(query, filters): `{ items, hasMore, loadMore }`
  *     useNotes: sealed ones first (`hit.top`), and `regroup` when Notes is entered again
  *   useUnopened(exceptPeople): whether a note, a question or an answer is unopened, never how many
- *   useLetter(id), useDrafts, useDraft(id), useOutbox, useReminder
+ *   useLetter(id), useDrafts, useDraft(id), useOutbox, useReminder, useMailboxColor
  *
  * Doing: `actions.*`. They reject with `AppError`; show `ERROR_TEXT[error.code]`.
  *   Works offline: setLetterState, setPreferences, setConnectionPrefs, sendLetter, sendAnswer.
@@ -32,7 +32,7 @@
 export { actions } from '@/state/actions';
 export { CaptchaGate } from '@/state/CaptchaGate';
 export {
-  personName, useAccount, useAge, useAppStart, useArchive, useDraft, useDrafts, useLetter, useNotes,
+  personName, useAccount, useAge, useAppStart, useArchive, useDraft, useDrafts, useLetter, useMailboxColor, useNotes,
   useOutbox, usePerson, usePreferences, useQuestions, useReminder, useSession, useSyncStatus, useUnopened,
   type LetterList, type GroupedList, type QuestionTab,
 } from '@/state/hooks';
@@ -41,8 +41,9 @@ export type { Enrollment } from './api';
 export { RESEND_SECONDS } from './auth';
 export { config } from './config';
 export { draftSlot, type Draft, type DraftContent } from './drafts';
-export type { LetterFilters, LocalLetter, SearchHit } from './letters';
+export { hushedPeople, type LetterFilters, type LocalLetter, type SearchHit } from './letters';
 export { keychain } from './platform/keychain';
+export { canPinMailbox, pinMailbox } from './platform/mailbox';
 export type { OutboxItem, SendResult } from './outbox';
 export { practiceAnswer, practiceLetter } from './practice';
 export { REMINDER_TEXT } from './reminders';

@@ -1,12 +1,17 @@
 #!/usr/bin/env bash
 # Puts the report of a phone run on the branch ci-results: an ordinary commit on top of the last one, never forced, never main.
-#   tools/ios/publish.sh ios|android REPORT RESULT       each has its own folder there and leaves the other's alone
+#   tools/ios/publish.sh ios|android|widget-ios REPORT RESULT       each has its own folder there and leaves the others' alone
 set -euo pipefail
 folder=$1 report=$(cd "$2" && pwd) result=$3 branch=ci-results
-case $folder in ios | android) ;; *) echo "ios or android?"; exit 2 ;; esac
+# The widget is shown in every state, in light and dark.
+case $folder in
+  ios | android) files=11 size=4000 ;;
+  widget-ios) files=80 size=15000 ;;
+  *) echo "ios, android or widget-ios?"; exit 2 ;;
+esac
 [ -s "$report/report.txt" ] || { echo "There is no report."; exit 1; }
 count=$(find "$report" -type f | wc -l)
-[ "$count" -le 11 ] && [ "$(du -sk "$report" | cut -f1)" -lt 4000 ] || { echo "The report is larger than it should be."; exit 1; }
+[ "$count" -le "$files" ] && [ "$(du -sk "$report" | cut -f1)" -lt "$size" ] || { echo "The report is larger than it should be."; exit 1; }
 if grep -rnE 'eyJ[A-Za-z0-9_-]{10}|sb_(secret|publishable)_[A-Za-z0-9]|gh[pousr]_[A-Za-z0-9]{10}|PRIVATE KEY|postgres(ql)?://[^[]' "$report" > /dev/null \
   || grep -nE '(^|[^0-9A-Za-z.])[0-9]{8}([^0-9A-Za-z.]|$)' "$report/report.txt" > /dev/null; then
   echo "The report looks as if it held a key, a token or a code. Nothing was published."; exit 1

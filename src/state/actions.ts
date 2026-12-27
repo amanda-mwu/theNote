@@ -1,12 +1,14 @@
 import type { Api, NewProfile } from '@/data/api';
 import type { EmailChange, Recovery } from '@/data/auth';
 import type { DraftContent } from '@/data/drafts';
+import { hushedPeople } from '@/data/letters';
 import type { SendAnswerInput, SendLetterInput } from '@/data/scope';
-import type { ReminderSetting } from '@/data/settings';
 import { ageBand } from '@/domain/age';
-import type { AvatarId } from '@/domain/catalog';
+import { writeSetting, type ReminderSetting } from '@/data/settings';
+import type { AvatarId, MailboxColorId } from '@/domain/catalog';
 import { AppError } from '@/domain/errors';
 import { TERMS_VERSION } from '@/domain/limits';
+import { mailboxGo } from '@/domain/mailbox';
 import { cleanEmail } from '@/domain/text';
 import type { ConnectionPrefs, LetterStatePatch, Preferences, ReportInput } from '@/domain/types';
 
@@ -228,4 +230,16 @@ export const actions = {
 
   /** `denied` means the system does not allow notifications; the setting stays as it was. */
   setReminder: (reminder: ReminderSetting) => app().setReminder(reminder),
+  /** Of the mailbox on the home screen. Only on this phone. */
+  async setMailboxColor(color: MailboxColorId): Promise<void> {
+    const scope = app().scope();
+    await writeSetting(scope.db, 'mailboxColor', color);
+    scope.changed('settings');
+  },
+  /** Where a tap on the mailbox leads now, whatever the home screen still shows. */
+  async mailboxGo() {
+    const { scope, account } = app().store.getState();
+    if (!scope || !account) throw new AppError('not_signed_in');
+    return mailboxGo(await scope.unopened(hushedPeople(account)));
+  },
 } as const;

@@ -42,7 +42,7 @@ const fileName = (userId: string, slot: Slot) => `note-${userId}${slot === 'b' ?
 const mark = (userId: string, slot: Slot) => (slot === 'b' ? `${userId}.b` : userId);
 
 /** What only this device has; the server has the rest. An account cannot open without these tables. */
-const LOCAL_ONLY = { drafts: '', outbox: '', settings: ` WHERE key = 'reminder'` };
+const LOCAL_ONLY = { drafts: '', outbox: '', settings: ` WHERE key IN ('reminder', 'mailboxColor')` };
 
 const unusable = (error: unknown) => error instanceof UnreadableDatabaseError || isDamage(error);
 

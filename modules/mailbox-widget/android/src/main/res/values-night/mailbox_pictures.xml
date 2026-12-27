@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The pictures by names that follow the phone's own look. -->
+<resources>
+  <item name="mailbox_forest_closed" type="drawable">@drawable/mailbox_forest_closed_dark</item>
+  <item name="mailbox_forest_open" type="drawable">@drawable/mailbox_forest_open_dark</item>
+  <item name="mailbox_dusty_blue_closed" type="drawable">@drawable/mailbox_dusty_blue_closed_dark</item>
+  <item name="mailbox_dusty_blue_open" type="drawable">@drawable/mailbox_dusty_blue_open_dark</item>
+  <item name="mailbox_burgundy_closed" type="drawable">@drawable/mailbox_burgundy_closed_dark</item>
+  <item name="mailbox_burgundy_open" type="drawable">@drawable/mailbox_burgundy_open_dark</item>
+  <item name="mailbox_cream_closed" type="drawable">@drawable/mailbox_cream_closed_dark</item>
+  <item name="mailbox_cream_open" type="drawable">@drawable/mailbox_cream_open_dark</item>
+  <item name="mailbox_burnt_orange_closed" type="drawable">@drawable/mailbox_burnt_orange_closed_dark</item>
+  <item name="mailbox_burnt_orange_open" type="drawable">@drawable/mailbox_burnt_orange_open_dark</item>
+  <item name="mailbox_espresso_closed" type="drawable">@drawable/mailbox_espresso_closed_dark</item>
+  <item name="mailbox_espresso_open" type="drawable">@drawable/mailbox_espresso_open_dark</item>
+  <item name="mailbox_mail_note" type="drawable">@drawable/mailbox_mail_note_dark</item>
+  <item name="mailbox_mail_notes" type="drawable">@drawable/mailbox_mail_notes_dark</item>
+  <item name="mailbox_mail_question" type="drawable">@drawable/mailbox_mail_question_dark</item>
+  <item name="mailbox_mail_questions" type="drawable">@drawable/mailbox_mail_questions_dark</item>
+  <item name="mailbox_mail_answer" type="drawable">@drawable/mailbox_mail_answer_dark</item>
+  <item name="mailbox_mail_answers" type="drawable">@drawable/mailbox_mail_answers_dark</item>
+  <item name="mailbox_mail_note_question" type="drawable">@drawable/mailbox_mail_note_question_dark</item>
+  <item name="mailbox_mail_note_answer" type="drawable">@drawable/mailbox_mail_note_answer_dark</item>
+  <item name="mailbox_mail_question_answer" type="drawable">@drawable/mailbox_mail_question_answer_dark</item>
+  <item name="mailbox_mail_everything" type="drawable">@drawable/mailbox_mail_everything_dark</item>
+</resources>

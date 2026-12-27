@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 
-import { personName, useAccount } from '@/data';
+import { hushedPeople, personName, useAccount } from '@/data';
 import type { Connection } from '@/domain/types';
 
 /** Someone whose letters are still here but who deleted their account. */
@@ -29,7 +29,7 @@ export function usePeople(): People {
     );
     const byUser = new Map(all.map((c) => [c.user_id, c]));
     const quiet = all.filter((c) => c.muted).map((c) => c.user_id).sort();
-    const hushed = [...new Set([...quiet, ...(blocked ?? []).map((b) => b.user_id)])].sort();
+    const hushed = hushedPeople({ connections: connections ?? [], blocked: blocked ?? [] });
     return { all, quiet, hushed, byUser, name: (userId) => nameOf(byUser.get(userId)) };
   }, [connections, blocked]);
 }

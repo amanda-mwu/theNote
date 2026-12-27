@@ -50,6 +50,16 @@ export const LABELS = [
 
 export const PERSON_COLORS = ['berry', 'blush', 'sage', 'lavender', 'butter', 'peach'] as const;
 
+/** The mailbox on the home screen. Kept on the phone only. */
+export const MAILBOX_COLORS = [
+  { id: 'forest', name: 'Forest green' },
+  { id: 'dusty_blue', name: 'Dusty blue' },
+  { id: 'burgundy', name: 'Burgundy' },
+  { id: 'cream', name: 'Warm cream' },
+  { id: 'burnt_orange', name: 'Burnt orange' },
+  { id: 'espresso', name: 'Espresso brown' },
+] as const;
+
 export const REPORT_REASONS = [
   { id: 'harassment', name: 'Bullying or harassment' },
   { id: 'sexual', name: 'Sexual content' },
@@ -67,6 +77,7 @@ export type StampId = (typeof STAMPS)[number];
 export type AvatarId = (typeof AVATARS)[number];
 export type LabelId = (typeof LABELS)[number]['id'];
 export type PersonColor = (typeof PERSON_COLORS)[number];
+export type MailboxColorId = (typeof MAILBOX_COLORS)[number]['id'];
 export type ReportReason = (typeof REPORT_REASONS)[number]['id'];
 
 /** Letters of Note IDs and invitation codes: no 0/O, 1/I/L or U. */

@@ -17,6 +17,8 @@ import { AppError, type ErrorCode } from '@/domain/errors';
 import { TERMS_VERSION } from '@/domain/limits';
 import type { Account, AgeBand, Child } from '@/domain/types';
 
+import { MailboxKeeper, type MailboxPort } from './mailbox';
+
 export type SessionState =
   | 'loading' | 'signedOut' | 'needsProfile' | 'childEnrolled' | 'consentRequired' | 'suspended' | 'ready';
 
@@ -58,6 +60,7 @@ export interface RuntimeDeps extends Omit<ScopeDeps, 'online'> {
   /** Secure storage that outlives accounts: the age answer and the age-signal pause. */
   deviceStore: KeyValue;
   reminders: ReminderPort;
+  mailbox: MailboxPort;
   /** Version of this app, `1.2.3`. */
   version: string;
   ageSignal: AgeSignalPort;
@@ -104,6 +107,11 @@ export class Runtime {
   private signalChecked: string | null = null;
   /** When the server last answered `my_status`. */
   private askedAt = 0;
+  private readonly mailbox: MailboxKeeper;
+  /** False while the app was only woken for `checkMail` and has no screen. */
+  private watched = false;
+  private active = false;
+  private checking: Promise<void> | null = null;
 
   constructor(private readonly deps: RuntimeDeps) {
     this.ageGate = new AgeGate(deps.deviceStore, deps.now);
@@ -114,10 +122,16 @@ export class Runtime {
       revisions: NO_CHANGES,
       age: { band: null, birthMonth: null },
     }));
+    this.mailbox = new MailboxKeeper(this.store, deps.mailbox);
   }
 
   /** Call once at launch, or again after `loading` ended in an error. */
   start(): Promise<void> {
+    this.watched = this.active = true;
+    return this.begin();
+  }
+
+  private begin(): Promise<void> {
     this.stopAuth ??= this.deps.auth.subscribe((user) => {
       if (user) void this.signedIn(user);
       else if (this.user) void this.leave();
@@ -137,6 +151,7 @@ export class Runtime {
   }
 
   stop() {
+    this.watched = this.active = false;
     this.stopAuth?.();
     this.stopAuth = null;
   }
@@ -182,8 +197,12 @@ export class Runtime {
       await this.deps.vault.wipeAllExcept(user.id);
     }
     const epoch = this.epoch;
+    const loading = this.store.getState().session.state === 'loading';
+    const stored = loading && !this.open && (await this.deps.vault.has(user.id));
+    // Without data of this person here, the mailbox on the home screen can only show somebody else's.
+    if (loading && !this.open && !stored) this.mailbox.clear();
     // With data on the device the app opens at once, also without a connection.
-    if (this.store.getState().session.state === 'loading' && !this.open && (await this.deps.vault.has(user.id))) {
+    if (stored) {
       const scope = await this.openScope(user);
       const state = await readSetting(scope.db, 'state');
       const minVersion = await readSetting(scope.db, 'minVersion');
@@ -386,7 +405,8 @@ export class Runtime {
     if (epoch !== this.epoch) return;
     await this.reveal(scope, epoch);
     if (wasPaused) await this.restoreReminder(scope);
-    if (this.signalChecked !== user.id) {
+    // The store may ask the person something, so somebody has to be there.
+    if (this.watched && this.signalChecked !== user.id) {
       this.signalChecked = user.id;
       void this.checkAgeSignal(user, epoch); // may wait for the person, so not inside the lane
     }
@@ -422,6 +442,7 @@ export class Runtime {
 
   /** Foreground or background. Text typed a moment ago is saved before the app may be stopped. */
   setActive(active: boolean) {
+    this.active = active;
     this.deps.auth.setActive(active);
     if (active) void this.wake();
     else void this.open?.autosave.flush().catch(ignoreClosed);
@@ -434,6 +455,30 @@ export class Runtime {
     const due = Math.abs(this.deps.now() - this.askedAt) >= ASK_AGAIN_MS;
     if (!scope || session.updateNeeded || (due && online)) await this.refresh();
     await this.store.getState().scope?.resume();
+  }
+
+  /**
+   * One ordinary sync while nobody looks, so that the mailbox on the home screen can change by itself. Android calls it a few times a day while
+   * there is a widget (`src/entry.ts`), also when the app was closed. Without a connection nothing changes.
+   */
+  checkMail(): Promise<void> {
+    return (this.checking ??= this.check().finally(() => {
+      this.checking = null;
+    }));
+  }
+
+  private async check(): Promise<void> {
+    if (this.stopAuth) await this.wake();
+    else {
+      // A screen that is gone may have left an old word about the connection. Android starts this only with one.
+      this.store.setState({ online: true });
+      await this.begin();
+      await this.store.getState().scope?.sync();
+      await this.inLane(async () => undefined); // What the server says about the account comes in meanwhile.
+    }
+    await this.mailbox.settled();
+    // Nobody looks: nothing has to keep the session fresh until the next time.
+    if (!this.active) this.deps.auth.setActive(false);
   }
 
   // ---- For actions ----

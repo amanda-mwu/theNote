@@ -5,6 +5,7 @@ import { EnvelopeArt } from '@/art';
 import { ENVELOPES, SEALS, STATIONERY } from '@/domain/catalog';
 import { stampFor } from '@/domain/stamps';
 import type { Preferences } from '@/domain/types';
+import { HomeScreenMailbox } from '@/features/settings/HomeScreenMailbox';
 import { Page, Problem, Section, WaitingPage } from '@/features/settings/parts';
 import { useTask } from '@/features/settings/useTask';
 import { EnvelopePicker, LetterPaper, SealPicker, StationeryPicker, Text } from '@/ui/components';
@@ -57,6 +58,7 @@ export default function PersonalizeScreen() {
       <Section title="Seal">
         <SealPicker value={seal} onChange={(id) => set({ seal: id })} />
       </Section>
+      <HomeScreenMailbox />
     </Page>
   );
 }

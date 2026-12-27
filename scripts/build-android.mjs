@@ -24,6 +24,7 @@ const env = {
   FRESH: process.env.FRESH ?? '0',
   TASK: process.env.TASK ?? 'assembleRelease',
   ABIS: process.env.ABIS ?? 'arm64-v8a,x86_64',
+  WORKERS: process.env.WORKERS ?? '4',
 };
 const docker = (...args) => {
   const { status } = spawnSync('docker', args, { stdio: 'inherit' });
