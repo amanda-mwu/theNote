@@ -27,6 +27,18 @@ final class HomeTests: XCTestCase {
     let screen = home.frame
     let text = "{\"screen\":[\(screen.width),\(screen.height)],\"small\":[\(list(small))],\"medium\":[\(list(medium))]}\n"
     try Data(text.utf8).write(to: out.appendingPathComponent("frames.json"))
+    // What lies below them is only on this page: home.sh knows the page by it.
+    let below = max(small.maxY, medium.maxY) + 30
+    let rest = list(CGRect(x: 20, y: below, width: screen.width - 40, height: 170))
+    try Data("{\"screen\":[\(screen.width),\(screen.height)],\"small\":[\(rest)],\"medium\":[\(rest)]}\n".utf8).write(to: out.appendingPathComponent("page.json"))
+  }
+
+  /// When an app ends, iOS shows the page with its icon. The mailboxes are on the first one.
+  func testHome() throws {
+    goHome()
+    let widgets = placed()
+    guard widgets.count == 2 else { throw stop("the mailboxes are not on this page: \(widgets)") }
+    picture("page")
   }
 
   /// A screen reader hears the state of the mailbox, and the names of the shortcuts.

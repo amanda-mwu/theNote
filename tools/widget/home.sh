@@ -51,13 +51,17 @@ order() {
 }
 
 # photograph NAME: waits until the widgets are drawn anew and keep still. Two states that look the same mean that iOS kept the old drawing.
+# A picture counts only if it shows the page of the widgets: what lies below them has to be there, too.
 photograph() {
-  local now="$home/now" last="$home/last.bmp" before="$home/before.bmp"
-  rm -f "$last"
+  local now="$home/now" last="$home/last.bmp" before="$home/before.bmp" page="$home/page"
+  rm -f "$last" "$page.png" "$page.bmp"
+  ui testHome > "$out/logs/page-of-$1.txt" 2>&1 && sips -s format bmp "$page.png" --out "$page.bmp" > /dev/null \
+    || { echo "$1: the page of the widgets was not reached"; grep STOPPED "$out/logs/page-of-$1.txt"; missed=$((missed + 1)); return 1; }
   for _ in $(seq 1 "${TRIES:-15}"); do
     sleep 1
     xcrun simctl io "$udid" screenshot "$now.png" > /dev/null 2>&1 || continue
     sips -s format bmp "$now.png" --out "$now.bmp" > /dev/null || continue
+    node "$root/tools/widget/same.mjs" "$page.bmp" "$now.bmp" "$home/page.json" > /dev/null || { echo 'another page'; continue; }
     if [ -f "$last" ] && node "$root/tools/widget/same.mjs" "$last" "$now.bmp" "$home/frames.json" > /dev/null; then
       if [ ! -f "$before" ]; then cp "$now.bmp" "$before"; jpeg "$now.png" "$1"; return 0; fi
       node "$root/tools/widget/same.mjs" "$before" "$now.bmp" "$home/frames.json"
