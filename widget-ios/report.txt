@@ -1,17 +1,19 @@
 == Run
-commit d5f88db50f, run 52051162821, 2026-12-27T04:21:15.439Z
+commit dc810bf916, run 52056908828, 2026-12-27T05:17:20.774Z
 
 == Steps (seconds)
-stand-in	passed	315
-drawn	passed	13
-added	passed	175
-states-light	FAILED	139
-states-dark	FAILED	149
-spoken	passed	29
-nobody-signed-in	FAILED	53
-simulator-ready	passed	47
-signed-in	FAILED	129
-tinted	passed	116
+stand-in	passed	27
+drawn	passed	22
+added	passed	214
+states-light	passed	652
+states-dark	passed	596
+spoken	passed	37
+nobody-signed-in	passed	85
+simulator-ready	passed	30
+signed-in	passed	131
+tapped	passed	71
+signed-out-again	passed	123
+tinted	passed	113
 
 == Versions
 ProductName:		macOS
@@ -21,114 +23,14 @@ Xcode 26.6
 Build version 17F113
 v24.24.0
 The widget needs iOS 16.4, the app iOS 16.4
- 51M	TheNotePreview.app
+ 50M	TheNotePreview.app
 1.5M	MailboxExtension.appex
 iPhone 17 Pro iOS-26-4
-The simulator started in 312 s
+The simulator started in 295 s
 
 == Journeys
-passed  widget-sign-in  52.915
-
-== Last lines of states-light
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-light-question: the widgets did not change
-shown; on the home screen: systemMedium systemSmall
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-light-questions: the widgets did not change
-Not one after the other: the rest is left out.
-
-== Last lines of states-dark
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-dark-question: the widgets did not change
-shown; on the home screen: systemMedium systemSmall
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-dark-questions: the widgets did not change
-Not one after the other: the rest is left out.
-
-== Last lines of nobody-signed-in
-(node:90738) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/runner/work/theNote/theNote/src/domain/mailbox.ts is not specified and it doesn't parse as CommonJS.
-Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
-To eliminate this warning, add "type": "module" to /Users/runner/work/theNote/theNote/package.json.
-(Use `node --trace-warnings ...` to show where the warning was created)
-shown; on the home screen: systemMedium systemSmall
-dev.thenote.app.preview: 91143
-The record is gone.
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-app-2-nobody-signed-in: the widgets did not change
-
-== Last lines of signed-in
-Waiting for flows to complete...
-[Passed] widget-sign-in (53s)
-
-1/1 Flow Passed in 53s
-
-{"v":1,"mail":"note","color":"forest","look":"system","line":"Something’s waiting for you.","label":"Mailbox, unopened note inside"}
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-0.000 % changed
-app-3-unopened-note: the widgets did not change
+passed  widget-sign-in  63.553
+passed  widget-sign-out  33.413
 
 == backend
 backend: database
@@ -139,7 +41,7 @@ backend: letter service
 backend: ready: postgres (PostgreSQL) 17.12 (Homebrew), PostgREST 16.1, sign-in service 2.195.0, mailbox 1.30.2
 
 == build-errors
-(node:1623) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/runner/work/theNote/theNote/src/domain/mailbox.ts is not specified and it doesn't parse as CommonJS.
+(node:1531) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/runner/work/theNote/theNote/src/domain/mailbox.ts is not specified and it doesn't parse as CommonJS.
 Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
 To eliminate this warning, add "type": "module" to /Users/runner/work/theNote/theNote/package.json.
 (Use `node --trace-warnings ...` to show where the warning was created)
@@ -147,6 +49,6 @@ To eliminate this warning, add "type": "module" to /Users/runner/work/theNote/th
 
 == Names on the screen "widgets-known-to-ios", in order
    1 cleared; on the home screen: 
-   1 cleared; on the home screen: systemMedium systemSmall
-  12 shown; on the home screen: systemMedium systemSmall
+   3 cleared; on the home screen: systemMedium systemSmall
+  36 shown; on the home screen: systemMedium systemSmall
 
