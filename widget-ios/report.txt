@@ -1,10 +1,17 @@
 == Run
-commit 94fd6f69d1, run 52035239070, 2026-12-27T01:46:30.707Z
+commit d5f88db50f, run 52051162821, 2026-12-27T04:21:15.439Z
 
 == Steps (seconds)
-stand-in	passed	511
-drawn	passed	29
-added	FAILED	184
+stand-in	passed	315
+drawn	passed	13
+added	passed	175
+states-light	FAILED	139
+states-dark	FAILED	149
+spoken	passed	29
+nobody-signed-in	FAILED	53
+simulator-ready	passed	47
+signed-in	FAILED	129
+tinted	passed	116
 
 == Versions
 ProductName:		macOS
@@ -17,34 +24,111 @@ The widget needs iOS 16.4, the app iOS 16.4
  51M	TheNotePreview.app
 1.5M	MailboxExtension.appex
 iPhone 17 Pro iOS-26-4
-The simulator started in 425 s
+The simulator started in 312 s
 
-== Last lines of added
-STOPPED: not both widgets are on the home screen: [(24.333333333333314, 88.00000000000001, 168.33333333333334, 191.00000000000006), (209.66666666666663, 88.00000000000001, 168.33333333333337, 191.00000000000006)]
-    t =    94.72s Requesting snapshot of accessibility hierarchy for app with pid 40343
-    t =    95.70s Requesting snapshot of accessibility hierarchy for app with pid 40343
-/Users/runner/work/theNote/theNote/tools/widget/HomeTests.swift:25: error: -[HomeTests.HomeTests testAdd] : failed: caught error: "Stopped()"
-    t =    97.29s Tear Down
-Test Case '-[HomeTests.HomeTests testAdd]' failed (97.988 seconds).
-Test Suite 'HomeTests' failed at 2026-12-27 01:45:53.286.
-	 Executed 1 test, with 1 failure (1 unexpected) in 97.988 (97.997) seconds
-Test Suite 'HomeTests.xctest' failed at 2026-12-27 01:45:53.287.
-	 Executed 1 test, with 1 failure (1 unexpected) in 97.988 (97.998) seconds
-Test Suite 'Selected tests' failed at 2026-12-27 01:45:53.287.
-	 Executed 1 test, with 1 failure (1 unexpected) in 97.988 (97.999) seconds
-2026-12-27 01:46:26.172 xcodebuild[81426:217353] [MT] IDETestOperationsObserverDebug: 149.306 elapsed -- Testing started completed.
-2026-12-27 01:46:26.173 xcodebuild[81426:217353] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
-2026-12-27 01:46:26.173 xcodebuild[81426:217353] [MT] IDETestOperationsObserverDebug: 149.306 sec, +149.306 sec -- end
+== Journeys
+passed  widget-sign-in  52.915
 
-Test session results, code coverage, and logs:
-	/Users/runner/Library/Developer/Xcode/DerivedData/Home-eunqyyuajigmwfdpxsbujkqkxlpk/Logs/Test/Test-Home-2026.12.27_01-43-48-+0000.xcresult
+== Last lines of states-light
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+light-question: the widgets did not change
+shown; on the home screen: systemMedium systemSmall
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+light-questions: the widgets did not change
+Not one after the other: the rest is left out.
 
-Failing tests:
-	HomeTests.testAdd()
+== Last lines of states-dark
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+dark-question: the widgets did not change
+shown; on the home screen: systemMedium systemSmall
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+dark-questions: the widgets did not change
+Not one after the other: the rest is left out.
 
-** TEST EXECUTE FAILED **
+== Last lines of nobody-signed-in
+(node:90738) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/runner/work/theNote/theNote/src/domain/mailbox.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /Users/runner/work/theNote/theNote/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+shown; on the home screen: systemMedium systemSmall
+dev.thenote.app.preview: 91143
+The record is gone.
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+app-2-nobody-signed-in: the widgets did not change
 
-Testing started
+== Last lines of signed-in
+Waiting for flows to complete...
+[Passed] widget-sign-in (53s)
+
+1/1 Flow Passed in 53s
+
+{"v":1,"mail":"note","color":"forest","look":"system","line":"Something’s waiting for you.","label":"Mailbox, unopened note inside"}
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+0.000 % changed
+app-3-unopened-note: the widgets did not change
 
 == backend
 backend: database
@@ -55,107 +139,14 @@ backend: letter service
 backend: ready: postgres (PostgreSQL) 17.12 (Homebrew), PostgREST 16.1, sign-in service 2.195.0, mailbox 1.30.2
 
 == build-errors
-(node:1656) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/runner/work/theNote/theNote/src/domain/mailbox.ts is not specified and it doesn't parse as CommonJS.
+(node:1623) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/runner/work/theNote/theNote/src/domain/mailbox.ts is not specified and it doesn't parse as CommonJS.
 Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
 To eliminate this warning, add "type": "module" to /Users/runner/work/theNote/theNote/package.json.
 (Use `node --trace-warnings ...` to show where the warning was created)
 198 records, 0 problems
 
-== Names on the screen "stopped-testAdd", in order
-label: ' '
-identifier: 'Home screen icons'
-identifier: 'The Note (Preview)'
-label: 'The Note (Preview)'
-label: 'Mailbox'
-label: 'The Note (Preview)'
-label: 'Horizontal scroll bar, 1 page'
-identifier: 'label-view'
-identifier: 'The Note (Preview)'
-label: 'The Note (Preview)'
-label: 'Mailbox'
-label: 'The Note (Preview)'
-label: 'Horizontal scroll bar, 1 page'
-identifier: 'label-view'
-identifier: 'Maps'
-label: 'Maps'
-identifier: 'NearbyWidgetMapImage'
-label: 'Map'
-label: 'Maps'
-label: 'Horizontal scroll bar, 1 page'
-identifier: 'label-view'
-identifier: 'Calendar'
-label: 'Calendar'
-identifier: 'widget-stack:<Calendar,News,Photos>'
-label: 'Calendar'
-identifier: 'iconic-date-header-view'
-label: 'SUNDAY, DECEMBER 27'
-label: 'SUNDAY'
-label: '27'
-label: 'No Events Today'
-label: 'Calendar'
-label: 'Horizontal scroll bar, 1 page'
-identifier: 'label-view'
-identifier: 'Calendar'
-label: 'Calendar'
-identifier: 'label-view'
-identifier: 'Photos'
-label: 'Photos'
-identifier: 'label-view'
-identifier: 'Reminders'
-label: 'Reminders'
-identifier: 'label-view'
-identifier: 'News'
-label: 'News'
-identifier: 'label-view'
-identifier: 'Maps'
-label: 'Maps'
-identifier: 'label-view'
-identifier: 'Health'
-label: 'Health'
-identifier: 'label-view'
-identifier: 'Wallet'
-label: 'Wallet'
-identifier: 'label-view'
-identifier: 'Settings'
-label: 'Settings'
-identifier: 'label-view'
-identifier: 'Fitness'
-label: 'Fitness'
-identifier: 'Watch'
-label: 'Watch'
-identifier: 'Contacts'
-label: 'Contacts'
-identifier: 'Files'
-label: 'Files'
-identifier: 'Preview'
-label: 'Preview'
-identifier: 'Utilities'
-label: 'Utilities folder'
-identifier: 'Shortcuts'
-label: 'Shortcuts'
-identifier: 'Passwords'
-label: 'Passwords'
-identifier: 'The Note (Preview)'
-label: 'The Note (Preview)'
-identifier: 'HomeTests-Runner'
-label: 'HomeTests-Runner'
-identifier: 'spotlight-pill'
-label: 'Search'
-identifier: 'Page control'
-identifier: 'spotlight-pill'
-identifier: 'magnifyingglass'
-label: 'Search'
-label: 'Dock'
-identifier: 'Safari'
-label: 'Safari'
-identifier: 'Messages'
-label: 'Messages'
-label: '1:45 AM'
-label: 'Cellular'
-identifier: '3 of 3 Wi-Fi bars'
-label: '100% battery power'
-label: ' '
-
 == Names on the screen "widgets-known-to-ios", in order
-   1 cleared; on the home screen:
+   1 cleared; on the home screen: 
+   1 cleared; on the home screen: systemMedium systemSmall
+  12 shown; on the home screen: systemMedium systemSmall
 
