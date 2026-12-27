@@ -30,12 +30,16 @@ const Guarded = () => {
 const Form = () => {
   const [text, setText] = useState('');
   const [code, setCode] = useState('');
+  const [name, setName] = useState('Mina');
+  const [saved, setSaved] = useState('Mina');
   return (
     <>
       <Text testID="page">form</Text>
       <TextField label="Address" value={text} onChangeText={setText} />
       <TextField label="Search" icon="search" value={text} onChangeText={setText} />
       <CodeInput label="Code" value={code} onChange={setCode} />
+      <TextField label="Name" value={name} saved={saved} onChangeText={setName} />
+      <Text onPress={() => setSaved(name)}>Save</Text>
     </>
   );
 };
@@ -118,6 +122,16 @@ describe('a page with a form', () => {
     await tap('/mailbox?go=notes');
     expect(now()).toBe('notes #1');
   });
+  it('makes way once what was typed is saved', async () => {
+    await start('/form');
+    await act(async () => fireEvent.changeText(screen.getByLabelText('Name'), 'Mina B'));
+    await tap('/mailbox?go=notes');
+    expect(now()).toBe('form');
+    await act(async () => fireEvent.press(screen.getByText('Save')));
+    await tap('/mailbox?go=notes');
+    expect(now()).toMatch(/^notes #/);
+  });
+
   it('untouched, or with a search only, makes way', async () => {
     await start('/');
     for (const search of [false, true]) {

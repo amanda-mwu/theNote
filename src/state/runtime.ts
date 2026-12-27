@@ -126,9 +126,12 @@ export class Runtime {
   }
 
   /** Call once at launch, or again after `loading` ended in an error. */
-  start(): Promise<void> {
+  async start(): Promise<void> {
+    // Android may keep the app after it was woken for the mailbox. What came since then is fetched as after any return to the app.
+    const kept = this.watched ? null : this.open;
     this.watched = this.active = true;
-    return this.begin();
+    await this.begin();
+    if (kept && kept === this.open) void kept.resume().catch(ignoreClosed);
   }
 
   private begin(): Promise<void> {
@@ -453,7 +456,7 @@ export class Runtime {
     if (session.state === 'signedOut') return;
     // Also when the clock was set back.
     const due = Math.abs(this.deps.now() - this.askedAt) >= ASK_AGAIN_MS;
-    if (!scope || session.updateNeeded || (due && online)) await this.refresh();
+    if (!scope || session.updateNeeded || (due && online)) await (this.user ? this.refresh() : this.begin()); // Not `start`: perhaps nobody is there.
     await this.store.getState().scope?.resume();
   }
 

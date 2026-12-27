@@ -49,7 +49,7 @@ const RED = '#B9432F';
 const HONEY = '#EDBB55';
 const BODIES = {
   forest: { paint: '#5C7F5E', flag: RED },
-  dusty_blue: { paint: '#7E9FB0', flag: RED },
+  dusty_blue: { paint: '#7E9FB0', evening: '#7395B8', flag: RED },
   burgundy: { paint: '#8E3B4A', flag: HONEY },
   cream: { paint: '#EBDAB8', flag: RED },
   burnt_orange: { paint: '#C56F3F', flag: HONEY },
@@ -111,7 +111,10 @@ const OPENING = arch(FRONT, 17);
 
 function box(kind, theme, open) {
   const lit = lightOf[theme];
-  const { paint, flag } = BODIES[kind];
+  // Warm light takes the blue out of the blue one and dims the red flag; in the dark both start from a clearer color.
+  const dark = theme === 'dark';
+  const paint = (dark && BODIES[kind].evening) || BODIES[kind].paint;
+  const flag = dark && BODIES[kind].flag === RED ? '#D9583F' : BODIES[kind].flag;
   const c = {
     base: lit(paint), pale: lit(mix(paint, '#FFF3DC', 0.3)), light: lit(mix(paint, '#FFF3DC', 0.5)),
     deep: lit(mix(paint, '#2E1B1E', 0.3)), line: lit(mix(paint, '#2E1B1E', 0.55)), hollow: lit(mix(paint, '#23151A', 0.8)),
@@ -223,7 +226,7 @@ function box(kind, theme, open) {
 
   // A thread of lamplight keeps dark paint off a dark card.
   const glow = theme === 'dark'
-    ? `<path d="M61 440V250A140 146 0 0 1 200 104L446 94A126 132 0 0 1 560 175" fill="none" stroke="#FFCF8A" stroke-width="3.4" opacity=".6" stroke-linecap="round"/>` : '';
+    ? `<path d="M61 440V250A140 146 0 0 1 200 104L446 94A126 132 0 0 1 572 226V414" fill="none" stroke="#FFCF8A" stroke-width="3.4" opacity=".6" stroke-linecap="round"/>` : '';
   return svg(ground + post + side + (open ? opened : closed) + flagArt + front + glow);
 }
 

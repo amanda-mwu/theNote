@@ -111,7 +111,7 @@ writeFileSync(join(out, 'index.html'), `<!doctype html>
   figcaption, p { color: var(--quiet) } figcaption { margin-top: 8px }
 </style>
 <h1>The Note, screen by screen</h1>
-<p>Taken on a virtual Android phone, light and dark. The recovery code belongs to nobody. All people and letters are made up. Select a picture to see it larger.</p>
+<p>Taken on a virtual Android phone, light and dark. The recovery code belongs to nobody. All people and letters are made up. Select a picture to see it larger. <a href="widget.html">The mailbox on the home screen</a></p>
 <nav aria-label="Sections">${SECTIONS.map(([title]) => `<a href="#${slug(title)}">${text(title)}</a>`).join('')}</nav>
 ${SECTIONS.map(([title, screens]) => `<h2 id="${slug(title)}">${text(title)}</h2>
 <div class="screens">

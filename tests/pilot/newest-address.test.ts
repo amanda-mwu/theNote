@@ -18,7 +18,7 @@ it('the newest address counts, and a page that is only brought back has none; in
   const [one, other] = [await run('private-recents', await run('newest-address', template())), await run('newest-address', await run('private-recents', template()))];
   for (const done of [one, other]) {
     expect(done).toMatch(/override fun onNewIntent\(intent: android\.content\.Intent\) \{\s+setIntent\(intent\)\s+super\.onNewIntent\(intent\)/);
-    expect(done).toMatch(/override fun onCreate\(savedInstanceState: Bundle\?\) \{[\s\S]+if \(savedInstanceState != null\) setIntent\([^\n]+ACTION_MAIN\)\)\s+super\.onCreate\(null\)\s+cover\.begin\(\)/);
+    expect(done).toMatch(/override fun onCreate\(savedInstanceState: Bundle\?\) \{[\s\S]+FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0\s+if \(savedInstanceState != null \|\| fromRecents\) setIntent\([^\n]+ACTION_MAIN\)\)\s+super\.onCreate\(null\)\s+cover\.begin\(\)/);
   }
 });
 

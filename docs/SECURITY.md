@@ -50,6 +50,8 @@ unlocked phone, a store reviewer, a moderator, the operator. The app itself is n
 | Phone database: SQLCipher or no start; key for this device only; key deleted before the file | Read; encrypted file and complete wipe tested on a virtual phone |
 | Browser stand-ins are not in the Android and iOS bundles and throw outside a browser | Bundles tested, throw read |
 | An invitation link never sends anything by itself; the app reads no session from links | Read |
+| The record for the mailbox on the home screen lies outside the encrypted database: fixed words only, no number, name, text, id or key, in no backup, deleted first when somebody signs out | App tests; on a virtual Android phone the record was gone after signing out |
+| `thenote://mailbox` can be opened by any app: it only turns to a page, opens no letter and closes no page with unsaved words. On Android no other app can speak to the widget or change where its taps lead | App tests; the second part read |
 
 ## Secrets
 - The app contains only public values. `app.config.ts` refuses a production build with a key that is not publishable or a local address.
@@ -156,6 +158,7 @@ Reviewed one by one on 2026-12-23, together with the "Accepted" list in [KNOWN_L
 | Old pilot backups stay when the pilot is not started any more, or after `erase`: a new server does not recognise the old one's | Low | Nothing runs while the pilot is off, and `erase` must not take the last copy | Partly | None, pilot only. On the paid plan the host's backups expire by themselves; our own of a hosted server must be removed after 7 days | When the pilot ends, delete its folder in `backups/` by hand |
 | Changing the address needs both mailboxes | Low | Otherwise a stolen session could take the account | No | Whoever lost the old mailbox needs a recovery code made at least 7 days before, or loses the account | Accept. Support gives no account back by hand (DECISIONS 37) |
 | Only the app, not the server, stops a version that is too old | Low | It protects against faults, not attackers; the server checks every call anyway | Yes | A changed app can ignore it and gains nothing | Accept. Blocking, reporting, leaving and taking one's data work in an old version too |
+| The mailbox on the home screen shows that a note, question or answer is unopened, and its record is not encrypted | Low | The home screen has to draw it while the app is closed, and showing it is its purpose | No | Whoever sees the unlocked phone learns that much, never from whom or what. The writer learns nothing | Accept. Each person puts it up themselves; the app says beside it what others can see |
 
 Two entries of that list, no push notifications and English only, are not about security.
 

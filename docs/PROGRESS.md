@@ -10,6 +10,9 @@ the two people of the pilot say. The limits in [KNOWN_LIMITATIONS.md](KNOWN_LIMI
 has used it. The owner's last corrections are in the code: notes and questions apart, an Archive that opens on what was put away, stamps that come by themselves instead of being
 collected, a cover for the app switcher, phone runs at GitHub that start only on purpose while the repository is private.
 **2026-12-25:** the owner's first changes from the pilot are built on top of it, see "From the pilot" below and [QA_RESULTS.md](QA_RESULTS.md).
+**2026-12-26:** a mailbox for the home screen, Android and iPhone, is built on the branch `feature/home-screen-widget`. **Not merged**, and not in the app of the pilot. How it works: [WIDGET.md](WIDGET.md).
+Tried on virtual phones with Android 16 and, briefly, 7 ([QA_RESULTS.md](QA_RESULTS.md#the-mailbox-on-the-home-screen-2026-12-26)). Open before merging: the journey in the iPhone simulator.
+Open afterwards: real phones, the Android versions between, the battery over days.
 **Nothing of the version of 2026-12-24 waits for a test at GitHub.** Not run: real phones, Android 12, and what [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) names.
 **Next action:** the owner turns the repository private ([RELEASE.md](RELEASE.md#before-the-repository-turns-private-again)) and starts the pilot on real phones ([PILOT.md](PILOT.md)). Results of every check, and on which version, are in [QA_RESULTS.md](QA_RESULTS.md).
 

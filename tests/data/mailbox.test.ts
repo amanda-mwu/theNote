@@ -3,6 +3,8 @@ import { writeSetting } from '@/data/settings';
 import { MAILBOX_COLORS } from '@/domain/catalog';
 import { mailboxGo, mailboxLabel, mailboxRecord, mailOf, type Mail, type Unopened } from '@/domain/mailbox';
 import type { Letter } from '@/domain/types';
+import { actions } from '@/state/actions';
+import { setAppForTests } from '@/state/app';
 
 import { ANA, BEN, CAM, FakeServer, makeLetter, makeRuntime, tick, until, uuid } from './helpers';
 
@@ -156,6 +158,17 @@ it('a tap leads to the page where the unopened one is', () => {
   expect(mailOf({ notes: false, questions: false, answers: false, several: true })).toBe('empty');
 });
 
+it('nor does a tap lead to a letter from somebody who is quiet', async () => {
+  const t = await opened([note(), answer({ other_id: CAM })]);
+  setAppForTests(t.runtime);
+  expect(await actions.mailboxGo()).toBe('notes');
+  t.server.mailboxes.get(ANA)!.account.connections[0]!.muted = true;
+  await t.state().scope!.sync({ fresh: true });
+  await until(() => t.mailbox.mail === 'answer', 'Ben to be quiet');
+  expect(await actions.mailboxGo()).toBe('answered');
+  setAppForTests(null);
+});
+
 describe('nothing of an account stays', () => {
   it('signing out clears it before anything slow happens', async () => {
     const t = await opened([note()]);
@@ -283,9 +296,90 @@ describe('nothing of an account stays', () => {
     await t.runtime.leave();
     expect(t.state().session.state).toBe('signedOut');
   });
+
+  it('a home screen that took the record but failed afterwards is told again, also when all is as before', async () => {
+    const t = await opened([]);
+    const show = t.mailbox.show;
+    t.mailbox.show = (...args) => {
+      show(...args);
+      throw new Error('stored, not drawn');
+    };
+    const letter = note();
+    t.server.put(ANA, letter);
+    await t.state().scope!.sync({ fresh: true });
+    await until(() => t.mailbox.mail === 'note', 'the record');
+    t.mailbox.show = show;
+    t.server.put(ANA, { ...letter, opened_at: '2026-12-02T10:00:00Z' });
+    await t.state().scope!.sync({ fresh: true });
+    await until(() => t.mailbox.mail === 'empty', 'the closed mailbox');
+  });
 });
 
 describe('looking for new letters while the app is closed', () => {
+  it('whoever opens the app after a look gets what came since', async () => {
+    const t = await opened([]);
+    const closed = t.restart();
+    await closed.checkMail();
+    t.server.put(ANA, note());
+    await closed.start();
+    await until(() => t.mailbox.mail === 'note', 'the new letter');
+  });
+
+  it('a look after one that could not read the account still knows that nobody is there', async () => {
+    const t = await opened([note()]);
+    const closed = t.restart();
+    t.signal.applies = true;
+    const [reads, current] = [t.signal.reads, t.auth.current];
+    t.auth.current = async () => Promise.reject(new Error('secure storage'));
+    await closed.checkMail();
+    t.auth.current = current;
+    const active: boolean[] = [];
+    t.auth.setActive = ((on: boolean) => void active.push(on)) as never;
+    await closed.checkMail();
+    await tick(20);
+    expect(closed.store.getState().session.state).toBe('ready');
+    expect(t.signal.reads).toBe(reads);
+    expect(active).toEqual([false]);
+  });
+
+  it('ends only when the mailbox is drawn and the server has said what it thinks of the account', async () => {
+    const t = await opened([]);
+    t.server.put(ANA, question());
+    const closed = t.restart();
+    let slowed = false;
+    closed.store.subscribe(({ scope }) => {
+      if (!scope || slowed) return;
+      slowed = true;
+      const unopened = scope.unopened.bind(scope);
+      scope.unopened = async (hushed) => {
+        await tick(60);
+        return unopened(hushed);
+      };
+    });
+    const answer = t.server.hold('my_status');
+    let done = false;
+    const checking = closed.checkMail().then(() => (done = true));
+    await tick(300);
+    expect(slowed).toBe(true);
+    expect(done).toBe(false);
+    answer();
+    await checking;
+    expect(t.mailbox.mail).toBe('question');
+
+    t.server.put(ANA, note());
+    await closed.checkMail();
+    expect(t.mailbox.mail).toBe('note_question');
+  });
+
+  it('what a closed screen last heard about the connection does not count', async () => {
+    const t = await opened([]);
+    t.runtime.setOnline(false);
+    t.runtime.stop();
+    t.server.put(ANA, note());
+    await t.runtime.checkMail();
+    expect(t.mailbox.mail).toBe('note');
+  });
+
   it('shows what came, with one sync, and no question about the age', async () => {
     const t = await opened([]);
     t.server.put(ANA, question());

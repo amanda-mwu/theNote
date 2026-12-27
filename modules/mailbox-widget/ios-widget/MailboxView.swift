@@ -39,11 +39,11 @@ struct MailboxView: View {
 
   private func row(_ card: CGSize) -> some View {
     let side = min(card.height - 8, card.width * 0.42)
-    let column = max(0, card.width - 4 - side - 10 - 14)
-    return HStack(spacing: 10) {
+    let column = max(0, card.width - 10 - side - 4 - 14)
+    return HStack(spacing: 4) {
       picture(side)
       Group {
-        if text.isAccessibilitySize {
+        if text.isAccessibilitySize || (large && column < 160) {
           VStack(spacing: 4) {
             ForEach(MailboxShortcut.reading) { shortcut($0, width: column, icon: false, word: true).frame(maxHeight: .infinity) }
           }
@@ -64,7 +64,7 @@ struct MailboxView: View {
       // Larger letters would not fit into the card on any phone.
       .dynamicTypeSize(...DynamicTypeSize.accessibility3)
     }
-    .padding(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 14))
+    .padding(EdgeInsets(top: 0, leading: 10, bottom: 0, trailing: 14))
     .frame(width: card.width, height: card.height)
   }
 
@@ -83,7 +83,8 @@ struct MailboxView: View {
   private var tall: CGFloat { large ? 48 : 56 }
 
   private func shortcuts(_ column: CGFloat) -> some View {
-    let all = large || column < 160 ? MailboxShortcut.reading : MailboxShortcut.all
+    // From this size on three words do not fit beside each other.
+    let all = text >= .xxLarge || column < 160 ? MailboxShortcut.reading : MailboxShortcut.all
     let share = (column - 4 * CGFloat(all.count - 1)) / all.reduce(0) { $0 + $1.share }
     return HStack(spacing: 4) {
       ForEach(all) { shortcut($0, width: $0.share * share, icon: !large, word: large || column >= 120).frame(height: tall) }

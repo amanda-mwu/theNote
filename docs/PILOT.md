@@ -48,12 +48,21 @@ refuses the page from any other port, and the app would then say that you are of
 |---|---|---|
 | **Two accounts** | Each on their own phone: *Create an account* with the invited address. The code is in the mailbox the start script names, on the computer | The page Notes, with a greeting and your name |
 | **Connect** | One: People → invite → show the code. The other: People → enter the code. The first one then accepts the request | You see each other under People |
-| **Send a note** | Write, choose paper, envelope and seal, send it. The stamp comes by itself | "Tucked away". The other phone does **not** buzz; the letter is there when they next open the app |
+| **Send a note** | Write, choose paper, envelope and seal, send it. The stamp comes by itself | "Tucked away". The other phone does **not** buzz; the letter is there when they next open the app. A mailbox on their home screen may show it earlier |
 | **Exchange questions** | Write a question. The other finds it under Questions, and answers it or keeps it for later | A small dot on Questions and on "Answered"; there the answer waits as a sealed envelope with your question on it. Once opened, question and answer stay together. You never see whether yours was opened |
 | **Archive and search** | On an open letter: put it away. The Archive opens on what was put away; *All correspondence* there holds everything. Search by a word, a person or a favourite | Only your own mailbox changes |
 | **Synchronisation** | Turn on flight mode, write and send, close the app, turn flight mode off, open the app | "Waiting to send", then sent once |
 | **Stop and start again** | `STOP-THE-NOTE.ps1`, write a letter on a phone, `START-THE-NOTE.ps1`, open the app | The old letters are there, the new one goes out |
 | **Blocking** | People → the person → block, later unblock | The blocked person is told nothing |
+
+### The mailbox on the home screen
+Only in an app made from a version that has it. It shows whether something unopened waits; so does it to anybody who sees your home screen.
+1. Settings › Personalize › *Mailbox for your home screen*: choose a color, then *Put it on my home screen*. Android asks; agree. The small mailbox appears.
+2. No such button, or you want the wide one with Notes, Questions and Write: hold an empty spot on the home screen, choose *Widgets* and look for The Note. Hold a mailbox to change its size or remove it.
+3. Let the other person send you a note and open the app: the flag goes up. Open the note: it goes down.
+
+With the app closed it looks about every 4 hours, only at home and while the computer is on, and Android may take longer. It never buzzes. If it seems old, open the app.
+On an iPhone, once there is a version to install: hold an empty spot, *Edit*, *Add Widget*, look for The Note. There it changes only when you use the app.
 
 Things worth telling each other afterwards: Did you miss a letter? Did the silence ever bother you? What would you be sad to lose?
 
@@ -61,7 +70,7 @@ Things worth telling each other afterwards: Did you miss a letter? Did the silen
 
 | | On the phones | What to do |
 |---|---|---|
-| **The computer is off or asleep** | Letters already on the phone can be read and searched. Drafts can be written, and sealed letters wait. Signing in, connecting, receiving and changes to the account need the server | Turn it on. After sleep the server goes on by itself. After a restart it stays off until you run `START-THE-NOTE.ps1`; so it never opens in another network without its checks |
+| **The computer is off or asleep** | Letters already on the phone can be read and searched. Drafts can be written, and sealed letters wait. Signing in, connecting, receiving and changes to the account need the server. The mailbox on the home screen keeps its last picture | Turn it on. After sleep the server goes on by itself. After a restart it stays off until you run `START-THE-NOTE.ps1`; so it never opens in another network without its checks |
 | **A phone leaves the Wi-Fi** | The same as above, for that phone only | Nothing. You can write on the train; it goes out when the app is opened at home |
 | **A phone loses its connection** while sending | The letter waits and is sent again later. The server recognises it, so it arrives once | Nothing |
 | **The computer's address changes** (new router, other Wi-Fi) | The app looks for the old address and works as if the computer were off. Nothing is lost | `START-THE-NOTE.ps1` says so and renews the server's certificate. Run `BUILD-ANDROID-TEST.ps1` and install the app over the old one. To avoid it, give the computer a fixed address in your router |

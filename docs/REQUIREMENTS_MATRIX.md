@@ -26,7 +26,7 @@ Paths without a folder are in `src/`; `db/`, `data/`, `screens/`, `domain/` foll
 
 ## Open items
 
-All 26 rows that are not Verified; 4 of them are left out on purpose. The number is the section below, where the evidence stands. "Us" means engineering
+All 27 rows that are not Verified; 4 of them are left out on purpose. The number is the section below, where the evidence stands. "Us" means engineering
 work that needs nobody else. Pilot: two invited adults with Android phones and a computer at home.
 
 | Requirement | Status | Depends on | Private pilot | Public release | Owner decides |
@@ -44,6 +44,7 @@ work that needs nobody else. Pilot: two invited adults with Android phones and a
 | External keyboard (25) | Built, not verified | Us: writing, sealing, sending and opening a letter by keys alone was reported, but no record was kept; repeat it [project] | Only for people who use one | Accessibility | – |
 | Order of focus, listening to it (25) | Built, not verified | A person who listens to TalkBack; VoiceOver needs an iPhone | Only for people who use one | Accessibility | Who listens |
 | Slower phones (17) | Built, not verified | A real, older phone | The two phones will show it | Feel on cheap phones | – |
+| Mailbox on the home screen (18), not in the brief | Partial | Us: the journey in the iPhone simulator. Real phones and the Android versions between 7 and 16. With the app closed the iPhone would need push and a paid Apple account [project] | None: on a branch, not in the pilot app | Can be late; the iPhone changes only when the app is used | When to merge it |
 | Encryption on the way (21) | Blocked externally | A hosted server | None: the pilot is encrypted since the third round [project] | Blocks | When to open a hosted server |
 | Signed bundle (30) | Blocked externally | Expo and Google accounts | None: the pilot app has its own key | Blocks Google Play | Accounts, final app id |
 | Signed iPhone build, TestFlight (30) | Blocked externally | Apple developer account, paid | No iPhone in the pilot | Blocks iPhone | Account, yearly fee |
@@ -270,6 +271,7 @@ work that needs nobody else. Pilot: two invited adults with Android phones and a
 | Daily reminder at a chosen time | Verified | [record] journey 07: scheduled | Nobody has waited for one to appear |
 | Nothing private, no pressure, no push | Verified | [run] fixed text in `data/reminders.ts`; DECISIONS 11 | Text differs from the example, which would claim that a letter waits |
 | Ends with sign-out, deletion, lost permission | Verified | [run] `runtime.test.ts:91,122` | |
+| Mailbox on the home screen, added by the project on 2026-12-26 (DECISIONS 49, 50) | Partial | [project] `data/mailbox.test.ts`, `screens/settings/mailbox.test.tsx`, `screens/shared/mailbox-tap.test.tsx`; tried on virtual phones with Android 16 and 7, [QA_RESULTS.md](QA_RESULTS.md#the-mailbox-on-the-home-screen-2026-12-26) | iPhone simulator pending; no real phone, no older Android; no change on the iPhone while the app is closed |
 
 ## 19. On the device and between devices
 
@@ -484,5 +486,6 @@ Every change now has a line in [DECISIONS.md](DECISIONS.md) or was undone.
 | Stamps are assigned, not collected | 43 |
 | Home is called Notes and holds notes only; questions and answers have their own page | 30 |
 | Moderation from the command line | 31 |
+| Mailbox on the home screen, not in the brief | 49, 50 |
 | Opening takes 2.4 s, sealing 3 s | 32 |
 | Prompts for questions only; fixed periods instead of dates | Notes have their own beginnings; one's own months can be chosen |

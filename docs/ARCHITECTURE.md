@@ -5,6 +5,7 @@ src/app, src/ui      screens and components; import only from @/data
 src/data/index.ts    public hooks, actions and types (documented at the top of the file)
 src/state            runtime.ts  which account is open       hooks.ts, actions.ts  React side
                      app.ts      wires the real platform parts together
+                     mailbox.ts  what the widget of the home screen shows (docs/WIDGET.md)
 src/data             scope.ts    one account: sync, sending, reading
                      outbox.ts   everything waiting for the server
                      letters.ts, search.ts, drafts.ts, settings.ts   the local tables

@@ -204,7 +204,8 @@ letters and states read whole tables (for 50,000 letters 900–2,900 pages inste
 went unused, because that table is tiny there. More than half of a state row's bytes are its
 indexes, and sync, one's own rows and deletion each need theirs. Tombstones stay, because a phone that was away for long needs them. The one thing that grew without
 end were used sign-in tokens: 5 an active day make 0.5 MB a year and person, about 400 letters. Kept for 90 days they level off at about 135 KB, and Auth's log at
-about 100 KB, for each person who uses the app in five different hours a day. Auth can be told not to write it to the database; decide that when space gets short.
+about 100 KB, for each person who uses the app in five different hours a day.
+The mailbox on an Android home screen adds about six renewed sessions a day ([OPERATING_COSTS.md](OPERATING_COSTS.md#the-mailbox-on-the-home-screen)). Auth can be told not to write it to the database; decide that when space gets short.
 
 ## Retention
 `purge_expired()` must run daily. The pilot does it by itself; on a hosted project nothing schedules it yet: enable `pg_cron` and run once:

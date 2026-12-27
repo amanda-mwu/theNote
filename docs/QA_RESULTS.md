@@ -1,7 +1,36 @@
 # Test results
 
-State of 2026-12-24, app code of commit `926f14c`. What changed in the app on 2026-12-25 has a section of its own, just below. Local servers only, no real people, **no physical phone**.
+State of 2026-12-24, app code of commit `926f14c`. What changed in the app on 2026-12-25 and 26 has sections of its own, just below. Local servers only, no real people, **no physical phone**.
 How to repeat each check: [TESTING.md](TESTING.md). GitHub repeats the automated ones when code is pushed; its runs are under *Actions* in the repository.
+
+## The mailbox on the home screen, 2026-12-26
+Branch `feature/home-screen-widget`, not merged. Android: **virtual phones only**, Android 16, and a short run on Android 7, against the local test server. What it should do: [WIDGET.md](WIDGET.md).
+
+| Check | Result |
+|---|---|
+| All app tests | 1,030 passed, none failed or skipped |
+| Script tests of the iPhone check and of the workflows | 74 passed |
+| All seven kinds of mail (note, question, answer and every mixture), compared with the dots in the app | The same |
+| All 11 states and six colors, light and dark | Drawn, each different: [gallery](gallery/widget.html) |
+| Button in the app, both sizes, changing the size, text at 100 to 200% | Worked |
+| Opening the last letter | Closes the mailbox |
+| A letter that arrives with the app closed | Appeared after a look. The look was forced, not waited for |
+| App updated; phone restarted | The widget stays; after the restart the planned look, too |
+| Signing out | Record and planned look gone, neutral mailbox |
+| Another person signs in | The mailbox shows theirs |
+| Child account | No look is planned |
+| Session ended from another device, app closed | Cleared by the next look |
+| Server unreachable | The last picture stays |
+| Taps with the app open, in the background, ended by Android, force-stopped | Led to the right page |
+| Last widget removed | The planned look is cancelled |
+| Phone's text size changed while the widget is on the home screen, with the app running and without | With the app in the background: rearranged at once, and back again. Not tried without the app running |
+| Opened from its icon after a look, while Android still kept the app | A letter that came in between appears |
+| Phone restarted, then opened from the recent apps after a tap on "Write" | Opens Notes, not the old address |
+| Android 7: both sizes in the list; the medium one put on the home screen, signed out and with letters; a tap with the app closed | Worked, no crash. An earlier build of the same day |
+| iPhone: the widget's own code on a Mac at GitHub | Compiles; 198 of 198 records (11 states, 6 colors, 3 looks) drawn without a problem |
+| **iPhone simulator: pending** | The journey on the home screen (`.github/workflows/widget-ios.yml`) has not passed yet |
+
+**Not run:** any physical phone, Android versions other than 7 and 16, the battery over days, cards lower than two rows.
 
 ## Changes of 2026-12-25: Questions, dots, "Preview", the "?" beside "Color"
 

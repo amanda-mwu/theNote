@@ -26,6 +26,7 @@ Needed for every `eas-cli` command below. Not run yet.
   public it runs with a push and costs nothing; while it is private only by hand (below). It does not show that the app can be installed on an iPhone.
 - A build for a real iPhone needs macOS or EAS, and signing. From Windows: `npx eas-cli build --profile development --platform ios` (simulator) or `production` (signed, needs an
   Apple Developer membership).
+- The app carries a second program, the mailbox on the home screen, with the id `<app id>.mailbox` and the shared folder `group.<app id>`. Both must be signed; `plugins/mailbox-widget.js` tells EAS so. Never tried with an account.
 - Requirements: Xcode 26 and iOS 26 SDK, age rating questions, App Privacy, export compliance.
 - Export compliance: the app declares only exempt encryption (HTTPS, Keychain, and SQLCipher built on Apple's own cryptography). The owner confirms this at upload.
 - TestFlight: `npx eas-cli submit --platform ios`, then add internal testers in App Store Connect.

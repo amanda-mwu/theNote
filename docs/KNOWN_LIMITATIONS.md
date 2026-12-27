@@ -15,7 +15,7 @@ This is the only list. Other documents point here.
 | Store age signals tested with real App Store and Google Play accounts. Built, but only tried with made-up signals | **Any US production release**: Texas now, California from 2027-01-01 |
 | A lawyer's view on teens in Tennessee, Nebraska and Virginia ([CHILD_SAFETY.md](CHILD_SAFETY.md)) | US release to people under 18 |
 | A signed iPhone build on a real iPhone. So far the app ran only in Apple's simulator, there with a server ([QA_RESULTS.md](QA_RESULTS.md)) | iPhone release |
-| Any real phone at all: feel of the animations, vibration, TalkBack and VoiceOver by ear, battery | Every release |
+| Any real phone at all: feel of the animations, vibration, TalkBack and VoiceOver by ear, battery, the mailbox on the home screen | Every release |
 | A daily backup of the hosted server, by our own script (not built yet) or the paid plan, restored once. The promise that backups clear within 7 days depends on it | Every release |
 | A parental consent provider, and a lawyer's approval of the notice to parents. The server refuses test consent in production | Age 12 only, which stays closed until then |
 
@@ -59,5 +59,12 @@ This is the only list. Other documents point here.
 - **The word filter for names knows English only.**
 - **The terms are enforced by the app, not by the server.** Somebody who calls the server directly could use an account without agreeing to new terms.
 - **No push notifications.** New letters appear when the app is opened. The only notification is the optional daily reminder.
+- **The mailbox on the home screen can be late** ([WIDGET.md](WIDGET.md#when-the-picture-changes)):
+  - Android: with the app closed it looks about every 4 hours, and Android may put that off without a latest time. Never for children, and not after "Force stop" until the app is opened.
+  - iPhone: it changes only when the app is used. More would need push and a paid Apple developer account; not built.
+  - While the server can't be reached the last picture stays, in the pilot whenever the phone is away from home or the computer is off.
+  - A changed text size of the phone may show only when the app is next used.
+  - Tried on virtual phones only: Android 16, and briefly Android 7. No real phone, battery not measured. iPhone: see [QA_RESULTS.md](QA_RESULTS.md#the-mailbox-on-the-home-screen-2026-12-26).
+- **The mailbox on the home screen is seen by whoever sees the home screen**: that something is unopened, of which kind, and whether more than one. Its small record is not encrypted.
 - **English only.**
 - **The browser preview is not a product**: its storage is not encrypted.

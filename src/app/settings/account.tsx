@@ -52,7 +52,7 @@ function AccountForm({ account }: { account: Account }) {
     >
       <Section title="How people see you" subtitle="Only people you’re connected with, or ask to connect with, see this.">
         <TextField
-          label="Name" value={name} onChangeText={setName} limit={LIMITS.displayName} error={problem}
+          label="Name" value={name} saved={profile.display_name} onChangeText={setName} limit={LIMITS.displayName} error={problem}
           autoCapitalize="words" autoComplete="name" returnKeyType="done"
         />
         <AvatarPicker value={avatar} onChange={setAvatar} />

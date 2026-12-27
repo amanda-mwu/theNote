@@ -53,13 +53,15 @@ export interface TextFieldProps extends Omit<TextInputProps, 'style'> {
   trailing?: ReactNode;
   /** Shows the remaining characters near this limit. Typing past it is allowed; block submitting instead. */
   limit?: number | undefined;
+  /** What is stored already, on a page that stays open after saving: that text is no loss. */
+  saved?: string | undefined;
   ref?: ComponentProps<typeof TextInput>['ref'];
 }
 
-export function TextField({ label, icon, helper, error, trailing, limit, multiline, onFocus, onBlur, onChangeText, editable = true, ref, ...input }: TextFieldProps) {
+export function TextField({ label, icon, helper, error, trailing, limit, saved, multiline, onFocus, onBlur, onChangeText, editable = true, ref, ...input }: TextFieldProps) {
   const { colors, radii, typography, fontScale } = useTheme();
   const [focused, setFocused] = useState(false);
-  const typed = useTyped(input.value, !icon); // What is searched for is no loss.
+  const typed = useTyped(input.value, !icon && input.value !== saved); // What is searched for is no loss.
   const body = scaleText(typography.body, fontScale);
   useAnnounce(error);
   return (

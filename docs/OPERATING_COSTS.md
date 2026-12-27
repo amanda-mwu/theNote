@@ -85,6 +85,20 @@ The bytes were measured before giving days and collected stamps were dropped (11
   and costs nothing. The database cannot know its traffic: read that on Supabase's usage page.
 - $25 carries 8 GB: everything in the table except 10,000 people with heavy use after two years, who add about $1 a month. Letters are never deleted to avoid it.
 
+### The mailbox on the home screen
+It needs no new paid service: $0. But on Android each look with the app closed renews the session, about six times a day ([WIDGET.md](WIDGET.md#the-look-on-android)). It comes on top of the use in
+the tables above. **Calculated** from the measured bytes, not measured with real phones:
+
+| For each person with the mailbox on Android | |
+|---|---:|
+| Sign-in records, once they level off after 90 days | 277 KB |
+| Traffic a month | 0.9–1.6 MB |
+
+- That fits the free plan for the pilot and for about 500 such people, **not for 2,000**: the records alone fill the 500 MB at roughly 1,590.
+- Our own daily backup is the tighter limit: its traffic reaches the 5 GB at about 380 such people, if a backup is as large as the data.
+- It only levels off if the daily clean-up runs. On a hosted server that has to be scheduled ([DEPLOYMENT.md](DEPLOYMENT.md), part 2).
+- "Active in the last 30 days" in `usage.mjs` then also counts phones on which only the mailbox looked and nobody opened the app.
+
 ## Required, recommended, optional
 **Required** means that a law, a store, a technical limit or a release rule of our own names it. "Ours" is the list in [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md#what-blocks-a-release).
 

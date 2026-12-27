@@ -83,7 +83,7 @@ internal object MailboxWidgets {
     val text = context.resources.configuration.fontScale
     val column = ((width - 28) * 0.58f).toInt()
     val large = text >= 1.3f
-    val stacked = text >= 1.6f
+    val stacked = text >= 1.6f || (large && column < 160)
     val show = { id: Int, shown: Boolean -> views.setViewVisibility(id, if (shown) View.VISIBLE else View.GONE) }
 
     val line = record.line ?: context.getString(R.string.mailbox_line)
@@ -91,7 +91,7 @@ internal object MailboxWidgets {
     show(R.id.mailbox_line, !stacked && fits(context, line, column, height))
     show(R.id.mailbox_row, !stacked)
     show(R.id.mailbox_stack, stacked)
-    show(R.id.mailbox_write, column >= 160 && !large)
+    show(R.id.mailbox_write, column >= 180 && !large)
     for (icon in listOf(R.id.mailbox_notes_icon, R.id.mailbox_questions_icon)) show(icon, !large)
     for (word in listOf(R.id.mailbox_notes_word, R.id.mailbox_questions_word)) show(word, column >= 120 || large)
 

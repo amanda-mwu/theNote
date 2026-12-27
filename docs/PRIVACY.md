@@ -1,10 +1,10 @@
 # Privacy: what we hold and why
 
 Source for `site/privacy.html` and the store forms. `purge_expired()` applies the periods, but on a hosted server **nothing runs it until the
-daily job is scheduled** (`DEPLOYMENT.md`); the pilot runs it by itself. It runs once a day, so data goes at the first run after its period. Checked against the code 2026-12-23, and on 2026-12-24 for what is no longer kept.
+daily job is scheduled** (`DEPLOYMENT.md`); the pilot runs it by itself. It runs once a day, so data goes at the first run after its period. Checked against the code 2026-12-23, on 2026-12-24 for what is no longer kept, and on 2026-12-26 for the mailbox on the home screen.
 
 ## Encryption, stated honestly
-Content is encrypted in transit, at rest by the host, and inside the database on the phone. It is **not end-to-end
+Content is encrypted in transit, at rest by the host, and inside the database on the phone. The small record for the mailbox on the home screen is outside that database and holds no content. Content is **not end-to-end
 encrypted**: the service operator can technically read stored content. Never write "only you two can read this".
 It is not meant for sensitive correspondence. In the pilot at home the computer also controls the mailboxes of both people, so whoever runs it can sign in as either.
 
@@ -24,7 +24,7 @@ It is not meant for sensitive correspondence. In the pilot at home the computer 
 | Note IDs a person had before | Keep them from being given to someone else, and hide that the ID changed | Database | Life of the account | Account deletion |
 | Invitations (hash only) | Connect people | Database | Valid 7 days, removed 30 days after expiry | Purge |
 | Blocks | Safety | Database | Until unblocked | Unblock or deletion |
-| Sessions: device type, times, IP address | Security, session list | Auth | Until signed out | Sign-out or deletion |
+| Sessions: device type, times, IP address. On Android with the mailbox on the home screen also from looks while the app is closed, about every 4 hours, never for children | Security, session list | Auth | Until signed out | Sign-out or deletion |
 | Rate-limit counters | Prevent abuse | Database | 7 days | Purge |
 | Reports with a copy of the reported letter | Safety | Database, restricted | 180 days after closing, unless on hold | Purge |
 | Appeals | Fairness | Database, restricted | 180 days after the decision | Purge |
@@ -40,6 +40,7 @@ It is not meant for sensitive correspondence. In the pilot at home the computer 
 | Id of a deleted account (random) and the date, nothing else | So that restoring a backup does not bring deleted people back | Database, restricted | 35 days | Purge |
 | Sign-up without a profile | Finish joining | Auth | 24 hours | Purge |
 | Drafts | Writing | Phone only | Until sent, deleted or signed out | The person |
+| What the mailbox on the home screen shows: whether a note, question or answer is unopened and whether more than one, its color, light or dark, a fixed sentence | Draw the widget while the app is closed | Phone only, **outside the encrypted database**, in no backup. Whoever sees the home screen sees it ([WIDGET.md](WIDGET.md#what-others-can-see)) | Until the next change. Also written when no widget is in use | Signing out, another person, deletion, or the server saying that the account is suspended or the session over |
 | Sign-in service's own log: address, times, may hold IP addresses | Security | Auth | 30 days, or until the account is deleted | Purge |
 | Used sign-in tokens, no longer valid | Notice when somebody comes back with a stolen one | Auth | 90 days, or until sign-out or deletion of the account | Purge |
 | Recovery codes (keyed hash) and the day each was made; the time of the last recovery | Get back into the account without the old mailbox | Database | Until used, replaced or removed; the time for the life of the account | The person, or account deletion |

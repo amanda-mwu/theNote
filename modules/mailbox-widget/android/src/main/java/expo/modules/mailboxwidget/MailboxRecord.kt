@@ -38,18 +38,20 @@ internal class MailboxStore(context: Context) {
   private val checks = File(context.noBackupFilesDir, "mailbox.checks")
 
   /** Whether somebody is signed in for whom the app may look for new letters while it is closed. */
-  val mayCheck get() = record.baseFile.exists() && checks.exists()
+  val mayCheck get() = synchronized(LOCK) { record.baseFile.exists() && checks.exists() }
 
-  fun read(): MailboxRecord = MailboxRecord.read(
+  fun read(): MailboxRecord = MailboxRecord.read(text())
+
+  private fun text(): String? = synchronized(LOCK) {
     try {
       record.readFully().decodeToString()
     } catch (_: IOException) {
       null
     }
-  )
+  }
 
   /** As a whole or not at all, also when the phone goes off meanwhile. */
-  fun write(text: String) {
+  fun write(text: String) = synchronized(LOCK) {
     val out = record.startWrite()
     try {
       out.write(text.encodeToByteArray())
@@ -58,14 +60,21 @@ internal class MailboxStore(context: Context) {
       record.failWrite(out)
       throw error
     }
+    // Android only logs it when the new file could not take the place of the old one.
+    if (text() != text) throw IOException("The mailbox was not stored")
   }
 
   fun allowChecks(allowed: Boolean) {
-    if (allowed) checks.createNewFile() else checks.delete()
+    synchronized(LOCK) { if (allowed) checks.createNewFile() else checks.delete() }
   }
 
-  fun clear() {
+  fun clear() = synchronized(LOCK) {
     checks.delete()
     record.delete()
+  }
+
+  private companion object {
+    /** The app writes while the home screen is drawn, and reading throws a half-written file away. */
+    val LOCK = Any()
   }
 }

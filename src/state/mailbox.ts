@@ -81,7 +81,8 @@ export class MailboxKeeper {
       this.port.show(record, next.mayCheck);
       this.shown = next;
     } catch {
-      // A widget must never keep the app from working. Not remembered, so the next change tries again.
+      // A widget must never keep the app from working. What it shows now is unknown, so the next change tells it again, whatever it is.
+      this.shown = undefined;
     }
   }
 }

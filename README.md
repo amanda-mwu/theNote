@@ -69,7 +69,7 @@ All main screens and journeys in light and dark: open [docs/gallery/index.html](
 ## Read more
 
 [Product](docs/PRODUCT.md) · [Architecture](docs/ARCHITECTURE.md) · [Server contract](docs/CONTRACT.md) · [Database](docs/DATABASE.md) ·
-[Design system](docs/DESIGN_SYSTEM.md) · [Security](docs/SECURITY.md) · [Privacy](docs/PRIVACY.md) · [Child safety](docs/CHILD_SAFETY.md) ·
+[Design system](docs/DESIGN_SYSTEM.md) · [Home screen widget](docs/WIDGET.md) · [Security](docs/SECURITY.md) · [Privacy](docs/PRIVACY.md) · [Child safety](docs/CHILD_SAFETY.md) ·
 [Moderation](docs/MODERATION.md) · [Testing](docs/TESTING.md) · [Test results](docs/QA_RESULTS.md) · [Known limitations](docs/KNOWN_LIMITATIONS.md) ·
 [Reviews](docs/AGENT_REVIEWS.md) · [Decisions](docs/DECISIONS.md) · [Deployment](docs/DEPLOYMENT.md) · [Release](docs/RELEASE.md) ·
 [Recovery](docs/RECOVERY.md) · [Pilot at home](docs/PILOT.md) · [Hosted beta](docs/PRIVATE_BETA.md) · [End-to-end encryption](docs/E2EE_ASSESSMENT.md) ·

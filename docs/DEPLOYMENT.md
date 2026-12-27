@@ -29,6 +29,7 @@ The CAPTCHA key in part 2 needs that host name. Publish the final texts only whe
    - Never run `supabase config push`: `config.toml` holds local test values.
 5. Schedule the daily clean-up (SQL in `DATABASE.md`, "Retention") and check `cron.job_run_details` the next day, then once a week: a failed run
    undoes that day's clean-up, and the periods in the privacy policy depend on it.
+   Without it the sign-in records also grow without end, fastest from phones with the mailbox on the home screen (`OPERATING_COSTS.md`).
 6. Set up the daily backup and restore one before anybody is invited (`RECOVERY.md`, "Hosted project"). Our scripts can't do it for a hosted project yet.
 7. Alerts: `supabase functions deploy report-alert --no-verify-jwt`; set `ALERT_TOKEN` (long random) and `ALERT_WEBHOOK_URL`; add a database
    webhook on inserts into `private.report_alerts` with the header `Authorization: Bearer <ALERT_TOKEN>`. File a test report and see it arrive.

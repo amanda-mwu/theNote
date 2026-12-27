@@ -20,6 +20,7 @@ GitHub scans the whole history for secrets with every push and every pull reques
 weaknesses in dependencies. The phone runs (`android.yml`, `ios.yml`) start with every change to the app while the repository is public; the iPhone run queues again by itself when GitHub has no Mac
 free (`ios-again.yml`). While it is private they start only by hand, with the box `use_included_minutes` ticked, because those minutes cost money.
 To repeat a run choose "Re-run all jobs", never "Re-run failed jobs": that one starts nothing. In a private repository start a new run instead.
+`widget-ios.yml` puts the [mailbox](WIDGET.md) on the home screen of a simulator and photographs it. It follows the same rules about public and private, but starts by itself only on the branch `feature/home-screen-widget`.
 A failed app test leaves its name and circumstances in `test-results/failed-tests.log`.
 
 ## Phone journeys
@@ -29,6 +30,8 @@ A failed app test leaves its name and circumstances in `test-results/failed-test
 
 The journeys can't run on Android 7, 9 and 10: the app forbids screenshots there, and Maestro needs them. Check those versions by hand. Use one build for all versions.
 `tests/pilot/recents.test.ts` can't show what the app switcher shows; that has to be seen on a phone of each version, see "Versions" in [RELEASE.md](RELEASE.md#versions).
+
+The same goes for the mailbox on the home screen: `tests/pilot/mailbox-widget*.test.ts` keep its settings in place, but how it looks and when it changes has to be seen on a phone.
 
 `.maestro/extra` holds journeys that don't run by themselves, and a script:
 
@@ -41,6 +44,7 @@ The journeys can't run on Android 7, 9 and 10: the app forbids screenshots there
 | `store.yaml`, `store-mina.yaml` | Take the store pictures |
 | `captcha.yaml` | Needs a build with Cloudflare's test key: `EXPO_PUBLIC_CAPTCHA_SITE_KEY=3x00000000000000000000FF npm run build:android:test` |
 | `many-letters.yaml` | Times 1,000 to 50,000 letters. First `node .maestro/extra/many.mjs <number>`, which prints the address to pass as `NAME`; `NEWEST` is the number minus 1 |
+| `mailbox.mjs` | Puts something unopened into Theo's mailbox, for looking at the widget: `node .maestro/extra/mailbox.mjs note_answer`. The names are those of `mail` in [WIDGET.md](WIDGET.md). Local server only |
 
 Screenshots go to `~/.maestro/tests`. Run one emulator at a time on a computer with 16 GB of memory.
 

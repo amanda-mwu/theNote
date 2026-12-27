@@ -124,8 +124,17 @@ final class HomeTests: XCTestCase {
     guard let button = button, button.waitForExistence(timeout: 20) else { throw stop("no size can be added") }
     sleep(2)
     if wide {
-      home.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.45)).press(forDuration: 0.05, thenDragTo: home.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.45)))
-      sleep(2)
+      // The sizes lie beside each other, with dots below them that say which one is in front.
+      let dots = home.pageIndicators.allElementsBoundByIndex.last { $0.isHittable && $0.frame.minY > home.frame.height * 0.5 }
+      let before = dots?.value as? String
+      for height in [0.45, 0.5, 0.4] {
+        let (from, to) = (home.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: height)), home.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: height)))
+        from.press(forDuration: 0.02, thenDragTo: to, withVelocity: .fast, thenHoldForDuration: 0)
+        sleep(2)
+        if let before, let now = dots?.value as? String, now == before { continue }
+        break
+      }
+      print("The size in front: \(before ?? "?"), then \(dots?.value as? String ?? "?")")
     }
     picture(wide ? "list-medium" : "list-small")
     button.tap()
