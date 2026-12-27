@@ -64,7 +64,7 @@ This is the only list. Other documents point here.
   - iPhone: it changes only when the app is used. More would need push and a paid Apple developer account; not built.
   - While the server can't be reached the last picture stays, in the pilot whenever the phone is away from home or the computer is off.
   - A changed text size of the phone may show only when the app is next used.
-  - Tried on virtual phones only: Android 16, and briefly Android 7. No real phone, battery not measured. iPhone: see [QA_RESULTS.md](QA_RESULTS.md#the-mailbox-on-the-home-screen-2026-12-26).
+  - Tried on virtual phones only: Android 16, briefly Android 7, and a simulated iPhone with iOS 26.4. No real phone, battery not measured: [QA_RESULTS.md](QA_RESULTS.md#the-mailbox-on-the-home-screen-2026-12-26).
 - **The mailbox on the home screen is seen by whoever sees the home screen**: that something is unopened, of which kind, and whether more than one. Its small record is not encrypted.
 - **English only.**
 - **The browser preview is not a product**: its storage is not encrypted.

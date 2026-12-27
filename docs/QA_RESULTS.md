@@ -9,7 +9,7 @@ Branch `feature/home-screen-widget`, not merged. Android: **virtual phones only*
 | Check | Result |
 |---|---|
 | All app tests | 1,030 passed, none failed or skipped |
-| Script tests of the iPhone check and of the workflows | 74 passed |
+| Script tests of the iPhone check and of the workflows | 76 passed |
 | All seven kinds of mail (note, question, answer and every mixture), compared with the dots in the app | The same |
 | All 11 states and six colors, light and dark | Drawn, each different: [gallery](gallery/widget.html) |
 | Button in the app, both sizes, changing the size, text at 100 to 200% | Worked |
@@ -30,9 +30,13 @@ Branch `feature/home-screen-widget`, not merged. Android: **virtual phones only*
 | Journeys 02, 03, 06 and 08 (a note; question and answer; connecting and blocking; keeping and finding), virtual phone, Android 16 | Passed. The other six were not run here |
 | Release build for the processors of real Android phones (arm64) | Built without an error; not installed on a phone |
 | iPhone: the widget's own code on a Mac at GitHub | Compiles; 198 of 198 records (11 states, 6 colors, 3 looks) drawn without a problem |
-| **iPhone simulator: pending** | The journey on the home screen (`.github/workflows/widget-ios.yml`) has not passed yet |
+| iPhone 17 Pro in the simulator, iOS 26.4, run 52056908828 on `dc810bf` | All 12 steps passed. Both sizes added by hand of a test; 18 pictures each in light and dark (every state and color), all looked at: [gallery](gallery/widget.html#iphone) |
+| The same run, with the real app | A record left behind is cleared when nobody is signed in; an unopened note opens the mailbox after signing in; signing out closes it; the record stays out of the backup |
+| The same run, taps on the small mailbox, "Questions" and the medium mailbox, with the app closed | Led to Notes, Questions and Notes. The note stayed sealed. "Write" was not tapped there |
+| The same run, tinted and clear home screen; what a screen reader finds | Mailbox in its own colors; state and shortcuts are named |
+| Earlier runs of the iPhone journey | Five failed: the first on a build error in the widget (fixed), three on mistakes in the check itself, one because GitHub had no Mac. The last mistake: the pictures showed the page with the app's icon, not the one with the widgets. Now a picture counts only if it shows that page, and a test breaks this on purpose |
 
-**Not run:** any physical phone, Android versions other than 7 and 16, the battery over days, cards lower than two rows.
+**Not run:** any physical phone, Android versions other than 7 and 16, iOS versions other than 26.4, a locked iPhone (only the drawing for it), larger text on the iPhone's home screen (only drawn by the widget's code), the battery over days, cards lower than two rows.
 
 ## Changes of 2026-12-25: Questions, dots, "Preview", the "?" beside "Color"
 
