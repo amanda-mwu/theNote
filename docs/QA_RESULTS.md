@@ -19,10 +19,10 @@ A forced look and one that iOS started by itself are told apart ([TESTING.md](TE
 | A look writes nothing on the server; bytes and time of one look | Nothing written. [Figures](OPERATING_COSTS.md) |
 | Server unreachable or an unclear answer: the picture stays | TODO-RESULT |
 | "Write" on the medium mailbox, with the app closed, leads to the page for writing | TODO-RESULT |
-| All ten Android journeys on the final code | TODO-RESULT |
-| App tests, database tests, script tests | TODO-RESULT |
+| All ten Android journeys on the final code | All passed at the first try, app code of `e7ac60d`, two virtual phones with Android 16 side by side |
+| App tests, database tests, script tests | 1,080 app tests passed, and two added afterwards; 288 database tests passed, none skipped; 95 script tests of the workflows and the iPhone check passed |
 | Run at GitHub | TODO-RESULT |
-| Independent review of the final fixes | TODO-RESULT |
+| Independent review of the final fixes | Security, behaviour and code quality: accepted, nothing required in the code. [What they found](AGENT_REVIEWS.md) |
 
 **Not run:** a physical iPhone, signing with a free or a paid Apple account, the full 4 hours, the battery.
 

@@ -269,11 +269,12 @@ broken_off() { grep -qxF "cut $look" < <(since "$1"); }
 never() { return 1; }
 
 # waited NAME FROM RECORD TEST LAST: the next look, and how long it took. RECORD: the app's word, which may not change. LAST: the file with the
-# newest word the widget had. A look that comes earlier after it than the build says was not planned by the widget.
+# newest word the widget had. A look that comes earlier after it than the build says was not planned by the widget. The first look follows a word of
+# the app, so it shows a widget at work while the app is closed; the next one follows a look of the widget and shows its own plan. Both count together.
 waited() {
   local begin known
   begin=$(now) known=$(age_of "$5")
-  wait_for "${LOOK_WAIT:-1500}" "$4" "$2" || { tell "$1: no look of the widget after $(($(now) - begin)) s"; why; return 1; }
+  wait_for 1500 "$4" "$2" || { tell "$1: no look of the widget after $(($(now) - begin)) s"; why; return 1; }
   known=$((known + $(now) - begin))
   tell "$1: the widget asked by itself $(($(now) - begin)) s after that, $known s after the last word it had; planned: $((minutes * 60)) or later"
   [ "$known" -ge $((minutes * 60)) ] || { echo 'That is too early.'; return 1; }
