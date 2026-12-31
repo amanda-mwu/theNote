@@ -1,20 +1,21 @@
 ######## build
 == Run
-commit 7cbf64e494, run 52874798140, 2026-12-31T01:31:56.653Z
+commit dd5b0f2838, run 52876029180, 2026-12-31T02:08:16.502Z
 
 == Steps (seconds)
-waited-for-a-mac	passed	626
-build	passed	1376
+waited-for-a-mac	passed	19
+build	passed	3622
 
 == Versions
+x86_64
 ProductName:		macOS
 ProductVersion:		26.7.3
 BuildVersion:		25G342
 Xcode 26.6
 Build version 17F113
-v24.24.0
+v24.19.0
 The widget needs iOS 16.4, the app iOS 16.4
- 51M	TheNotePreview.app
+ 52M	TheNotePreview.app
 1.6M	MailboxExtension.appex
 
 == backend
@@ -23,155 +24,62 @@ backend: mailbox and front door
 backend: sign-in service
 backend: server rules
 backend: letter service
-backend: ready: postgres (PostgreSQL) 17.12 (Homebrew), PostgREST 16.1, sign-in service 2.195.0, mailbox 1.30.2
+backend: ready: postgres (PostgreSQL) 17.12, PostgREST 16.1, sign-in service 2.195.0, mailbox 1.30.2
 rehearsed: accounts, codes, invitation, note, question, answer, closed and opened door, the look of the widget
 
 == build-errors
-(node:1586) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/runner/work/theNote/theNote/src/domain/mailbox.ts is not specified and it doesn't parse as CommonJS.
+(node:10218) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/runner/work/theNote/theNote/src/domain/mailbox.ts is not specified and it doesn't parse as CommonJS.
 Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
 To eliminate this warning, add "type": "module" to /Users/runner/work/theNote/theNote/package.json.
 (Use `node --trace-warnings ...` to show where the warning was created)
 198 records, 0 problems
 
 ######## pictures
-== Run
-commit 7cbf64e494, run 52874798140, 2026-12-31T02:12:50.683Z
-
-== Steps (seconds)
-waited-for-a-mac	passed	24
-simulator-start	passed	134
-stand-in	passed	37
-keychain	passed	7
-drawn	passed	100
-added	passed	193
-reload-light	passed	891
-reload-dark	passed	776
-spoken	passed	55
-tinted	passed	120
-
-== Versions
-iPhone 17 Pro iOS-26-4
-
-== backend
-backend: database
-backend: mailbox and front door
-backend: sign-in service
-backend: server rules
-backend: letter service
-backend: ready: postgres (PostgreSQL) 17.12 (Homebrew), PostgREST 16.1, sign-in service 2.195.0, mailbox 1.30.2
-
-== Names on the screen "widgets-known-to-ios", in order
-   1 cleared; on the home screen: 
-   3 cleared; on the home screen: systemMedium systemSmall
-  35 shown; on the home screen: systemMedium systemSmall
+NO REPORT: nothing is known about this one.
 
 ######## app
-== Run
-commit 7cbf64e494, run 52874798140, 2026-12-31T01:47:43.445Z
-
-== Steps (seconds)
-waited-for-a-mac	passed	23
-simulator-start	passed	115
-stand-in	passed	39
-keychain	passed	3
-added	passed	273
-reload-with-made-up-key	passed	16
-nobody-signed-in	passed	167
-simulator-ready	passed	68
-signed-in	FAILED	150
-the-real-app	NOT RUN	0
-
-== Versions
-iPhone 17 Pro iOS-26-4
-
-== Journeys
-FAILED  widget-sign-in  91.193
-        Assertion is false: "Check your email" is visible
-
-== What was on the screen when it failed
-widget-sign-in, step 10: Assertion is false: "Check your email" is visible
-    The Note (Preview) 402x874
-    Back 48x48
-    Welcome back 370x32
-    Welcome back 370x32
-    Enter the email address of your account and we’ll send you a short code. 370x48
-    Enter the email address of your account and we’ll send you a short code. 370x48
-    Email 370x22
-    Email = theo@example.com 366x50
-    Something went wrong on our side. Please try again. 346x20
-    Something went wrong on our side. Please try again. 346x20
-    Create an account instead 370x54
-    I can’t reach my old email 370x54
-    Vertical scroll bar, 2 pages = 0% 30x347
-    Horizontal scroll bar, 1 page = 0% 402x30
-    Vertical scroll bar, 2 pages = 0% 30x347
-    Horizontal scroll bar, 1 page = 0% 402x30
-    Email me a code 370x54
-    q 40x54
-    w 39x54
-    e 40x54
-    r 39x54
-    t 40x54
-    y 39x54
-    u 40x54
-    i 39x54
-    o 40x54
-    p 39x54
-    a 39x54
-    s 40x54
-    d 39x54
-    f 40x54
-    g 39x54
-    h 40x54
-    j 39x54
-    k 40x54
-    l 39x54
-    shift 52x54
-    z 40x54
-    x 39x54
-    c 40x54
-
-== Last lines of signed-in
-Waiting for flows to complete...
-[Failed] widget-sign-in (1m 31s) (Assertion is false: "Check your email" is visible)
-
-1/1 Flow Failed
-
-== backend
-backend: database
-backend: mailbox and front door
-backend: sign-in service
-backend: server rules
-backend: letter service
-backend: ready: postgres (PostgreSQL) 17.12 (Homebrew), PostgREST 16.1, sign-in service 2.195.0, mailbox 1.30.2
-
-== Names on the screen "widgets-known-to-ios", in order
-   1 cleared; on the home screen: 
-   2 cleared; on the home screen: systemMedium systemSmall
-   1 shown; on the home screen: systemMedium systemSmall
+NO REPORT: nothing is known about this one.
 
 ######## ended
 == Run
-commit 7cbf64e494, run 52874798140, 2026-12-31T02:17:30.713Z
+commit dd5b0f2838, run 52876029180, 2026-12-31T02:35:56.630Z
 
 == Steps (seconds)
-waited-for-a-mac	passed	621
-simulator-start	passed	81
-stand-in	passed	29
-keychain	passed	2
-added	passed	422
-reload-with-made-up-key	passed	20
-the-app	passed	4
-simulator-ready	passed	170
-signed-in	passed	248
-scheduled-session-ended	passed	401
-scheduled-silence	passed	610
+waited-for-a-mac	passed	36
+simulator-start	passed	263
+stand-in	passed	39
+keychain	passed	5
+added	FAILED	826
 
 == Versions
 iPhone 17 Pro iOS-26-4
 
-== Journeys
-passed  widget-sign-in  93.636
+== Last lines of added
+STOPPED: not both widgets are on the home screen: []
+    t =   441.24s Requesting snapshot of accessibility hierarchy for app with pid 22736
+    t =   445.82s Requesting snapshot of accessibility hierarchy for app with pid 22736
+/Users/runner/work/theNote/theNote/tools/widget/HomeTests.swift:25: error: -[HomeTests.HomeTests testAdd] : failed: caught error: "Stopped()"
+    t =   457.25s Tear Down
+Test Case '-[HomeTests.HomeTests testAdd]' failed (458.304 seconds).
+Test Suite 'HomeTests' failed at 2026-12-31 02:31:24.218.
+	 Executed 1 test, with 1 failure (1 unexpected) in 458.304 (458.314) seconds
+Test Suite 'HomeTests.xctest' failed at 2026-12-31 02:31:24.221.
+	 Executed 1 test, with 1 failure (1 unexpected) in 458.304 (458.317) seconds
+Test Suite 'Selected tests' failed at 2026-12-31 02:31:24.222.
+	 Executed 1 test, with 1 failure (1 unexpected) in 458.304 (458.320) seconds
+2026-12-31 02:33:23.959 xcodebuild[17185:58654] [MT] IDETestOperationsObserverDebug: 619.796 elapsed -- Testing started completed.
+2026-12-31 02:33:23.960 xcodebuild[17185:58654] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-31 02:33:23.960 xcodebuild[17185:58654] [MT] IDETestOperationsObserverDebug: 619.796 sec, +619.796 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/Library/Developer/Xcode/DerivedData/Home-fymboolpvccocvdfvfbinwnsbhir/Logs/Test/Test-Home-2026.12.31_02-22-59-+0000.xcresult
+
+Failing tests:
+	HomeTests.testAdd()
+
+** TEST EXECUTE FAILED **
+
+Testing started
 
 == backend
 backend: database
@@ -179,17 +87,34 @@ backend: mailbox and front door
 backend: sign-in service
 backend: server rules
 backend: letter service
-backend: ready: postgres (PostgreSQL) 17.12 (Homebrew), PostgREST 16.1, sign-in service 2.195.0, mailbox 1.30.2
+backend: ready: postgres (PostgreSQL) 17.12, PostgREST 16.1, sign-in service 2.195.0, mailbox 1.30.2
 
-== Names on the screen "scheduled-looks-of-the-closed-app", in order
-The session was ended on the server, the app is closed.
-  The programs were read 104 times, the app was never among them.
-Ended session: the widget asked by itself 241 s after that, 332 s after the last word it had; planned: 300 or later
-  look.json: {"v":1,"mail":null,"of":"3140820-[code]-1474666"}
-  requests: 1 POST /rest/v1/rpc/mailbox_look
-After the refusal nobody asked for 660 s.
-
-== Names on the screen "widgets-known-to-ios", in order
-   1 cleared; on the home screen: 
-   2 cleared; on the home screen: systemMedium systemSmall
+== Names on the screen "stopped-testAdd", in order
+label: ' '
+identifier: 'Home screen icons'
+label: 'Maps'
+identifier: 'NearbyWidgetMapImage'
+label: 'Map'
+label: 'Maps'
+label: 'Horizontal scroll bar, 1 page'
+identifier: 'label-view'
+identifier: 'widget-stack:<Calendar,News,Photos>'
+label: 'Calendar'
+identifier: 'iconic-date-header-view'
+label: 'THURSDAY, DECEMBER 31'
+label: 'THURSDAY'
+label: '31'
+label: 'No Events Today'
+label: 'Calendar'
+label: 'Horizontal scroll bar, 1 page'
+identifier: 'label-view'
+identifier: 'spotlight-pill'
+identifier: 'magnifyingglass'
+label: 'Search'
+identifier: 'Page control'
+label: '2:31 AM'
+label: 'Cellular'
+identifier: '3 of 3 Wi-Fi bars'
+label: '100% battery power'
+label: ' '
 
