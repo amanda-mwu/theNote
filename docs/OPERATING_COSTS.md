@@ -88,6 +88,18 @@ The bytes were measured before giving days and collected stamps were dropped (11
 ### The mailbox on the home screen
 It needs no new paid service: $0, on Android and on the iPhone. Both look about six times a day with the app closed, but not in the same way. It comes on top of the use in the tables above.
 
+**What the free plan carries: the whole app.** Registered people after 24 months, light / moderate / heavy use, if every active person has the mailbox on the home screen. **Calculated** with the assumptions
+above, not measured on a hosted server; the smallest limit counts:
+
+| | The app without the mailbox | With it on iPhones | With it on Android |
+|---|---:|---:|---:|
+| Database of 500 MB | 9,700 / 2,100 / 270 | the same | 3,100 / 1,250 / 250 |
+| Traffic of 5 GB, without a backup of our own | 143,000 / 20,000 / 5,600 | 11,000 / 5,900 / 3,100 | 8,400 / 4,800 / 2,700 |
+| Traffic of 5 GB, with our own daily backup | 3,600 / 750 / 100 | 2,800 / 690 / 100 | 1,000 / 430 / 90 |
+
+So with moderate use and the daily backup a public release needs, plan with **about 700 registered people on iPhones and about 400 on Android**. The figures for one kind of phone below look at the
+mailbox alone. They are **never the number of people the app can have**.
+
 **Android.** Each look is a sync of the app and renews the session ([WIDGET.md](WIDGET.md#the-look-on-android)). **Calculated** from the measured bytes, not measured with real phones:
 
 | For each person with the mailbox on Android | |
@@ -95,8 +107,8 @@ It needs no new paid service: $0, on Android and on the iPhone. Both look about 
 | Sign-in records, once they level off after 90 days | 277 KB |
 | Traffic a month | 0.9–1.6 MB |
 
-- That fits the free plan for the pilot and for about 500 such people, **not for 2,000**: the records alone fill the 500 MB at roughly 1,590.
-- Our own daily backup is the tighter limit: its traffic reaches the 5 GB at about 380 such people, if a backup is as large as the data.
+- The mailbox alone, without any other use of the app: the records fill the 500 MB at roughly 1,590 such people.
+- Also for the mailbox alone, our own daily backup is the tighter limit: its traffic reaches the 5 GB at about 380 such people, if a backup is as large as the whole database, the empty project included.
 - It only levels off if the daily clean-up runs. On a hosted server that has to be scheduled ([DEPLOYMENT.md](DEPLOYMENT.md), part 2).
 - "Active in the last 30 days" in `usage.mjs` then also counts phones on which only the mailbox looked and nobody opened the app.
 
@@ -112,7 +124,7 @@ It needs no new paid service: $0, on Android and on the iPhone. Both look about 
 
 - Tries without a connection are repeated after an hour. They don't reach the server.
 - The row goes with the session. Nothing has to be cleaned up.
-- How many such people the free plan carries: about 4,000 within its 5 GB of traffic a month, at the high figure and if nothing else used it. An estimate, not measured on a hosted server.
+- The looks alone would use up the 5 GB of traffic a month at about 4,000 iPhones, at the high figure. **That is not a number of users:** the app itself reaches its limits much earlier, see the table above.
 - The look needs no paid Apple account. Giving the app to others does, with or without the mailbox (below).
 
 ## Required, recommended, optional

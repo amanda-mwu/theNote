@@ -10,10 +10,10 @@ the two people of the pilot say. The limits in [KNOWN_LIMITATIONS.md](KNOWN_LIMI
 has used it. The owner's last corrections are in the code: notes and questions apart, an Archive that opens on what was put away, stamps that come by themselves instead of being
 collected, a cover for the app switcher, phone runs at GitHub that start only on purpose while the repository is private.
 **2026-12-25:** the owner's first changes from the pilot are built on top of it, see "From the pilot" below and [QA_RESULTS.md](QA_RESULTS.md).
-**2026-12-26:** a mailbox for the home screen, Android and iPhone, is built on the branch `feature/home-screen-widget`. **Not merged**, and not in the app of the pilot. How it works: [WIDGET.md](WIDGET.md).
-Tried on virtual phones with Android 16 and, briefly, 7, and on a simulated iPhone with iOS 26.4 ([QA_RESULTS.md](QA_RESULTS.md#the-mailbox-on-the-home-screen-2026-12-26)). Open: a real phone, and the owner's word to merge it.
-**2026-12-30, same branch:** the iPhone's mailbox looks by itself while the app is closed, about every 4 hours like Android, without push and for $0 (DECISIONS 52). The earlier statement that this needs push and a paid Apple account was wrong.
-State: built, reviewed, and seen on a simulated iPhone with a shortened interval; not merged. Results: [QA_RESULTS.md](QA_RESULTS.md#the-iphones-mailbox-looks-by-itself-2026-12-30).
+**2026-12-26:** a mailbox for the home screen, Android and iPhone, was built. **Merged on 2026-12-30** for the private pilot, by the owner's decision (DECISIONS 53). How it works: [WIDGET.md](WIDGET.md).
+Tried on virtual phones with Android 16 and, briefly, 7, and on a simulated iPhone with iOS 26.4 ([QA_RESULTS.md](QA_RESULTS.md#the-mailbox-on-the-home-screen-2026-12-26)). Open: a real phone.
+**2026-12-30:** the iPhone's mailbox looks by itself while the app is closed, about every 4 hours like Android, without push and for $0 (DECISIONS 52). The earlier statement that this needs push and a paid Apple account was wrong.
+State: built, reviewed, and seen on a simulated iPhone with a shortened interval. Results: [QA_RESULTS.md](QA_RESULTS.md#the-iphones-mailbox-looks-by-itself-2026-12-30).
 Open afterwards: real phones, the Android versions between, the battery over days.
 **Nothing of the version of 2026-12-24 waits for a test at GitHub.** Not run: real phones, Android 12, and what [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) names.
 **Next action:** the owner turns the repository private ([RELEASE.md](RELEASE.md#before-the-repository-turns-private-again)) and starts the pilot on real phones ([PILOT.md](PILOT.md)). Results of every check, and on which version, are in [QA_RESULTS.md](QA_RESULTS.md).
@@ -71,6 +71,9 @@ Built on 2026-12-25 unless it says otherwise. The app on the phone needs a new b
 | Nothing said where something unopened is | Small dots on Notes, Questions, "For you" and "Answered", without a number (DECISIONS 48) | built |
 
 ## Ideas for later, none of them needed for the pilot
+- **To evaluate: Android's mailbox could look the way the iPhone's does**, with the small question instead of a whole sync. Today each look renews the session, which leaves about 277 KB of sign-in records for each person and is what limits
+  the free plan first ([OPERATING_COSTS.md](OPERATING_COSTS.md#the-mailbox-on-the-home-screen)). Condition: letters written without a connection must still go out from the background as they do now, so a look may only be small
+  when nothing waits to be sent. To weigh: a second kind of key on Android, letters that are no longer on the phone before the app is opened, and what counts as using the account. Not started, not decided.
 - After opening, keep the envelope with its stamp small below the letter, as a keepsake.
 - A picture of its own for "Not quite yet" (under 12).
 - Putting the finished web page for invitation links (`site/invite.html`) online, together with the first hosted server.

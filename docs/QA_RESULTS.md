@@ -4,7 +4,7 @@ State of 2026-12-24, app code of commit `926f14c`. What changed in the app on 20
 How to repeat each check: [TESTING.md](TESTING.md). GitHub repeats the automated ones when code is pushed; its runs are under *Actions* in the repository.
 
 ## The iPhone's mailbox looks by itself, 2026-12-30
-Branch `feature/home-screen-widget`, not merged. App code of commit `e7ac60d`; only tests, tools and documents changed after it. Simulator and local test server only, **no physical iPhone**. What it should do: [WIDGET.md](WIDGET.md#the-look-on-the-iphone).
+Merged into `main` on 2026-12-30. App code of commit `e7ac60d`; only tests, tools and documents changed after it. Simulator and local test server only, **no physical iPhone**. What it should do: [WIDGET.md](WIDGET.md#the-look-on-the-iphone).
 A forced look and one that iOS started by itself are told apart ([TESTING.md](TESTING.md#phone-journeys)).
 
 | Check | Result |
@@ -28,7 +28,7 @@ A forced look and one that iOS started by itself are told apart ([TESTING.md](TE
 **Not run:** a physical iPhone, signing with a free or a paid Apple account, the full 4 hours, the battery.
 
 ## The mailbox on the home screen, 2026-12-26
-Branch `feature/home-screen-widget`, not merged. Android: **virtual phones only**, Android 16, and a short run on Android 7, against the local test server. What it should do: [WIDGET.md](WIDGET.md).
+Merged into `main` on 2026-12-30. Android: **virtual phones only**, Android 16, and a short run on Android 7, against the local test server. What it should do: [WIDGET.md](WIDGET.md).
 
 | Check | Result |
 |---|---|

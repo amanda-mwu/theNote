@@ -16,6 +16,10 @@ This is the only list. Other documents point here.
 | A lawyer's view on teens in Tennessee, Nebraska and Virginia ([CHILD_SAFETY.md](CHILD_SAFETY.md)) | US release to people under 18 |
 | A signed iPhone build on a real iPhone. So far the app ran only in Apple's simulator, there with a server ([QA_RESULTS.md](QA_RESULTS.md)) | iPhone release |
 | Any real phone at all: feel of the animations, vibration, TalkBack and VoiceOver by ear, battery, the mailbox on the home screen | Every release |
+| **The iPhone mailbox's key gets a limited life and is renewed safely.** Today it lives as long as its session, which has no fixed end ([SECURITY.md](SECURITY.md), accepted for the private pilot only) | Every public release |
+| **Signing out without a connection reliably ends the key on the server.** Today a copy made earlier works until that session is ended there (accepted for the private pilot only) | Every public release |
+| **The mailbox on the home screen tried on a real Android phone and a real iPhone**: adding, tapping, signing out, restart, locked phone, Low Power and Low Data Mode | Every public release |
+| **Its real timing and battery use**: the full 4 hours over several days on both, with the app closed, and the battery compared with and without it. So far: forced looks on Android, 5 instead of 240 minutes on the iPhone | Every public release |
 | A daily backup of the hosted server, by our own script (not built yet) or the paid plan, restored once. The promise that backups clear within 7 days depends on it | Every release |
 | A parental consent provider, and a lawyer's approval of the notice to parents. The server refuses test consent in production | Age 12 only, which stays closed until then |
 
