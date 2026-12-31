@@ -10,6 +10,7 @@ import { UnreadableDatabaseError, Vault, type DatabaseFiles } from '@/data/vault
 import { AppError, type ErrorCode } from '@/domain/errors';
 import { TERMS_VERSION } from '@/domain/limits';
 import type { Account, AgeBand, Child, Connection, Letter, LetterStyle } from '@/domain/types';
+import type { MailboxPort } from '@/state/mailbox';
 import { Runtime, type RuntimeDeps } from '@/state/runtime';
 
 export const ANA = '00000000-0000-4000-8000-00000000000a';
@@ -223,6 +224,8 @@ export class FakeServer {
         else this.put(user, { ...letter, ...rest, opened_at: opened ? '2026-12-20T09:00:00Z' : letter.opened_at });
         return null;
       }
+      case 'create_mailbox_key':
+        return { key: String(this.count(name)).padStart(64, 'e') };
       case 'set_preferences':
         Object.assign(box.account.preferences, args.p_patch);
         return null;
@@ -278,6 +281,9 @@ export class FakeAuth implements AuthPort {
   private readonly listeners = new Set<(user: AuthUser | null) => void>();
   constructor(private readonly server: FakeServer) {}
   current = async () => this.user;
+  /** Changes with every new sign-in, also of the same person. */
+  signInId = 's1';
+  session = async () => (this.user ? this.signInId : null);
   subscribe(listener: (user: AuthUser | null) => void) {
     this.listeners.add(listener);
     return () => void this.listeners.delete(listener);
@@ -335,7 +341,9 @@ export function makeRuntime(server = new FakeServer()) {
   /** The home screen. `calls` in the order they came; `record` is what lies there now. */
   const mailbox = {
     record: null as string | null, mayCheck: false, calls: [] as string[], fails: false,
-    show(record: string, mayCheck: boolean) {
+    /** The iPhone's half: tests/data/mailbox-looks.test.ts sets it. */
+    looks: undefined as MailboxPort['looks'],
+    show(record: string, mayCheck: boolean, _mayAsk: boolean) {
       if (mailbox.fails) throw new Error('no widgets here');
       Object.assign(mailbox, { record, mayCheck });
       mailbox.calls.push((JSON.parse(record) as { mail: string }).mail);

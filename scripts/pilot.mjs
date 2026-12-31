@@ -272,9 +272,9 @@ async function checkServer(state, address) {
   let told;
   await answers(`${base}/auth/v1/otp`, { ...post, body }, (status, text) => { told = `${status} ${text}`; return status !== 429; });
   if (told !== '200 {}' && !told?.startsWith('429 ')) stopWith(`Stopped for safety: the answer to a stranger tells who is invited (${told}).`);
-  // Asked as a visitor and in the database, for every function there is.
+  // Asked as a visitor and in the database, for every function there is. Visitors have one: the look of the iPhone's mailbox (docs/WIDGET.md).
   const open = psql(`select string_agg(proname, ', ') from pg_proc where pronamespace = 'public'::regnamespace
-    and (has_function_privilege('anon', oid, 'execute')
+    and (has_function_privilege('anon', oid, 'execute') and oid is distinct from to_regprocedure('public.mailbox_look(text)')
       or has_function_privilege('authenticated', oid, 'execute') and (proname like 'mod\\_%' or proname in ('purge_expired', 'consent_record'))
       or has_function_privilege('authenticated', oid, 'execute') and has_function_privilege('service_role', oid, 'execute'))`);
   if (open) stopWith('Stopped for safety: these functions are open to the wrong people:', open);

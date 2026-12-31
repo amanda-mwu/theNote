@@ -12,6 +12,8 @@ collected, a cover for the app switcher, phone runs at GitHub that start only on
 **2026-12-25:** the owner's first changes from the pilot are built on top of it, see "From the pilot" below and [QA_RESULTS.md](QA_RESULTS.md).
 **2026-12-26:** a mailbox for the home screen, Android and iPhone, is built on the branch `feature/home-screen-widget`. **Not merged**, and not in the app of the pilot. How it works: [WIDGET.md](WIDGET.md).
 Tried on virtual phones with Android 16 and, briefly, 7, and on a simulated iPhone with iOS 26.4 ([QA_RESULTS.md](QA_RESULTS.md#the-mailbox-on-the-home-screen-2026-12-26)). Open: a real phone, and the owner's word to merge it.
+**2026-12-30, same branch:** the iPhone's mailbox is to look by itself while the app is closed, about every 4 hours like Android, without push and for $0 (DECISIONS 52). The earlier statement that this needs push and a paid Apple account was wrong.
+State: TODO-RESULT. Results: [QA_RESULTS.md](QA_RESULTS.md#the-iphones-mailbox-looks-by-itself-2026-12-30).
 Open afterwards: real phones, the Android versions between, the battery over days.
 **Nothing of the version of 2026-12-24 waits for a test at GitHub.** Not run: real phones, Android 12, and what [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) names.
 **Next action:** the owner turns the repository private ([RELEASE.md](RELEASE.md#before-the-repository-turns-private-again)) and starts the pilot on real phones ([PILOT.md](PILOT.md)). Results of every check, and on which version, are in [QA_RESULTS.md](QA_RESULTS.md).
@@ -28,7 +30,7 @@ runs it can sign in as either.
 | Android test build and phone journeys | done on virtual phones: all ten on Android 14 with the final code; on Android 16 one with the final code, nine with an earlier build |
 | App switcher hides letters | seen on nine virtual Android versions, with gaps on Android 10 and in split screen ([KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md)); on the iPhone only partly: one page, dark theme, one simulator, by the picture iOS keeps |
 | iPhone: compiles unsigned, journeys with a server in the simulator, nothing readable left in its files | done in the simulator with the final app code |
-| iPhone: a real phone, TestFlight | waits for an Apple account |
+| iPhone: a real phone, TestFlight | TestFlight waits for the paid Apple account. One's own iPhone with a free account: possible for the mailbox, not proven for the whole app ([RELEASE.md](RELEASE.md#iphone)) |
 | Backup and restore | encrypted, daily if switched on, seven days, a second place if chosen ([RECOVERY.md](RECOVERY.md)); practised with made-up data; hosted: not yet |
 | Lost mailbox | recovery code, works from 7 days after it was made. Without one there is no way back: support gives no account back by hand |
 | Costs and capacity | measured and modelled, required and recommended apart ([OPERATING_COSTS.md](OPERATING_COSTS.md)); $0 a month for the pilot |

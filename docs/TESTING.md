@@ -21,6 +21,7 @@ weaknesses in dependencies. The phone runs (`android.yml`, `ios.yml`) start with
 free (`ios-again.yml`). While it is private they start only by hand, with the box `use_included_minutes` ticked, because those minutes cost money.
 To repeat a run choose "Re-run all jobs", never "Re-run failed jobs": that one starts nothing. In a private repository start a new run instead.
 `widget-ios.yml` puts the [mailbox](WIDGET.md) on the home screen of a simulator and photographs it. It follows the same rules about public and private, but starts by itself only on the branch `feature/home-screen-widget`.
+Its app is built with `MAILBOX_LOOK_MINUTES`, so that the iPhone's widget looks after minutes instead of 4 hours. A production build with that setting is refused.
 A failed app test leaves its name and circumstances in `test-results/failed-tests.log`.
 
 ## Phone journeys
@@ -32,6 +33,15 @@ The journeys can't run on Android 7, 9 and 10: the app forbids screenshots there
 `tests/pilot/recents.test.ts` can't show what the app switcher shows; that has to be seen on a phone of each version, see "Versions" in [RELEASE.md](RELEASE.md#versions).
 
 The same goes for the mailbox on the home screen: `tests/pilot/mailbox-widget*.test.ts` keep its settings in place, but how it looks and when it changes has to be seen on a phone.
+`tests/db/mailbox-key.test.mjs`, part of `npm run test:db`, compares the server's answer for the iPhone's widget with the app's own rule, and tries the key where it must not work.
+
+Say which kind of look a result is about; one does not prove the other:
+
+| Kind | Shows | Does not show |
+|---|---|---|
+| **Forced**: a test or the app asks for a new drawing | That a look works and what it draws | That the phone ever starts one |
+| **Started by the phone**, with the shortened interval, the app not running and nobody touching anything | That Android or iOS wakes it by itself | How long the phone waits in daily use |
+| **Started by the phone after the real 4 hours**, on a real phone | Daily use | – |
 
 `.maestro/extra` holds journeys that don't run by themselves, and a script:
 

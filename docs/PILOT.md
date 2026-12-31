@@ -62,7 +62,7 @@ Only in an app made from a version that has it. It shows whether something unope
 3. Let the other person send you a note and open the app: the flag goes up. Open the note: it goes down.
 
 With the app closed it looks about every 4 hours, only at home and while the computer is on, and Android may take longer. It never buzzes. If it seems old, open the app.
-On an iPhone, once there is a version to install: hold an empty spot, *Edit*, *Add Widget*, look for The Note. There it changes only when you use the app.
+On an iPhone, once there is a version to install: hold an empty spot, *Edit*, *Add Widget*, look for The Note. There, too, it looks about every 4 hours with the app closed; iOS decides when exactly, and it may take longer.
 
 Things worth telling each other afterwards: Did you miss a letter? Did the silence ever bother you? What would you be sad to lose?
 

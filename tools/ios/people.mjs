@@ -95,6 +95,9 @@ async function check() {
   const refused = await fetch(`${base}/rest/v1/rpc/my_status`, { method: 'POST', headers, body: '{}' });
   assert.ok([401, 403].includes(refused.status), `my_status without an account: ${refused.status}`);
   assert.match(await refused.text(), /permission denied/);
+  // The one thing a visitor may ask, with nothing but the public key in the head: the widget does so. A key nobody knows gets the closed mailbox.
+  assert.deepEqual(await post('/rest/v1/rpc/mailbox_look', { p_key: '0'.repeat(64) }), { mail: null });
+  assert.ok([401, 403].includes(await status('/rest/v1/rpc/create_mailbox_key', { method: 'POST', headers, body: '{}' })), 'a key without an account');
   await assert.rejects(post('/auth/v1/otp', { email: 'kid@example.com', create_user: true, data: { age_band: 'child' } }), /cannot be created/);
 }
 
@@ -124,7 +127,17 @@ async function rehearse() {
   const question = (await ada('sync_letters')).letters.find((l) => l.kind === 'question');
   await ada('send_answer', { p_letter_id: question.id, p_body: 'You did', p_stationery: 'cloud' });
   await control('answered', { question: 'What made you smile', body: 'You did' });
-  console.log('rehearsed: accounts, codes, invitation, note, question, answer, closed and opened door');
+  // As the widget does it, and with a connection that breaks.
+  const { key } = await ada('create_mailbox_key');
+  const look = () => post('/rest/v1/rpc/mailbox_look', { p_key: key });
+  await control('send', { kind: 'note', body: 'The kettle is on' });
+  const { mail: seen } = await look();
+  assert.match(seen, /^note/);
+  await control('cut');
+  await assert.rejects(look(), 'the connection does not break');
+  await control('open');
+  assert.deepEqual(await look(), { mail: seen });
+  console.log('rehearsed: accounts, codes, invitation, note, question, answer, closed and opened door, the look of the widget');
 }
 
 if (process.argv[2] === 'check') await check();

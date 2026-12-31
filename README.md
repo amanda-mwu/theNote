@@ -33,7 +33,7 @@ The browser is only a preview: its storage is not encrypted and it has no notifi
 | Android emulator | `npm run build:android:test`, then `adb install -r dist/app-release.apk` |
 | Two real Android phones at home | Three scripts, no accounts, no cost: [docs/PILOT.md](docs/PILOT.md). It uses a server of its own, not the development one |
 | iPhone simulator | On a Mac: `npm run ios`. Without one, GitHub builds it and plays the journeys: with every change to the app while the repository is public, only when started by hand while it is private (`.github/workflows/ios.yml`) |
-| A real iPhone | Needs an Apple Developer account, see [docs/RELEASE.md](docs/RELEASE.md) |
+| A real iPhone | Needs a Mac with Xcode and an Apple account; the App Store needs the paid program. Never tried, see [docs/RELEASE.md](docs/RELEASE.md) |
 
 The Android build runs in Docker, because native paths are too long for Windows. The app does not run in Expo Go: it uses an
 encrypted database that Expo Go doesn't have.

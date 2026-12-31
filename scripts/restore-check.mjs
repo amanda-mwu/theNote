@@ -124,8 +124,9 @@ const permissions = (db) => transaction(db, async () => {
     for (const k of Object.keys(own)) expect(got[k] === own[k], `${s.sub} sees ${got[k]} ${k} instead of ${own[k]}`);
   }
   // A plain Supabase server lets the API's roles call every new function in `public`, unless the migrations take that away.
+  // One is meant for visitors: the look with the key of a mailbox.
   for (const f of await db.rows(`select p.oid::regprocedure::text as name, has_function_privilege('anon', p.oid, 'execute') as anon from pg_proc p
-    where pronamespace = 'public'::regnamespace and (has_function_privilege('anon', p.oid, 'execute')
+    where pronamespace = 'public'::regnamespace and (has_function_privilege('anon', p.oid, 'execute') and p.oid is distinct from to_regprocedure('public.mailbox_look(text)')
       or has_function_privilege('authenticated', p.oid, 'execute') and has_function_privilege('service_role', p.oid, 'execute'))`)) {
     found.push(`${f.anon ? 'anyone, even signed out,' : 'every signed-in person and the moderator tool alike'} can call ${f.name}`);
   }
@@ -182,6 +183,7 @@ const BREAKS = [
   ['a block is lost', 'delete from private.blocks where blocked_id = (select min(blocked_id::text)::uuid from private.blocks)', /private\.blocks: \d+ rows/],
   ['another hashing key', 'update private.settings set pepper = extensions.gen_random_bytes(32)', /private\.settings: contents/],
   ['a recovery code is lost', 'delete from private.recovery_codes', /private\.recovery_codes: \d+ rows/],
+  ['the key of a mailbox is lost', 'delete from private.mailbox_keys', /private\.mailbox_keys: \d+ rows/],
   ['an invitation is lost', 'delete from private.invited_addresses', /private\.invited_addresses: \d+ rows/],
   ['anyone may register', `update private.settings set registration = 'open'`, /private\.settings: contents/],
   ['a missing sign-in identity', 'delete from auth.identities where id = (select min(id::text)::uuid from auth.identities)', /auth\.identities: \d+ rows/],
@@ -321,19 +323,22 @@ async function people() {
   const { code: recovery } = await rpc(h.withCode(noor), 'create_recovery_code');
   await sql(`update private.recovery_codes set works_from = now() - interval '1 minute' where user_id = $1`, [noor.id]);
   await rpc(h.withCode(theo), 'create_recovery_code');
+  // Mina's iPhone has a mailbox on the home screen.
+  const { key: mailbox } = await rpc(mina, 'create_mailbox_key');
   // Last, because nobody else could join after it: the switches of a private server, and somebody who may still come.
   const invited = `drill-${randomUUID().slice(0, 8)}@example.com`;
   await sql('select private.invite_address($1)', [invited]);
   await sql(`update private.settings set registration = 'invited', adults_only = true`);
-  return { h, mina, theo, ada, noor, vic, sol, remy, kit, lea, minaTheo, code, waiting, offer, held, ids, recovery, invited };
+  return { h, mina, theo, ada, noor, vic, sol, remy, kit, lea, minaTheo, code, waiting, offer, held, ids, recovery, invited, mailbox };
 }
 
 /** Things only the right data and the right hashing key make possible, done in the copy and taken back. */
 const stillWorks = (db, p) => transaction(db, async () => {
   const call = async (who, sql, params) => {
     await db.run('savepoint call');
-    await db.run(`set local role ${who === 'service_role' ? who : 'authenticated'}`);
-    await db.run(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify(who === 'service_role' ? { role: who } : { role: 'authenticated', sub: who.id, session_id: who.session,
+    const role = typeof who === 'string' ? who : 'authenticated';
+    await db.run(`set local role ${role}`);
+    await db.run(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify(typeof who === 'string' ? { role } : { role, sub: who.id, session_id: who.session,
       amr: [{ method: 'otp', timestamp: Math.floor(Date.now() / 1000) }] })]);
     try {
       const { r } = await db.one(`select public.${sql} as r`, params);
@@ -350,6 +355,7 @@ const stillWorks = (db, p) => transaction(db, async () => {
   };
   const profile = (who, age, ...enrollment) => call(who, `create_profile('Someone', 'fox', $1, $2${enrollment.length ? ', $3, $4' : ''})`, [p.h.born(age), p.h.TERMS, ...enrollment]);
 
+  assert.deepEqual(await call('anon', 'mailbox_look($1)', [p.mailbox]), { mail: 'everything' }, 'the key of a mailbox while its session is there');
   assert.equal(await profile(await arrive('stranger@example.com'), 30), 'not_allowed', 'a private server lets a stranger in');
   assert.equal(await profile(await arrive(p.waiting.email), 12), 'not_allowed', 'a server for adults lets a child in');
   assert.equal((await profile(await arrive(p.invited), 30)).profile?.age_band, 'adult', 'an invited address');
@@ -478,7 +484,11 @@ async function replay(db, p, manifest, idsFile, original) {
 
   // Theo's code waited at the time of the backup. By now its days are over, and he may have ended it since, because a thief had made it.
   await db.run(`update private.recovery_codes set works_from = $1::timestamptz + interval '1 second' where user_id = $2`, [manifest.made_at, p.theo.id]);
+  const keys = async () => (await db.one('select count(*) as n from private.mailbox_keys')).n;
+  assert.ok(await keys() > 0, 'no key of a mailbox came back, so its end cannot be seen');
   await psql(afterRestoreSql(manifest, { left, moved }));
+  assert.equal(await keys(), 0, 'a key of a mailbox outlives the session it belongs to');
+  assert.deepEqual((await db.one('select public.mailbox_look($1) as r', [p.mailbox])).r, { mail: null });
   assert.deepEqual(await db.rows(`select user_id as id, works_from > now() + interval '6 days' as waits from private.recovery_codes order by 2`),
     [{ id: p.noor.id, waits: false }, { id: p.theo.id, waits: true }]);
   const copy = await db.one(STATE, [p.ids]);

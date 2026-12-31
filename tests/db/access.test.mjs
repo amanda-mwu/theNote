@@ -7,6 +7,8 @@ import {
 
 const SERVICE_ONLY = ['consent_record', 'mod_act', 'mod_decide_appeal', 'mod_list_appeals', 'mod_list_reports', 'mod_set_legal_hold',
   'mod_view_report', 'purge_expired'];
+// The only function a visitor may call, and nobody else may. What it opens and when: tests/db/mailbox-key.test.mjs.
+const VISITORS = 'mailbox_look';
 
 let functions;
 let ana, ben, eve, ab, note, asked;
@@ -36,8 +38,8 @@ test('the public functions are exactly the ones in the contract', () => {
   assert.deepEqual(functions.map((f) => f.name), [
     'accept_guardian', 'accept_request', 'accept_terms', 'apply_age_signal', 'block_user', 'cancel_request', 'child_create_invitation',
     'child_decide_request', 'child_delete', 'child_enroll', 'child_export', 'child_new_pairing_code', 'child_release', 'child_remove_connection', 'child_revoke_consent',
-    'child_set_sharing', 'consent_record', 'consent_start', 'consent_status', 'consent_test_approve', 'create_invitation',
-    'create_profile', 'create_recovery_code', 'decline_request', 'delete_my_account', 'discard_signup', 'dismiss_notice', 'export_my_data', 'finish_recovery', 'list_sessions', 'mod_act',
+    'child_set_sharing', 'consent_record', 'consent_start', 'consent_status', 'consent_test_approve', 'create_invitation', 'create_mailbox_key',
+    'create_profile', 'create_recovery_code', 'decline_request', 'delete_my_account', 'discard_signup', 'dismiss_notice', 'export_my_data', 'finish_recovery', 'list_sessions', 'mailbox_look', 'mod_act',
     'mod_decide_appeal', 'mod_list_appeals', 'mod_list_reports', 'mod_set_legal_hold', 'mod_view_report', 'my_status', 'purge_expired',
     'recovery_code_status', 'redeem_invitation', 'remove_connection', 'remove_recovery_code', 'report', 'request_by_note_id', 'revoke_invitation', 'revoke_other_sessions',
     'revoke_session', 'rotate_note_id', 'send_answer', 'send_letter', 'set_connection_prefs', 'set_letter_state', 'set_note_id_lookup',
@@ -57,14 +59,15 @@ test('every table has row-level security and grants no writes; anon and service_
   assert.equal(await value(`select count(*)::int from pg_class where relnamespace = 'public'::regnamespace and relkind in ('r', 'v', 'm', 'S')`), 0);
 });
 
-test('every function has a fixed search_path and nothing is executable by PUBLIC or anon', async () => {
+test('every function has a fixed search_path and nothing but mailbox_look is executable by anon, and nothing by PUBLIC', async () => {
   const rows = await sql(`
     select p.oid::regprocedure::text as name, coalesce('search_path=""' = any (p.proconfig), false) as fixed,
       has_function_privilege('anon', p.oid, 'execute') as anon,
       exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a where a.grantee = 0) as everyone
     from pg_proc p where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace, 'app'::regnamespace)`);
   assert.ok(rows.length > 80);
-  for (const r of rows) assert.deepEqual({ ...r }, { name: r.name, fixed: true, anon: false, everyone: false });
+  for (const r of rows) assert.deepEqual({ ...r }, { name: r.name, fixed: true, anon: r.name === 'mailbox_look(text)', everyone: false });
+  assert.deepEqual(rows.filter((r) => r.anon).map((r) => r.name), ['mailbox_look(text)']);
 });
 
 test('a function added by a later migration starts without access', async () => {
@@ -83,14 +86,17 @@ test('internal helpers open to signed-in people are the known few', async () => 
   assert.deepEqual(rows.map((r) => r.proname), ['account_json', 'caller_id', 'iso', 'letter_json', 'people_view', 'recovery_waiting', 'require_caller', 'require_user']);
 });
 
-test('anon can call nothing', async () => {
-  for (const fn of functions) await denied(callWithNulls('anon', fn));
+test('anon can call mailbox_look and nothing else', async () => {
+  for (const fn of functions) {
+    if (fn.name === VISITORS) assert.deepEqual(await callWithNulls('anon', fn), { mail: null });
+    else await denied(callWithNulls('anon', fn));
+  }
 });
 
 test('signed-in people cannot call service functions, and service_role cannot call theirs', async () => {
   for (const fn of functions) {
-    if (SERVICE_ONLY.includes(fn.name)) await denied(callWithNulls(ana, fn));
-    else await denied(callWithNulls('service_role', fn));
+    if (SERVICE_ONLY.includes(fn.name) || fn.name === VISITORS) await denied(callWithNulls(ana, fn));
+    if (!SERVICE_ONLY.includes(fn.name)) await denied(callWithNulls('service_role', fn));
   }
 });
 
@@ -108,7 +114,7 @@ test('every function refuses a token whose session is gone, belongs to someone e
   const noSession = { ...ana, session: undefined };
   for (const who of [revoked, borrowed, nobody, noSession]) {
     for (const fn of functions) {
-      if (!SERVICE_ONLY.includes(fn.name)) await fails('not_signed_in', callWithNulls(who, fn));
+      if (!SERVICE_ONLY.includes(fn.name) && fn.name !== VISITORS) await fails('not_signed_in', callWithNulls(who, fn));
     }
   }
 });
@@ -153,7 +159,7 @@ test('someone without a profile, suspended, or without consent is stopped in eve
       delete_my_account: 'reauth_required', child_release: 'not_found', child_delete: 'not_found' }],
   ];
   for (const [who, code, exceptions] of cases) {
-    for (const fn of functions.filter((f) => !SERVICE_ONLY.includes(f.name))) {
+    for (const fn of functions.filter((f) => !SERVICE_ONLY.includes(f.name) && f.name !== VISITORS)) {
       const expected = exceptions[fn.name] ?? code;
       if (expected === 'ok') await callWithNulls(who, fn);
       else await fails(expected, callWithNulls(who, fn)).catch((e) => { throw new Error(`${fn.name} as ${code}: ${e.message}`); });

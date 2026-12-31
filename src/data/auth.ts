@@ -37,6 +37,8 @@ export type Recovered = { moved: true; codeSent: boolean } | { moved: 'unknown' 
 export interface AuthPort {
   /** Who is signed in according to this device. Needs no network and does not refresh. */
   current(): Promise<AuthUser | null>;
+  /** The id of the sign-in on this device. It stays when the token is renewed and changes with every new sign-in. */
+  session(): Promise<string | null>;
   /** Called with a user after signing in and with null when the session has ended. */
   subscribe(listener: (user: AuthUser | null) => void): () => void;
   /**
@@ -250,6 +252,15 @@ export function createAuth(client: AppClient, storage: KeyValue, { reviewEmail =
 
   return {
     current,
+
+    async session() {
+      const raw = await storage.get(SESSION_KEY);
+      try {
+        return signInOf((JSON.parse(raw ?? '') as Session).access_token) ?? null;
+      } catch {
+        return null;
+      }
+    },
 
     subscribe(listener) {
       const { data } = auth.onAuthStateChange((event, session) => {

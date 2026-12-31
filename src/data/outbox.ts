@@ -115,6 +115,14 @@ export class Outbox {
     });
   }
 
+  /** Whether something waits after which the server would say something else about what is unopened. */
+  async changesUnopened(): Promise<boolean> {
+    const rows = await this.deps.db.all<{ payload: string }>(
+      `SELECT payload FROM outbox WHERE kind IN ('state', 'connection') AND status <> 'attention'`,
+    );
+    return rows.some(({ payload }) => ['opened_at', 'archived', 'deleted', 'muted'].some((key) => key in (JSON.parse(payload) as object)));
+  }
+
   /** `live` items (child accounts) are tried once, now, and never sent in the background. */
   async addLetter(letter: SendLetterArgs, options: { person: string; draftId?: string; live: boolean }): Promise<string> {
     await this.deps.db.tx(async (sql) => {

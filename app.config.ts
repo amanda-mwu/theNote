@@ -31,6 +31,13 @@ if (pilotCa !== null) {
   if (!process.env.EXPO_PUBLIC_SUPABASE_URL?.startsWith('https://')) throw new Error('A pilot build needs an https address.');
 }
 
+// How often the mailbox on the home screen of an iPhone asks the server: every four hours. Nobody waits that long in a test (docs/WIDGET.md).
+const lookMinutes = process.env.MAILBOX_LOOK_MINUTES;
+if (lookMinutes) {
+  if (production) throw new Error('MAILBOX_LOOK_MINUTES is for tests, never for a production build.');
+  if (!/^\d{1,4}$/.test(lookMinutes) || Number(lookMinutes) < 5) throw new Error('MAILBOX_LOOK_MINUTES must be a whole number, 5 or more.');
+}
+
 const image = (name: string) => `./assets/images/${name}.png`;
 const cleartext = !production && Boolean(process.env.EXPO_PUBLIC_SUPABASE_URL?.startsWith('http://'));
 
@@ -153,7 +160,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     './plugins/escape-closes-dialogs.js',
     './plugins/no-reply-cache.js',
     './plugins/no-memory-sampling.js',
-    './plugins/mailbox-widget.js',
+    ['./plugins/mailbox-widget.js', {
+      server: process.env.EXPO_PUBLIC_SUPABASE_URL, publicKey: process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY, cleartext,
+      ...(lookMinutes && { minutes: Number(lookMinutes) }),
+    }],
     './plugins/newest-address.js',
     ...(pilotCa === null ? [] : [['./plugins/pilot-ca.js', { certificate: pilotCa }] as [string, { certificate: string }]]),
     ['expo-router', { root: './src/app', sitemap: false }],

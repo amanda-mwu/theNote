@@ -21,15 +21,17 @@ function work(expression, context) {
 }
 const fill = (text, context) => text.replace(/\$\{\{[\s\S]*?\}\}/g, (one) => work(one, context));
 
+/** The jobs that cost money: all but the small one that asks and the one that publishes. */
+const phonesOf = (file) => Object.keys(files[file].jobs).filter((name) => !['now', 'publish'].includes(name));
 /** What starts in one try of a run. `told` is what the run heard about "private" when it began, `is` what is true now. `kept`: "Re-run failed jobs". */
-function start(file, { event = 'push', told = 'public', is = told, tick = false, store, text = 'words', attempt = 1, kept = false }) {
+function start(file, { event = 'push', told = 'public', is = told, tick = false, store, only, text = 'words', attempt = 1, kept = false }, name = phonesOf(file)[0]) {
   const { jobs: { now, ...others }, concurrency } = files[file];
-  const [phone, job] = Object.entries(others).find(([name]) => name !== 'publish');
+  const [phone, job] = [name, others[name]];
   const github = {
     event_name: event, run_attempt: String(attempt), run_id: '77',
     event: { repository: { private: told === 'private' }, ...(event === 'push' && { head_commit: { message: text } }) },
   };
-  const context = { github, inputs: event === 'push' ? {} : { use_included_minutes: tick, store_pictures: store ?? false } };
+  const context = { github, inputs: event === 'push' ? {} : { use_included_minutes: tick, store_pictures: store ?? false, ...(only && { [`only_${only}`]: true }) } };
   const group = fill(concurrency.group, context);
   const asked = kept || Boolean(work(now.if, context));
   context.needs = { now: { outputs: asked ? { visibility: is, attempt: kept ? '1' : fill(now.outputs.attempt, context) } : {} } };
@@ -66,8 +68,10 @@ const table = [
 for (const file of PHONES) {
   for (const [name, how, asked, machine] of table) {
     test(`${file}: ${name}: ${machine ? 'starts' : 'does not start'}`, () => {
-      const run = start(file, how);
-      assert.deepEqual({ asked: run.asked, machine: run.machine }, { asked, machine });
+      for (const phone of phonesOf(file)) {
+        const run = start(file, how, phone);
+        assert.deepEqual({ asked: run.asked, machine: run.machine }, { asked, machine }, phone);
+      }
     });
   }
   test(`${file}: a run that does nothing stops no other; one that does replaces the last`, () => {
@@ -96,8 +100,8 @@ function goesOn({ job, context }, answer) {
   return status === 0;
 }
 for (const file of PHONES) {
-  test(`${file}: a job that waited asks again, and ends at once when it may not go on`, () => {
-    const push = start(file, {}), unticked = start(file, hand), ticked = start(file, { ...hand, tick: true }), again = start(file, { ...hand, tick: true, attempt: 2 });
+  for (const phone of phonesOf(file)) test(`${file} ${phone}: a job that waited asks again, and ends at once when it may not go on`, () => {
+    const [push, unticked, ticked, again] = [{}, hand, { ...hand, tick: true }, { ...hand, tick: true, attempt: 2 }].map((how) => start(file, how, phone));
     for (const run of [push, unticked, ticked, again]) assert.equal(goesOn(run, 'public'), true);
     for (const run of [push, unticked, again]) assert.equal(goesOn(run, 'private'), false);
     assert.equal(goesOn(ticked, 'private'), true);
@@ -117,11 +121,35 @@ test('the store pictures: by the text of a commit or by choice', () => {
   assert.equal(start('ios.yml', { ...hand, store: true }).store, 'true');
 });
 
+/** Which stages of the widget a run gets, as its first job works them out. GitHub may not answer: then `is` is ''. */
+function stagesOf(how) {
+  const { context } = start('widget-ios.yml', how);
+  const [{ run, env }] = files['widget-ios.yml'].jobs.now.steps;
+  const { status, stdout } = spawnSync(bash, ['-e', '-c', `gh() { echo "${how.is ?? how.told ?? 'public'}"; }\nGITHUB_OUTPUT=/dev/null\n${run}`], {
+    encoding: 'utf8', env: { ...process.env, GITHUB_REPOSITORY: 'o/r', ...Object.fromEntries(Object.entries(env).map(([name, value]) => [name, String(fill(value, context) ?? '').replace(/^null$/, '')])) },
+  });
+  assert.equal(status, 0);
+  return JSON.parse(/^stages=(.*)$/m.exec(stdout)[1]);
+}
+test('widget-ios.yml: all stages side by side, one when somebody asks for it, and only one at a time while a Mac costs money', () => {
+  assert.deepEqual(stagesOf({}), ['pictures', 'app', 'ended']);
+  assert.deepEqual(stagesOf({ text: "Fix\n\nwidget only ended $(exit 1) '" }), ['ended']);
+  assert.deepEqual(stagesOf({ ...hand, only: 'pictures' }), ['pictures']);
+  for (const is of ['private', '', 'internal']) assert.deepEqual(stagesOf({ ...hand, is, tick: true }), ['app']);
+  assert.deepEqual(stagesOf({ ...hand, told: 'private', tick: true, only: 'ended' }), ['ended']);
+  const { stage } = files['widget-ios.yml'].jobs;
+  assert.equal(stage.strategy['fail-fast'], false);
+  assert.deepEqual(Object.keys(stage.strategy.matrix), ['stage']);
+});
+
 test('what a run by hand can cost at most is what its box says', () => {
   const price = { 'macos-26': 0.062, 'ubuntu-24.04': 0.006, 'ubuntu-latest': 0.006 };
   const cost = (file) => {
-    const { phone, limit } = start(file, { ...hand, told: 'private', tick: true });
-    return Object.entries(files[file].jobs).reduce((sum, [name, job]) => sum + price[job['runs-on']] * (name === phone ? limit : job['timeout-minutes']), 0);
+    const how = { ...hand, told: 'private', tick: true };
+    return Object.entries(files[file].jobs).reduce((sum, [name, job]) => {
+      const minutes = phonesOf(file).includes(name) ? start(file, how, name).limit : job['timeout-minutes'];
+      return sum + price[job['runs-on']] * minutes * (job.strategy ? stagesOf(how).length : 1);
+    }, 0);
   };
   for (const file of PHONES) {
     const said = /at most \$([\d.]+) /.exec(files[file].on.workflow_dispatch.inputs.use_included_minutes.description)[1];
@@ -129,7 +157,15 @@ test('what a run by hand can cost at most is what its box says', () => {
   }
   assert.ok(2 * cost('ios.yml') + cost('android.yml') < 12);
   assert.equal(start('ios.yml', {}).limit, 145);
-  assert.equal(start('widget-ios.yml', {}).limit, 110);
+  // Together no longer than the one job it was before.
+  const minutes = (how) => phonesOf('widget-ios.yml').map((phone) => start('widget-ios.yml', how, phone).limit);
+  assert.deepEqual(minutes({}), [60, 85]);
+  assert.deepEqual(minutes({ ...hand, told: 'private', tick: true }), [25, 50]);
+  // The script counts its time by the same limit.
+  for (const how of [{}, { ...hand, told: 'private', tick: true }]) {
+    const { limit, job, context } = start('widget-ios.yml', how, 'stage');
+    assert.equal(fill(job.env.JOB_MINUTES, context), String(limit));
+  }
 });
 
 test('what starts anything at all: no clock, no other workflow than these, and a push only on main or on the branch of the widget', () => {
@@ -146,15 +182,26 @@ test('what starts anything at all: no clock, no other workflow than these, and a
 test('a finished app from the cache is used only for the same sources, and a change of them starts the phones', () => {
   const keys = {};
   for (const file of PHONES) {
-    const { on, jobs: { now: _now, publish: _publish, ...phone } } = files[file];
-    const [{ steps }] = Object.values(phone);
+    const { on, jobs: all } = files[file];
+    const { steps } = all[phonesOf(file)[0]];
     keys[file] = steps.find((step) => step.id === 'built').with.key;
     const sources = [...keys[file].matchAll(/'([^']+)'/g)].map(([, name]) => name);
     for (const name of ['src/**', 'plugins/**', 'modules/**', 'app.config.ts', 'babel.config.js', 'metro.config.js', 'package.json', 'package-lock.json']) assert.ok(sources.includes(name), `${file} ${name}`);
     for (const name of sources) assert.ok(on.push.paths.includes(name), `${file} ${name}`);
   }
-  // The same app, so each may use what the other has built.
-  assert.equal(keys['widget-ios.yml'], keys['ios.yml']);
+  // Not the same app: the one for the widget is built to look every few minutes. Neither may ever use what the other has built.
+  const kind = (file) => keys[file].split('${{')[0];
+  const { build, stage } = files['widget-ios.yml'].jobs;
+  assert.deepEqual([kind('ios.yml'), kind('widget-ios.yml')], ['ios-arm64-', `ios-arm64-look${build.env.MAILBOX_LOOK_MINUTES}-`]);
+  assert.equal(stage.env.MAILBOX_LOOK_MINUTES, build.env.MAILBOX_LOOK_MINUTES);
+  for (const [file, content] of Object.entries(files)) {
+    if (file !== 'widget-ios.yml') assert.ok(!JSON.stringify(content).includes('MAILBOX_LOOK_MINUTES'), `${file} may not change how often the widget asks`);
+  }
+  // It is kept before any step that can still fail, and the stages take that one and no other.
+  const names = build.steps.map((step) => step.name ?? step.uses.split('@')[0]);
+  assert.equal(names[names.indexOf('Build without signing') + 1], 'actions/cache/save');
+  assert.deepEqual(stage.steps.filter((step) => step.uses?.startsWith('actions/cache/')).map((step) => [step.with.key, step.with['fail-on-cache-miss']]),
+    [['${{ needs.build.outputs.app }}', true], ['${{ needs.build.outputs.hands }}', true]]);
 });
 
 test('ios-again.yml: never while private, never when repeated itself, only for the newest commit and not for ever', () => {

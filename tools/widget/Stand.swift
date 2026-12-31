@@ -1,7 +1,8 @@
 // Only for the run at GitHub, never part of the app. It takes the app's place on the simulator, with the app's name and with the finished widget of
 // the app inside, and does what the app does: writes a record with the app's own code and asks for a new drawing. So every state can be
 // photographed on the home screen without a way in for tests in the app itself.
-//   show RECORD | clear | draw       says in Documents/said.txt what it did
+//   show RECORD | clear | draw | keychain | look RECORD | left       says in Documents/said.txt what it did
+import Security
 import SwiftUI
 import UIKit
 import WidgetKit
@@ -30,6 +31,17 @@ struct Stand: App {
     if orders.contains("draw") {
       draw()
       say("drawn")
+    } else if orders.contains("keychain") {
+      say(keychain())
+    } else if let at = orders.firstIndex(of: "look"), at + 1 < orders.count {
+      do {
+        try makeDue(orders[at + 1])
+        WidgetCenter.shared.reloadAllTimelines()
+        say("due; on the home screen: \(widgets)")
+      } catch { say("FAILED: \(error)") }
+    } else if orders.contains("left") {
+      let status = SecItemCopyMatching(kept as CFDictionary, nil)
+      say(status == errSecItemNotFound ? "The key is gone." : "FAILED: the key is still there, or the Keychain does not say: \(status)")
     } else if let at = orders.firstIndex(of: "show"), at + 1 < orders.count {
       do {
         try MailboxStore().show(orders[at + 1])
@@ -41,6 +53,59 @@ struct Stand: App {
       WidgetCenter.shared.reloadAllTimelines()
       say("cleared; on the home screen: \(widgets)")
     }
+  }
+
+  /// Whether a program signed like the app may keep something in the Keychain under the name of the shared folder. An item of its own, made up.
+  static func keychain() -> String {
+    let item: [String: Any] = [
+      kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "stand-in", kSecAttrAccount as String: "stand-in",
+      kSecAttrAccessGroup as String: group,
+    ]
+    let words = Data("made up".utf8)
+    SecItemDelete(item as CFDictionary)
+    let new: [String: Any] = [kSecValueData as String: words, kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]
+    let added = SecItemAdd(item.merging(new) { $1 } as CFDictionary, nil)
+    var found: CFTypeRef?
+    let read = SecItemCopyMatching(item.merging([kSecReturnData as String: true]) { $1 } as CFDictionary, &found)
+    let deleted = SecItemDelete(item as CFDictionary)
+    // -34018: the program has no entitlement for this group.
+    guard added == errSecSuccess, read == errSecSuccess, found as? Data == words, deleted == errSecSuccess else {
+      return "FAILED: the Keychain with the group \(group): added \(added), read \(read), deleted \(deleted)"
+    }
+    return "The Keychain works with the group."
+  }
+
+  static let group = Bundle.main.object(forInfoDictionaryKey: "MailboxAppGroup") as? String ?? "?"
+  /// Where the app keeps the key of the widget (modules/mailbox-widget/ios/MailboxKeyring.swift).
+  static var kept: [String: Any] {
+    [
+      kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "mailbox-look", kSecAttrAccessGroup as String: group,
+      kSecAttrSynchronizable as String: false,
+    ]
+  }
+
+  struct Refused: Error { let status: OSStatus }
+
+  /// As if the app had written its record an hour ago and allowed the widget to ask, with a key that no server knows.
+  static func makeDue(_ record: String) throws {
+    try MailboxStore().show(record)
+    guard let folder = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)?.appendingPathComponent("Library/Application Support")
+    else { throw MailboxStore.NoFolder() }
+    let file = folder.appendingPathComponent("mailbox.json")
+    try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -3600)], ofItemAtPath: file.path)
+    try? FileManager.default.removeItem(at: folder.appendingPathComponent("look.json"))
+    SecItemDelete(kept as CFDictionary)
+    let secret = try JSONSerialization.data(withJSONObject: ["key": String(repeating: "0", count: 64), "session": "made up"])
+    let new: [String: Any] = [
+      kSecAttrAccount as String: UUID().uuidString, kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly, kSecValueData as String: secret,
+    ]
+    let status = SecItemAdd(kept.merging(new) { $1 } as CFDictionary, nil)
+    guard status == errSecSuccess else { throw Refused(status: status) }
+    // The same name of the record as in MailboxLook.swift. The last step, because it is the permission.
+    var about = stat()
+    guard stat(file.path, &about) == 0 else { throw MailboxStore.NoFolder() }
+    let id = "\(about.st_ino)-\(about.st_mtimespec.tv_sec)-\(about.st_mtimespec.tv_nsec)"
+    try Data("{\"v\":1,\"of\":\"\(id)\"}".utf8).write(to: folder.appendingPathComponent("ask.json"), options: .atomic)
   }
 
   /// Sheets with everything side by side. Drawn by the widget's own code, but not by the home screen: they are named so.

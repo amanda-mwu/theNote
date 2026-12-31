@@ -13,15 +13,21 @@ const part = (value) => Buffer.from(JSON.stringify(value)).toString('base64url')
 const visitor = `${part({ alg: 'HS256', typ: 'JWT' })}.${part({ role: 'anon', exp: Math.floor(Date.now() / 1000) + 86400 })}`;
 const ANON = `Bearer ${visitor}.${createHmac('sha256', env.GOTRUE_JWT_SECRET).update(visitor).digest('base64url')}`;
 
+let cutting = false;
 const door = createServer((ask, reply) => {
   const { pathname, search } = new URL(ask.url, 'http://door');
   const auth = /^\/auth\/v1\/(otp|verify|token|logout|user)$/.exec(pathname);
   const rest = /^\/rest\/v1\/rpc\/([a-z_]+)$/.exec(pathname);
-  const end = (status) => { ask.resume(); reply.writeHead(status).end(); };
+  // Of what is refused only that: an address nobody knows could hold anything.
+  const end = (status) => { console.log('refused', status); ask.resume(); reply.writeHead(status).end(); };
   if (!auth && !rest) return end(404);
   if (ask.headers.apikey !== env.PUBLIC_KEY) return end(401);
   // Without a signed-in person the app sends its public key; the server knows that visitor as `anon`.
   const bearer = ask.headers.authorization;
+  // Never headers, bodies or queries. A look of the widget brings nothing but its key, in the body: anything more is told by its kind.
+  const more = rest?.[1] !== 'mailbox_look' ? '' : `${search && ' with a query'}${bearer ? ' with a session' : ''}${ask.headers.cookie ? ' with a cookie' : ''}`;
+  console.log(`${cutting ? 'cut ' : ''}${ask.method} ${pathname}${more}`);
+  if (cutting) return ask.destroy();
   const headers = { ...ask.headers, authorization: !bearer || bearer.startsWith('Bearer sb_') ? ANON : bearer };
   const next = request(
     { host: '127.0.0.1', port: auth ? env.AUTH_PORT : env.REST_PORT, method: ask.method, path: `${auth ? `/${auth[1]}` : `/rpc/${rest[1]}`}${search}`, headers },
@@ -29,9 +35,9 @@ const door = createServer((ask, reply) => {
   );
   next.on('error', () => (reply.headersSent ? reply.destroy() : end(502)));
   ask.pipe(next);
-  console.log(ask.method, pathname); // never headers, bodies or queries
 });
 const open = () => new Promise((done, fail) => {
+  cutting = false;
   if (door.listening) return done();
   door.once('error', fail).listen(Number(env.DOOR_PORT), '127.0.0.1', done);
 });
@@ -39,6 +45,8 @@ const close = () => new Promise((done) => { door.close(done); door.closeAllConne
 
 const actions = {
   open, close, ...ben,
+  // As when the connection breaks: no answer to anybody, but the log still tells who asked. "open" ends it.
+  cut: () => { cutting = true; },
   health: async () => 'here',
 };
 createServer(async (ask, reply) => {

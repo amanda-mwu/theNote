@@ -120,8 +120,13 @@ function addExtension(project, { ios, bundleId, version, build, team }) {
   }, 'PBXTargetDependency'));
 }
 
-/** iPhone: the mailbox on the home screen (docs/WIDGET.md). It and the app share one small folder and nothing else. */
-module.exports = (config) => {
+/**
+ * iPhone: the mailbox on the home screen (docs/WIDGET.md). It and the app share one small folder and one entry of the Keychain, nothing else.
+ * `server` and `publicKey`: whom the widget asks while the app is closed; without them it never asks. `cleartext`: the address may be http.
+ * `minutes`: another time between two looks, for tests.
+ */
+module.exports = (config, { server, publicKey, cleartext = false, minutes } = {}) => {
+  if (server && !server.startsWith('https://') && !cleartext) throw differs('the address of the server is not encrypted');
   const own = config.ios?.bundleIdentifier;
   if (!own) throw differs('the app has no bundle identifier');
   const bundleId = `${own}.mailbox`, group = `group.${own}`;
@@ -150,6 +155,9 @@ module.exports = (config) => {
     const info = plist.parse(readFileSync(join(HOME, 'ios-widget/Info.plist'), 'utf8'));
     // Apple takes an extension only with the version of its app.
     Object.assign(info, { CFBundleDisplayName: config.name, CFBundleShortVersionString: version, CFBundleVersion: build, MailboxAppGroup: group });
+    if (server && publicKey) Object.assign(info, { MailboxServer: server, MailboxPublicKey: publicKey });
+    if (cleartext) info.NSAppTransportSecurity = { NSAllowsLocalNetworking: true };
+    if (minutes) info.MailboxLookMinutes = minutes;
     mkdirSync(folder, { recursive: true });
     writeFileSync(join(folder, 'Info.plist'), plist.build(info));
     writeFileSync(join(folder, `${TARGET}.entitlements`), plist.build({ [GROUPS]: [group] }));

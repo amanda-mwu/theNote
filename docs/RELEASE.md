@@ -26,7 +26,19 @@ Needed for every `eas-cli` command below. Not run yet.
   public it runs with a push and costs nothing; while it is private only by hand (below). It does not show that the app can be installed on an iPhone.
 - A build for a real iPhone needs macOS or EAS, and signing. From Windows: `npx eas-cli build --profile development --platform ios` (simulator) or `production` (signed, needs an
   Apple Developer membership).
-- The app carries a second program, the mailbox on the home screen, with the id `<app id>.mailbox` and the shared folder `group.<app id>`. Both must be signed; `plugins/mailbox-widget.js` tells EAS so. Never tried with an account.
+- The app carries a second program, the mailbox on the home screen, with the id `<app id>.mailbox` and the app group `group.<app id>`: a shared folder, and the Keychain group for the key of its looks. Both must be signed; `plugins/mailbox-widget.js` tells EAS so. Never tried with an account.
+- The mailbox looks by itself without push ([WIDGET.md](WIDGET.md#the-look-on-the-iphone)). Never set `MAILBOX_LOOK_MINUTES` for a store build; a production build with it is refused.
+- What each way needs (Apple's pages read on 2026-12-30):
+
+| | Simulator | Own iPhone, free Apple account | TestFlight and App Store |
+|---|---|---|---|
+| Cost | $0 | $0 | [99 USD a year](https://developer.apple.com/programs/whats-included/) |
+| Signing | None | Personal, [runs out after 7 days](https://developer.apple.com/support/compare-memberships/); 3 devices, 10 app ids, of which the app takes two | Through EAS |
+| [App Groups and Keychain sharing](https://developer.apple.com/help/account/reference/supported-capabilities-ios/) | Work without an account | Allowed | Allowed |
+| Push (not used) | – | Not allowed | Allowed |
+| Declared age range, which the app uses | – | **Not in Apple's table**, so signing the whole app this way is not proven | To be confirmed with an account |
+| Tried | Yes ([QA_RESULTS.md](QA_RESULTS.md)) | No | No |
+
 - Requirements: Xcode 26 and iOS 26 SDK, age rating questions, App Privacy, export compliance.
 - Export compliance: the app declares only exempt encryption (HTTPS, Keychain, and SQLCipher built on Apple's own cryptography). The owner confirms this at upload.
 - TestFlight: `npx eas-cli submit --platform ios`, then add internal testers in App Store Connect.

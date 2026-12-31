@@ -86,8 +86,9 @@ The bytes were measured before giving days and collected stamps were dropped (11
 - $25 carries 8 GB: everything in the table except 10,000 people with heavy use after two years, who add about $1 a month. Letters are never deleted to avoid it.
 
 ### The mailbox on the home screen
-It needs no new paid service: $0. But on Android each look with the app closed renews the session, about six times a day ([WIDGET.md](WIDGET.md#the-look-on-android)). It comes on top of the use in
-the tables above. **Calculated** from the measured bytes, not measured with real phones:
+It needs no new paid service: $0, on Android and on the iPhone. Both look about six times a day with the app closed, but not in the same way. It comes on top of the use in the tables above.
+
+**Android.** Each look is a sync of the app and renews the session ([WIDGET.md](WIDGET.md#the-look-on-android)). **Calculated** from the measured bytes, not measured with real phones:
 
 | For each person with the mailbox on Android | |
 |---|---:|
@@ -99,12 +100,27 @@ the tables above. **Calculated** from the measured bytes, not measured with real
 - It only levels off if the daily clean-up runs. On a hosted server that has to be scheduled ([DEPLOYMENT.md](DEPLOYMENT.md), part 2).
 - "Active in the last 30 days" in `usage.mjs` then also counts phones on which only the mailbox looked and nobody opened the app.
 
+**iPhone.** The widget asks one small question ([WIDGET.md](WIDGET.md#the-look-on-the-iphone)). It renews no session, so it adds **no sign-in records**, and nothing on the server grows with the number of looks:
+
+| For each iPhone with the mailbox | |
+|---|---:|
+| Looks a day, at most about | 6 |
+| Stored: one row with the key for each session, with its indexes | TODO-RESULT |
+| Traffic of one look, request and answer | TODO-RESULT |
+| Traffic a month, about 180 looks | TODO-RESULT |
+| Time of one look in the database | TODO-RESULT |
+
+- Tries without a connection are repeated after an hour. They don't reach the server.
+- The row goes with the session. Nothing has to be cleaned up.
+- How many such people the free plan carries: TODO-RESULT.
+- The look needs no paid Apple account. Giving the app to others does, with or without the mailbox (below).
+
 ## Required, recommended, optional
 **Required** means that a law, a store, a technical limit or a release rule of our own names it. "Ours" is the list in [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md#what-blocks-a-release).
 
 | Item | A month | Class | Why, or the risk without it and what costs $0 instead |
 |---|---:|---|---|
-| Apple membership | 8.25 | **Required** for iPhone | Apple's rule for the App Store and TestFlight |
+| Apple membership | 8.25 | **Required** for iPhone | Apple's rule for the App Store and TestFlight. Not needed for the simulator, nor for the mailbox to look by itself. Own iPhone with a free account: not proven for this app ([RELEASE.md](RELEASE.md#iphone)) |
 | Google Play account | 25 once | **Required** for Google Play | Google's rule |
 | Email sender | 0 | **Required**, hosted | Supabase's own reaches only the project's team. An ordinary mailbox does for few people; its daily limit decides how many |
 | CAPTCHA (Turnstile) | 0 | **Required**, public | Ours; production builds refuse to start without its key |

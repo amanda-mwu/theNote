@@ -34,7 +34,7 @@ unlocked phone, a store reviewer, a moderator, the operator. The app itself is n
 
 | Protection | Evidence |
 |---|---|
-| Only the functions of the contract are reachable; `anon` can run none; `service_role` only its eight | Tested |
+| Only the functions of the contract are reachable; `anon` can run exactly one, `mailbox_look`; `service_role` only its eight | Tested before `mailbox_look` was added; with it: TODO-RESULT |
 | 21 functions called with ids of other people: each refused, none acted | Tested |
 | Every function has an empty `search_path`; row-level security is on for every table | Tested |
 | A revoked session stops at once: API, Auth and refresh | Tested |
@@ -51,6 +51,10 @@ unlocked phone, a store reviewer, a moderator, the operator. The app itself is n
 | Browser stand-ins are not in the Android and iOS bundles and throw outside a browser | Bundles tested, throw read |
 | An invitation link never sends anything by itself; the app reads no session from links | Read |
 | The record for the mailbox on the home screen lies outside the encrypted database: fixed words only, no number, name, text, id or key, in no backup, deleted first when somebody signs out | App tests; on a virtual Android phone the record was gone after signing out |
+| The iPhone's widget never gets the session. Its key opens only `mailbox_look`, which answers with one of eleven fixed words or `null`, writes nothing, and gives the same `null` whatever the reason | TODO-RESULT |
+| That key is stored on the server only as a hash, one for each session, and ends with it. On the phone it lies in the Keychain, for this device only, shared by app and widget alone | TODO-RESULT |
+| After signing out, for another person, a session that ended or a suspension: closed mailbox, key useless, late answers dropped | TODO-RESULT |
+| The widget speaks HTTPS only (http only in a test build with a local server), follows no redirect and stores no reply or cookie | TODO-RESULT |
 | `thenote://mailbox` can be opened by any app: it only turns to a page, opens no letter and closes no page with unsaved words. On Android no other app can speak to the widget or change where its taps lead | App tests; the second part read |
 
 ## Secrets
@@ -159,6 +163,8 @@ Reviewed one by one on 2026-12-23, together with the "Accepted" list in [KNOWN_L
 | Changing the address needs both mailboxes | Low | Otherwise a stolen session could take the account | No | Whoever lost the old mailbox needs a recovery code made at least 7 days before, or loses the account | Accept. Support gives no account back by hand (DECISIONS 37) |
 | Only the app, not the server, stops a version that is too old | Low | It protects against faults, not attackers; the server checks every call anyway | Yes | A changed app can ignore it and gains nothing | Accept. Blocking, reporting, leaving and taking one's data work in an old version too |
 | The mailbox on the home screen shows that a note, question or answer is unopened, and its record is not encrypted | Low | The home screen has to draw it while the app is closed, and showing it is its purpose | No | Whoever sees the unlocked phone learns that much, never from whom or what. The writer learns nothing | Accept. Each person puts it up themselves; the app says beside it what others can see |
+| Whoever takes the key of the iPhone's mailbox out of the Keychain can ask which picture it shows, until the session ends | Low | The widget has to ask while the app is closed, and a key that can only look is the least it can hold | Partly | That something is unopened and of which kind; by asking again and again also when mail arrives and when its owner opens it, for as long as the session lives, which has no fixed end. No letter, name or number, and nothing can be changed | Proposed: accept; the owner decides. Signing out with a connection ends it, or ending the session under Devices |
+| Whoever signs out without a connection leaves the key's hash on the server until the session ends there | Low | The phone must forget at once and can't wait for a network | No | The key is gone from the phone, but a copy somebody made before keeps working until that session is ended, for example under Devices after signing in again | Proposed: accept, as for the session (finding 39); the owner decides |
 
 Two entries of that list, no push notifications and English only, are not about security.
 
@@ -183,6 +189,7 @@ does not use: checked on 2026-12-23, neither they nor `css-select` are in the ex
 - [x] On a virtual Android phone: database file unreadable, wipe on sign-out, account switch ([QA_RESULTS.md](QA_RESULTS.md))
 - [x] On Apple's simulator: files, cookies and the reply cache hold no letter, address or token, also after somebody else signs in
 - [ ] The picture in the app switcher: covered in the code (`PrivacyCover`, `plugins/private-recents.js`), with the limits named above. Seen on virtual phones with Android 7, 8, 9, 10, 11, 13, 14, 15 and 16 ([QA_RESULTS.md](QA_RESULTS.md#app-switcher-on-android)). iPhone: in the simulator (iOS 26.4) the picture iOS keeps is blank for one page (Write with the keyboard open, dark theme, the typed words scrolled out of view); not seen: words being hidden, a received letter, the light theme, the view while the finger is down, a real iPhone
-- [ ] The same checks on a real iPhone
+- [ ] The same checks on a real iPhone, there also the Keychain item of the mailbox after signing out
+- [ ] Independent review of the iPhone's looks: TODO-RESULT
 - [ ] Store age signals with real accounts. On iOS the code takes an upper bound of 13 as "under 13"; confirm what Apple really sends
 - [ ] Review account made as in `DATABASE.md`; its password is only in the store consoles. Remove the flag when it is not needed

@@ -1,8 +1,15 @@
-# The mailbox on the home screen of an iPhone (docs/WIDGET.md): builds the app for Apple's simulator, puts the widget on the home screen in both sizes and
-# photographs every state. At the end the real app signs somebody in and out, and is opened by taps on the widget. tools/widget/home.sh says how.
-# About 55 minutes, with a finished build in the cache about 30. Everything a run shows can be read by anybody. The pictures go to the branch
-# ci-results, folder widget-ios; those named "drawn-" are made by the widget's own code, but not by the home screen.
-# Which machines may start, and when, is explained in ios.yml. The branch of this feature starts it, so it can never stop a run on main.
+# The mailbox on the home screen of an iPhone (docs/WIDGET.md), on Apple's simulator. One Mac builds everything and finds the cheap mistakes first; then
+# up to three, side by side, each with a simulator of its own, do what tools/widget/home.sh calls a stage:
+#   pictures  every state of the widget on the home screen, light, dark and tinted
+#   app       the real app: nobody signed in, signing in, taps on the widget, a new letter that the widget has to find by itself while the app is
+#             closed, a broken connection, signing out
+#   ended     the session ends elsewhere: the closed mailbox, and no more questions
+# Asking by itself happens every 5 minutes in this build, and every 4 hours in every other one.
+# About 20 minutes for the build, none if it is in the cache, and 40 to 50 for the longest stage. Everything a run shows can be read by anybody. The
+# pictures go to the branch ci-results, folder widget-ios; those named "drawn-" are made by the widget's own code, but not by the home screen.
+# One stage alone: a commit that changes one of the files below and whose text holds "widget only app", or "ended", or "pictures". The finished build
+# of the last run is used if nothing in it changed; the folder on ci-results then holds that stage alone. "Re-run failed jobs" starts nothing, as in ios.yml, which explains which machines may start, and when.
+# The branch of this feature starts it, so it can never stop a run on main.
 name: Widget on the iPhone
 on:
   push:
@@ -18,12 +25,26 @@ on:
       - metro.config.js
       - package.json
       - package-lock.json
+      - supabase/**
+      - tools/ios/**
       - tools/widget/**
       - .github/workflows/widget-ios.yml
   workflow_dispatch:
     inputs:
       use_included_minutes:
-        description: 'Only while the repository is private: yes, use the included minutes. A Mac costs $0.062 a minute, at most $4.71 of the $12 a month.'
+        description: 'Only while the repository is private: yes, use the included minutes. One stage a run. A Mac costs $0.062 a minute, at most $4.71 of the $12 a month.'
+        type: boolean
+        default: false
+      only_pictures:
+        description: 'Only the pictures of every state'
+        type: boolean
+        default: false
+      only_app:
+        description: 'Only the real app (while the repository is private, this one is chosen if none is)'
+        type: boolean
+        default: false
+      only_ended:
+        description: 'Only the session that ends elsewhere'
         type: boolean
         default: false
 
@@ -46,16 +67,26 @@ jobs:
     outputs:
       visibility: ${{ steps.ask.outputs.visibility }}
       attempt: ${{ github.run_attempt }}
+      stages: ${{ steps.ask.outputs.stages }}
+      at: ${{ steps.ask.outputs.at }}
     steps:
       - id: ask
         env:
           GH_TOKEN: ${{ github.token }}
+          TEXT: ${{ github.event.head_commit.message }}
+          ONLY: ${{ inputs.only_pictures && 'pictures' || inputs.only_app && 'app' || inputs.only_ended && 'ended' || '' }}
         run: |
           visibility=$(gh api "repos/$GITHUB_REPOSITORY" --jq .visibility)
           echo "The repository is $visibility."
-          echo "visibility=$visibility" >> "$GITHUB_OUTPUT"
+          for one in pictures app ended; do
+            case "$TEXT" in *"widget only $one"*) ONLY=${ONLY:-$one} ;; esac
+          done
+          # Each stage is a Mac. While they cost something there is one at a time.
+          [ "$visibility" = public ] || ONLY=${ONLY:-app}
+          if [ -n "$ONLY" ]; then stages="[\"$ONLY\"]"; else stages='["pictures","app","ended"]'; fi
+          { echo "visibility=$visibility"; echo "stages=$stages"; echo "at=$(date +%s)"; } | tee -a "$GITHUB_OUTPUT"
 
-  simulator:
+  build:
     needs: now
     # Public: yes. Private: only the first try of a run started by hand with the box ticked. "Re-run failed jobs" does not ask again and starts
     # nothing; while the repository is public, use "Re-run all jobs".
@@ -63,7 +94,7 @@ jobs:
       ${{ needs.now.outputs.attempt == github.run_attempt && (needs.now.outputs.visibility == 'public'
       || (github.run_attempt == 1 && github.event_name == 'workflow_dispatch' && inputs.use_included_minutes)) }}
     runs-on: macos-26
-    timeout-minutes: ${{ needs.now.outputs.visibility == 'public' && 110 || 75 }}
+    timeout-minutes: ${{ needs.now.outputs.visibility == 'public' && 60 || 25 }}
     env:
       APP_VARIANT: preview
       EXPO_PUBLIC_VARIANT: preview
@@ -71,11 +102,13 @@ jobs:
       EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_simulator_only
       EXPO_PUBLIC_SUPPORT_EMAIL: support@example.com
       APP_ID: dev.thenote.app.preview
-      MAESTRO_CLI_NO_ANALYTICS: 1
-      MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: true
-      MAESTRO_DRIVER_STARTUP_TIMEOUT: 240000
+      # How often the closed app's widget asks. Only a test build may have it; without it, it is 4 hours.
+      MAILBOX_LOOK_MINUTES: 5
     outputs:
       report: ${{ steps.sent.outcome }}
+      app: ${{ steps.built.outputs.cache-primary-key }}
+      hands: ${{ steps.hands.outputs.cache-primary-key }}
+      at: ${{ steps.done.outputs.at }}
     steps:
       # This job may have waited for hours. If the repository turned private meanwhile, or GitHub does not say, it ends here.
       - name: Still allowed
@@ -93,11 +126,15 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with: { node-version: 24, cache: npm }
-      # The mistakes that cost nothing to find come first: what the compiler says about the widget takes two minutes, the app takes twenty.
+      # The mistakes that cost nothing to find come first: what the compiler says about the widget takes seconds, the app takes twenty minutes.
       - name: Chip and tools
+        env:
+          ASKED_AT: ${{ needs.now.outputs.at }}
         run: |
-          test "$(uname -m)" = arm64
           mkdir -p results
+          printf 'waited-for-a-mac\tpassed\t%s\n' $(($(date +%s) - ASKED_AT)) | tee -a results/steps.tsv
+          echo "BEGAN=$(date +%s)" >> "$GITHUB_ENV"
+          test "$(uname -m)" = arm64
           { sw_vers; xcodebuild -version; node --version; } | tee results/versions.txt
       - name: The widget alone
         timeout-minutes: 10
@@ -108,30 +145,40 @@ jobs:
             xcrun --sdk iphonesimulator swiftc -typecheck -parse-as-library -application-extension -swift-version 5 -module-name MailboxExtension \
               -target arm64-apple-ios16.4-simulator "$widget"/*.swift
             xcrun --sdk macosx swiftc -parse-as-library -swift-version 5 -o "$RUNNER_TEMP/check" \
-              "$widget/MailboxRecord.swift" "$widget/MailboxIcon.swift" modules/mailbox-widget/ios/MailboxStore.swift tools/widget/check.swift
+              "$widget"/Mailbox{Record,Icon,Look,Call}.swift modules/mailbox-widget/ios/MailboxStore.swift tools/widget/check.swift
             node tools/widget/records.mjs all | "$RUNNER_TEMP/check" "$RUNNER_TEMP/tried"
           } 2>&1 | tee results/build-errors.txt
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        id: hands
+        with:
+          path: home-build/Build/Products
+          key: ios-arm64-hands-${{ hashFiles('tools/widget/Home.xcodeproj/**', 'tools/widget/*.swift', 'tools/widget/Stand.*', 'modules/**') }}
       - name: The stand-in and the hands on the home screen
+        if: steps.hands.outputs.cache-hit != 'true'
         timeout-minutes: 12
         run: |
           xcodebuild build-for-testing -project tools/widget/Home.xcodeproj -scheme Home -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath home-build ARCHS=arm64 CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= > home.log 2>&1 \
             || { grep -E "error:|BUILD" home.log | sort -u | head -40 | tee -a results/build-errors.txt; exit 1; }
-          echo "STAND=$(ls -d "$PWD"/home-build/Build/Products/Release-iphonesimulator/Stand.app)" >> "$GITHUB_ENV"
-          echo "TESTS=$(ls "$PWD"/home-build/Build/Products/*.xctestrun)" >> "$GITHUB_ENV"
-      - name: Server on this Mac
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        if: steps.hands.outputs.cache-hit != 'true'
+        with:
+          path: home-build/Build/Products
+          key: ${{ steps.hands.outputs.cache-primary-key }}
+      # Signing in, letters, the key of the widget and its question, all without a phone.
+      - name: The server and its rules, without a phone
         timeout-minutes: 6
         run: |
-          echo "NOTE_BACKEND=$RUNNER_TEMP/note-backend" >> "$GITHUB_ENV"
+          export NOTE_BACKEND=$RUNNER_TEMP/note-backend
           set -o pipefail
-          NOTE_BACKEND=$RUNNER_TEMP/note-backend bash tools/ios/backend.sh start 2>&1 | tee results/backend.txt
-          sed 's/^/::add-mask::/' "$RUNNER_TEMP/note-backend/secrets"
-      # The same app is not built twice: a change of tools/widget alone uses the finished one.
+          { bash tools/ios/backend.sh start && node tools/ios/people.mjs rehearse; } 2>&1 | tee results/backend.txt
+          bash tools/ios/backend.sh stop
+      # The same app is not built twice. Never the one of ios.yml: that asks every 4 hours.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         id: built
         with:
           path: build/Build/Products/Release-iphonesimulator
-          key: ios-arm64-${{ hashFiles('src/**', 'assets/images/**', 'assets/fonts/**', 'plugins/**', 'modules/**', 'app.config.ts', 'babel.config.js', 'metro.config.js', 'package.json', 'package-lock.json') }}
+          key: ios-arm64-look5-${{ hashFiles('src/**', 'assets/images/**', 'assets/fonts/**', 'plugins/**', 'modules/**', 'app.config.ts', 'babel.config.js', 'metro.config.js', 'package.json', 'package-lock.json') }}
       - name: Native project and pods
         if: steps.built.outputs.cache-hit != 'true'
         timeout-minutes: 20
@@ -146,6 +193,7 @@ jobs:
             CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= > xcodebuild.log 2>&1 \
             || { grep -E "error:|BUILD" xcodebuild.log | sort -u | head -40 | tee results/build-errors.txt; exit 1; }
           tail -3 xcodebuild.log
+      # Kept at once, whatever happens after it.
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         if: steps.built.outputs.cache-hit != 'true'
         with:
@@ -154,19 +202,122 @@ jobs:
       - name: Look inside the app
         run: |
           app=$(ls -d "$PWD"/build/Build/Products/Release-iphonesimulator/*.app)
-          echo "APP=$app" >> "$GITHUB_ENV"
           widget=$app/PlugIns/MailboxExtension.appex
           test -f "$app/main.jsbundle"
           test -f "$widget/PrivacyInfo.xcprivacy"
           test "$(find "$widget/drawable-nodpi" -name "*.webp" | wc -l)" -eq 44
           read_plist() { /usr/libexec/PlistBuddy -c "Print :$2" "$1/Info.plist"; }
-          test "$(read_plist "$widget" CFBundleIdentifier)" = "$APP_ID.mailbox"
-          for name in CFBundleShortVersionString CFBundleVersion MailboxAppGroup; do test "$(read_plist "$widget" $name)" = "$(read_plist "$app" $name)"; done
+          is() { local got; got=$(read_plist "$widget" "$1"); [ "$got" = "$2" ] || { echo "::error::$1 of the widget is \"$got\", not \"$2\""; exit 1; }; }
+          is CFBundleIdentifier "$APP_ID.mailbox"
+          for name in CFBundleShortVersionString CFBundleVersion MailboxAppGroup; do is "$name" "$(read_plist "$app" "$name")"; done
+          # What the widget needs to ask by itself.
+          is MailboxLookMinutes "$MAILBOX_LOOK_MINUTES"
+          is MailboxServer "$EXPO_PUBLIC_SUPABASE_URL"
+          is MailboxPublicKey "$EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY"
+          # The simulator takes the entitlements from the program itself, where Xcode puts them for it; the signature does not say them. Without the
+          # group there is no shared folder and no shared Keychain.
+          for one in "$app" "$widget"; do
+            grep -aqF "<string>group.$APP_ID</string>" "$one/$(read_plist "$one" CFBundleExecutable)" || { echo "::error::$(basename "$one") does not have the group of the app"; exit 1; }
+          done
           { echo "The widget needs iOS $(read_plist "$widget" MinimumOSVersion), the app iOS $(read_plist "$app" MinimumOSVersion)"; du -sh "$app" "$widget" | sed 's|/.*/||'; } | tee -a results/versions.txt
-      # The first start of a new simulator moves its data for minutes, and how long depends on the Mac.
-      - name: Simulator
+      - name: Done
+        id: done
+        if: ${{ always() && steps.allowed.outcome == 'success' }}
+        env:
+          RESULT: ${{ job.status == 'success' && 'passed' || 'FAILED' }}
+          WHAT: ${{ steps.built.outputs.cache-hit == 'true' && 'finished-app-from-the-cache' || 'build' }}
+        run: |
+          mkdir -p results
+          now=$(date +%s)
+          printf '%s\t%s\t%s\n' "$WHAT" "$RESULT" $((now - ${BEGAN:-$now})) | tee -a results/steps.tsv
+          echo "at=$now" >> "$GITHUB_OUTPUT"
+      - name: Report
+        if: ${{ always() && steps.allowed.outcome == 'success' }}
+        env:
+          NOTE_BACKEND: ${{ runner.temp }}/note-backend
+        run: node tools/ios/report.mjs results report
+      - id: sent
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() && steps.allowed.outcome == 'success' }}
+        with: { name: report-build, path: report, retention-days: 7, overwrite: true }
+
+  stage:
+    needs: [now, build]
+    # The same condition as for the build, word for word: every Mac asks for itself.
+    if: >-
+      ${{ needs.now.outputs.attempt == github.run_attempt && (needs.now.outputs.visibility == 'public'
+      || (github.run_attempt == 1 && github.event_name == 'workflow_dispatch' && inputs.use_included_minutes)) }}
+    strategy:
+      # One that fails says nothing about the others.
+      fail-fast: false
+      matrix:
+        stage: ${{ fromJSON(needs.now.outputs.stages) }}
+    runs-on: macos-26
+    timeout-minutes: ${{ needs.now.outputs.visibility == 'public' && 85 || 50 }}
+    env:
+      STAGE: ${{ matrix.stage }}
+      APP_ID: dev.thenote.app.preview
+      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_simulator_only
+      MAILBOX_LOOK_MINUTES: 5
+      JOB_MINUTES: ${{ needs.now.outputs.visibility == 'public' && 85 || 50 }}
+      MAESTRO_CLI_NO_ANALYTICS: 1
+      MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: true
+      MAESTRO_DRIVER_STARTUP_TIMEOUT: 240000
+    steps:
+      - name: Still allowed
+        id: allowed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ON_PURPOSE: ${{ github.run_attempt == 1 && github.event_name == 'workflow_dispatch' && inputs.use_included_minutes }}
+        run: |
+          visibility=$(gh api "repos/$GITHUB_REPOSITORY" --jq .visibility)
+          case "$visibility $ON_PURPOSE" in
+            "public "* | "private true") echo "The repository is $visibility." ;;
+            *) echo "::error::The repository is no longer public, and nobody chose to use the included minutes."; exit 1 ;;
+          esac
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with: { node-version: 24 }
+      - name: Time
+        env:
+          BUILT_AT: ${{ needs.build.outputs.at }}
+        run: |
+          mkdir -p results
+          printf 'waited-for-a-mac\tpassed\t%s\n' $(($(date +%s) - BUILT_AT)) | tee -a results/steps.tsv
+          # Six minutes are left for the report.
+          echo "UNTIL=$(($(date +%s) + JOB_MINUTES * 60 - 360))" >> "$GITHUB_ENV"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: build/Build/Products/Release-iphonesimulator
+          key: ${{ needs.build.outputs.app }}
+          fail-on-cache-miss: true
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: home-build/Build/Products
+          key: ${{ needs.build.outputs.hands }}
+          fail-on-cache-miss: true
+      - name: Finished programs
+        run: |
+          echo "APP=$(ls -d "$PWD"/build/Build/Products/Release-iphonesimulator/*.app)" >> "$GITHUB_ENV"
+          echo "STAND=$(ls -d "$PWD"/home-build/Build/Products/Release-iphonesimulator/Stand.app)" >> "$GITHUB_ENV"
+          echo "TESTS=$(ls "$PWD"/home-build/Build/Products/*.xctestrun)" >> "$GITHUB_ENV"
+      - name: Server on this Mac
+        timeout-minutes: 6
+        run: |
+          echo "NOTE_BACKEND=$RUNNER_TEMP/note-backend" >> "$GITHUB_ENV"
+          set -o pipefail
+          NOTE_BACKEND=$RUNNER_TEMP/note-backend bash tools/ios/backend.sh start 2>&1 | tee results/backend.txt
+          sed 's/^/::add-mask::/' "$RUNNER_TEMP/note-backend/secrets"
+      # The first start of a new simulator moves its data for minutes, and how long depends on the Mac. Meanwhile the tool for signing in is fetched.
+      - name: Simulator and Maestro
         timeout-minutes: 18
         run: |
+          (
+            curl -fsSLo maestro.zip https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.14.0/maestro.zip
+            echo "8ec4d45b57d8fe1cabac5063fba93fe8badd1b0768a01918be2c192b28b96500  maestro.zip" | shasum -a 256 -c - && unzip -q maestro.zip -d "$RUNNER_TEMP"
+          ) &
+          maestro=$!
           read -r id name < <(xcrun simctl list devices available -j | node -e '
             const { devices } = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
             const phones = Object.entries(devices).flatMap(([system, list]) => list.map((d) => ({ ...d, system: system.split(".").pop() }))).filter((d) => d.name.startsWith("iPhone"));
@@ -176,19 +327,15 @@ jobs:
           echo "$name" | tee -a results/versions.txt
           start=$SECONDS
           xcrun simctl boot "$id" && xcrun simctl bootstatus "$id" -b
-          echo "The simulator started in $((SECONDS - start)) s" | tee -a results/versions.txt
+          printf 'simulator-start\tpassed\t%s\n' $((SECONDS - start)) | tee -a results/steps.tsv
           # Without these a new simulator covers its keyboard with an introduction and changes words that are typed.
           xcrun simctl spawn "$id" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
           for name in KeyboardAutocorrection KeyboardPrediction KeyboardShowPredictionBar; do
             xcrun simctl spawn "$id" defaults write com.apple.Preferences "$name" -bool false
           done
-      - name: Maestro
-        run: |
-          curl -fsSLo maestro.zip https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.14.0/maestro.zip
-          echo "8ec4d45b57d8fe1cabac5063fba93fe8badd1b0768a01918be2c192b28b96500  maestro.zip" | shasum -a 256 -c -
-          unzip -q maestro.zip -d "$RUNNER_TEMP"
+          wait "$maestro"
+      # home.sh ends by itself in time for the report.
       - name: On the home screen
-        timeout-minutes: 45
         run: |
           export JAVA_HOME="${JAVA_HOME_21_arm64:-$(/usr/libexec/java_home -v 17+)}"
           bash tools/widget/home.sh "$ID" "$APP" "$STAND" "$TESTS" "$RUNNER_TEMP/maestro/bin/maestro" results report
@@ -199,17 +346,16 @@ jobs:
         if: ${{ always() && steps.allowed.outcome == 'success' }}
         run: bash tools/ios/backend.sh stop
       # Only the cleaned report. The raw results hold sign-in codes.
-      - id: sent
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ always() && steps.allowed.outcome == 'success' }}
-        with: { name: report, path: report, retention-days: 7 }
+        with: { name: "report-${{ matrix.stage }}", path: report, retention-days: 7, overwrite: true }
 
   # Apart from the build, on a Linux machine: no package of the build ever runs with a token that may write.
   publish:
-    needs: simulator
+    needs: [now, build, stage]
     # Only when there is a report. When GitHub has no Mac to give, the run fails after about 15 minutes, without one: ci-results then still shows
     # the run before. Nothing was tested; start it again.
-    if: ${{ !cancelled() && needs.simulator.outputs.report == 'success' }}
+    if: ${{ !cancelled() && needs.build.outputs.report == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -218,7 +364,10 @@ jobs:
       # The only checkout that keeps its token: publish.sh pushes with it.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with: { name: report, path: "${{ runner.temp }}/report" }
+        with: { pattern: report-*, path: "${{ runner.temp }}/reports" }
       - env:
-          RESULT: ${{ needs.simulator.result }}
-        run: bash tools/ios/publish.sh widget-ios "$RUNNER_TEMP/report" "$RESULT"
+          RESULT: "build ${{ needs.build.result }}, stages ${{ needs.stage.result }}"
+          STAGES: ${{ needs.now.outputs.stages }}
+        run: |
+          bash tools/ios/together.sh "$RUNNER_TEMP/reports" "$RUNNER_TEMP/report" "$STAGES"
+          bash tools/ios/publish.sh widget-ios "$RUNNER_TEMP/report" "$RESULT"

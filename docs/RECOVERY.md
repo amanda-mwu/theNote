@@ -152,7 +152,7 @@ Everything since the backup is undone, also these, and no list exists for them. 
 - Only the project's own settings make it complete: repeat `DEPLOYMENT.md` part 2, steps 4 to 7 (auth settings and hook, SMTP, CAPTCHA, clean-up job,
   alert webhook), and give the app the new address and key. A new address needs a new app version, unless a custom domain is used.
 - The auth service there may be newer than the one in the backup. Its columns are matched by name; try it on a scratch project.
-- **Check the rights and the sign-in protections after a restore or move.** The first must return nothing, the second `no_password`, `no_user_metadata`,
+- **Check the rights and the sign-in protections after a restore or move.** The first must return exactly `mailbox_look(text)`, the second `no_password`, `no_user_metadata`,
   `keep_refused`, `follow_address` and `forget_users` on `auth.users`, `no_phone` and `no_identity_metadata` on `auth.identities`, and `no_stale_code` on `auth.one_time_tokens`:
 
 ```sql

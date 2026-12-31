@@ -19,7 +19,7 @@ afterAll(() => rmSync(folder, { recursive: true, force: true }));
 const before = process.env;
 afterEach(() => { process.env = before; });
 const load = (variant: string, values: Record<string, string> = {}) => {
-  const kept = Object.entries(before).filter(([name]) => !name.startsWith('EXPO_PUBLIC_') && name !== 'PILOT_CA_FILE');
+  const kept = Object.entries(before).filter(([name]) => !name.startsWith('EXPO_PUBLIC_') && name !== 'PILOT_CA_FILE' && name !== 'MAILBOX_LOOK_MINUTES');
   process.env = { ...Object.fromEntries(kept), APP_VARIANT: variant, EXPO_PUBLIC_VARIANT: variant, ...values } as unknown as NodeJS.ProcessEnv;
   let config!: ExpoConfig;
   jest.isolateModules(() => { config = jest.requireActual<{ default: Config }>('../../app.config').default({ config: {} } as ConfigContext); });
@@ -35,6 +35,18 @@ it('gives the authority of a pilot only to a preview build with an encrypted add
   expect(() => load('development', { ...PILOT, PILOT_CA_FILE: file(CA) })).toThrow('preview builds only');
   expect(() => load('preview', { PILOT_CA_FILE: file(CA), EXPO_PUBLIC_SUPABASE_URL: 'http://192.168.1.20:55421' })).toThrow('https');
   expect(() => load('preview', { ...PILOT, PILOT_CA_FILE: file(`${CA}-----BEGIN PRIVATE KEY-----\nMIIB\n-----END PRIVATE KEY-----\n`) })).toThrow('one certificate');
+});
+
+it('lets the mailbox of an iPhone ask more often than every four hours only in a build for tests', () => {
+  const widget = (config: string) => ((JSON.parse(config) as ExpoConfig).plugins!.find((one) => Array.isArray(one) && one[0] === './plugins/mailbox-widget.js') as [string, object])[1];
+  const { EXPO_PUBLIC_SUPABASE_URL: server, EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: publicKey } = REAL;
+  expect(widget(load('production', REAL))).toEqual({ server, publicKey, cleartext: false });
+  expect(widget(load('production', { ...REAL, MAILBOX_LOOK_MINUTES: '' }))).toEqual({ server, publicKey, cleartext: false });
+  const local = { EXPO_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:55321' };
+  expect(widget(load('preview', { ...local, MAILBOX_LOOK_MINUTES: '5' }))).toEqual({ server: local.EXPO_PUBLIC_SUPABASE_URL, cleartext: true, minutes: 5 });
+  expect(() => load('production', { ...REAL, MAILBOX_LOOK_MINUTES: '240' })).toThrow('never for a production build');
+  expect(() => load('production', { ...REAL, ...local })).toThrow('https');
+  for (const wrong of ['4', '0', '-5', '5.5', '5m', ' 6', '99999']) expect(() => load('preview', { ...local, MAILBOX_LOOK_MINUTES: wrong })).toThrow('whole number');
 });
 
 it('protects the letters on the phone in every kind of build', () => {

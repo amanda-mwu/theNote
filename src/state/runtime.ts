@@ -122,7 +122,7 @@ export class Runtime {
       revisions: NO_CHANGES,
       age: { band: null, birthMonth: null },
     }));
-    this.mailbox = new MailboxKeeper(this.store, deps.mailbox);
+    this.mailbox = new MailboxKeeper(this.store, deps.mailbox, () => deps.auth.session());
   }
 
   /** Call once at launch, or again after `loading` ended in an error. */
@@ -189,6 +189,7 @@ export class Runtime {
     if (this.user?.id === user.id) {
       this.user = user;
       this.store.setState((s) => ({ session: { ...s.session, email: user.email } }));
+      this.mailbox.signedInAgain();
     } else {
       await this.closeScope();
       this.epoch++;

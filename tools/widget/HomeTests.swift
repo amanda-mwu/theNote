@@ -49,23 +49,30 @@ final class HomeTests: XCTestCase {
     for wanted in [label, "Notes", "Questions"] where !named("label == %@", wanted).firstMatch.waitForExistence(timeout: 15) { throw stop("nothing says: \(wanted)") }
   }
 
-  /// A tap on a mailbox and one on a shortcut open the app. EXPECT names what each of the three pages has to show, with | between them.
+  /// Taps on the mailboxes and on shortcuts open the closed app. EXPECT names what each of the four pages has to show, with | between them.
   func testTap() throws {
     let frames = try JSONSerialization.jsonObject(with: Data(contentsOf: out.appendingPathComponent("frames.json"))) as? [String: [Double]] ?? [:]
     guard let small = frames["small"], let medium = frames["medium"], small.count == 4, medium.count == 4 else { throw stop("no frames") }
     let expected = environment["EXPECT"].map { $0.split(separator: "|").map(String.init) } ?? []
     let taps: [(String, [Double], CGFloat, CGFloat)] = [
       ("the small mailbox", small, 0.5, 0.5), ("Questions", medium, 0.7, 0.72), ("the mailbox of the medium one", medium, 0.2, 0.5),
+      ("Write", medium, 0.893, 0.72),
     ]
+    guard expected.count == taps.count else { throw stop("\(expected.count) pages are named for \(taps.count) taps") }
     for (index, (what, frame, across, down)) in taps.enumerated() {
       app.terminate()
       goHome()
+      guard ![.runningForeground, .runningBackground, .runningBackgroundSuspended].contains(app.state) else { throw stop("the app is not closed before the tap on \(what)") }
       let place = home.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: frame[0] + frame[2] * across, dy: frame[1] + frame[3] * down))
       place.tap()
       guard app.wait(for: .runningForeground, timeout: 60) else { throw stop("a tap on \(what) did not open the app") }
-      if index < expected.count {
-        let page = app.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES %@", expected[index])).firstMatch
-        guard page.waitForExistence(timeout: 30) else { throw stop("a tap on \(what) did not lead to \(expected[index])", app) }
+      let page = app.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES %@", expected[index]))
+      guard page.firstMatch.waitForExistence(timeout: 30) else { throw stop("a tap on \(what) did not lead to \(expected[index])", app) }
+      if what == "Write" {
+        // The pages with tabs have a button of this name at the bottom. Here it is the title, and only this page goes on to the envelopes.
+        guard app.buttons["Choose an envelope"].waitForExistence(timeout: 30),
+          page.allElementsBoundByIndex.contains(where: { $0.frame.height > 0 && $0.frame.maxY < app.frame.height * 0.3 })
+        else { throw stop("a tap on Write did not lead to the page titled Write", app) }
       }
       sleep(2)
       keep("tap-\(index + 1)", app)

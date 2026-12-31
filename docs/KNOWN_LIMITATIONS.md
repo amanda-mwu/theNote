@@ -61,10 +61,11 @@ This is the only list. Other documents point here.
 - **No push notifications.** New letters appear when the app is opened. The only notification is the optional daily reminder.
 - **The mailbox on the home screen can be late** ([WIDGET.md](WIDGET.md#when-the-picture-changes)):
   - Android: with the app closed it looks about every 4 hours, and Android may put that off without a latest time. Never for children, and not after "Force stop" until the app is opened.
-  - iPhone: it changes only when the app is used. More would need push and a paid Apple developer account; not built.
+  - iPhone: with the app closed the widget asks at the earliest every 4 hours. iOS decides when, and may put it off without a latest time. Not for children, not in Low Power or Low Data Mode, and not while something opened or put away on this phone waits to be sent.
+  - Installing the app on one's own iPhone with a free Apple account is not proven; giving it to others needs the paid program ([RELEASE.md](RELEASE.md#iphone)).
   - While the server can't be reached the last picture stays, in the pilot whenever the phone is away from home or the computer is off.
   - A changed text size of the phone may show only when the app is next used.
-  - Tried on virtual phones only: Android 16, briefly Android 7, and a simulated iPhone with iOS 26.4. No real phone, battery not measured: [QA_RESULTS.md](QA_RESULTS.md#the-mailbox-on-the-home-screen-2026-12-26).
+  - Tried on virtual phones only: Android 16, briefly Android 7, and a simulated iPhone with iOS 26.4. No real phone, battery not measured, the full 4 hours never waited for: [QA_RESULTS.md](QA_RESULTS.md#the-iphones-mailbox-looks-by-itself-2026-12-30).
 - **The mailbox on the home screen is seen by whoever sees the home screen**: that something is unopened, of which kind, and whether more than one. Its small record is not encrypted.
 - **English only.**
 - **The browser preview is not a product**: its storage is not encrypted.

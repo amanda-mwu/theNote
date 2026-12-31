@@ -77,6 +77,8 @@ export function createApi(rpc: Rpc) {
     listSessions: () => call<SessionInfo[]>('list_sessions'),
     revokeSession: (id: string) => act('revoke_session', { p_session_id: id }),
     revokeOtherSessions: () => act('revoke_other_sessions'),
+    /** For the mailbox on the home screen of an iPhone: can only ask what kind of mail is unopened, and ends with this session. `old`: one to delete. */
+    createMailboxKey: (old: string | null) => call<{ key: string }>('create_mailbox_key', { p_old: old }),
     /** Shown once. Works 7 days later; replaces one that still waits. Needs a fresh sign-in code, as exportMyData does. */
     createRecoveryCode: () => call<RecoveryWaiting & { code: string }>('create_recovery_code'),
     /** `made_on` is a day (`2026-12-31`), `works_from` a moment. `account.recovery_waiting` keeps the newest one also after it began to work. */

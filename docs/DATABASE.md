@@ -24,10 +24,11 @@ Postgres 17 on Supabase. What the functions do is in `CONTRACT.md`; this is how 
 | `…1000_recovery_code` | Back to an account without its mailbox: the code, the way in for a new address, the move |
 | `…1100_text_only_and_cleanup` | Refuses control characters, common data URLs and oversized input; the clean-up leaves busy rows for the next day and removes used sign-in tokens |
 | `…1224000100_stamps_are_decoration` | Drops giving days, collected stamps and the preferred stamp. The type `private.stamp` lists the designs; every letter keeps its own |
+| `…1230000100_mailbox_key` | The key with which the iPhone's mailbox looks, and the only function for visitors |
 
 Main tables: `profiles`, `connections` (one row per pair, replaced when they reconnect), `requests`, `retired_note_ids`, `letters` and `answers` (content), `mailbox` (one row
 per person per letter: private state or tombstone), `mailbox_counters`, `consents`, `enrollments`, `reports`,
-`appeals`, `refused_addresses`, `age_locked_addresses`, `invited_addresses`, `recovery_codes`, `deletions`, `notices`, `audit`.
+`appeals`, `refused_addresses`, `age_locked_addresses`, `invited_addresses`, `recovery_codes`, `mailbox_keys`, `deletions`, `notices`, `audit`.
 `settings` is one row: environment, terms version, hashing key, consent provider, oldest app version that still works, who may register.
 
 ## Access
@@ -36,6 +37,10 @@ per person per letter: private state or tombstone), `mailbox_counters`, `consent
 - Every function has an empty `search_path`. Execute is revoked from `public` by default, also for future functions; each migration
   grants its own.
 - `require_caller` runs first in every function: live `auth.sessions` row, profile, not suspended, consent for a child.
+- **The one exception is `mailbox_look`, the only function `anon` may call.** It checks the same by itself, because `require_caller` settles birthdays and a look may write
+  nothing: the key's session is there, belongs to the same person and is not past its time; the person is active and not a child today (`band_now`). It is `stable`, so the API runs it in a
+  transaction that cannot write. Its migration, `access.test.mjs`, the start of the pilot and the restore check refuse any other function for visitors.
+- `mailbox_keys` has one row for each session at most: session, person, keyed hash. It refers to `auth.sessions` and goes with the session, also when the auth service ends it.
 - What must stay hidden is decided in `private.people_view`: a request that reaches nobody has `to_id` null, and a declined or
   blocked one keeps showing as pending.
 - `requests.target_id` is whom a request was meant for, also when it never arrived. Rule for new code: **what the target sees depends on
@@ -147,6 +152,7 @@ sign-in record without a lock is always fine. After waiting, functions read agai
   leaves what is busy for the next day: `private.purge_rows` skips locked rows and gives up on a table after 10 ms when something that hangs on its rows is locked;
   an account gets 200 ms. The database looks for circles after a second. Use `purge_rows` for every new period.
 - A recovery takes the new address, both sign-in records and the profile, and only then trusts the code it had read.
+- `create_mailbox_key` takes the session first, holding nothing, then an advisory lock for that person. Whoever ends a session reaches its key only after the session.
 - The rate limit (advisory, per person and action) belongs to one person only. It is counted after 3; `send_letter` and `send_answer` take it before 3.
 
 **What is left.** On the day someone's age group changes, their first call locks everybody they know, and may then need a stranger: whose invitation or Note ID
@@ -180,6 +186,7 @@ indexes, page overhead and the space for large values. 1,000 letters sent throug
 | Note or answer of 1,500 Japanese characters | 4,200 |
 | Private state, for each person and letter; the same as a tombstone | 310 |
 | Rate counter (7 days) | 190 |
+| Key of an iPhone's mailbox, one for each session at most (20,000 made at once: 115–215) | 220 |
 | Each hour of use: used sign-in token (90 days) + two rows in Auth's log (30 days) | 300 + 640 |
 | **Average letter with everything (3 notes to 2 questions, 4 in 5 answered): short / medium / long** | **1,000 / 1,300 / 2,500** |
 
@@ -197,6 +204,10 @@ indexes, page overhead and the space for large values. 1,000 letters sent throug
   24 % larger and stayed so after vacuum; on 50,000 letters 5,100 changes made 2 %. The space is used again.
 - **An empty database:** 11.5 MB, and 34 MB with the other databases of the server, which Supabase counts too. A
   [new hosted project has 40–60 MB](https://supabase.com/docs/guides/platform/database-size), and the 500 MB hold for all projects of the organisation together.
+- **A look of the iPhone's mailbox** (2026-12-30; 10,000 letters in the mailbox, 3,000 of them one's own notes, which stay "unopened", among 200,000 rows of others): 3 ms in the database, 3–6 ms over HTTP on this
+  computer. The body is 76 bytes there and at most 27 back; headers and encryption are more than that (305 bytes of headers back). Every four hours: 6 a day, about 180 a month, nothing written.
+  No index was added: with one on what is unopened a look took 2.5–2.9 ms, no real gain, for up to 30 bytes a letter and more work at each opening. A first version with `limit 2` for each kind
+  read the mailboxes of everybody when nothing waited (15 ms, growing with all people); so all that waits is read first, by the owner's index.
 - `node scripts/usage.mjs` shows the owner how full it is and when it will be.
 
 **Looked for waste, found little.** Letter and answer text exists once; the only copy is the snapshot of a reported letter. Without their indexes, the queries on
@@ -233,6 +244,7 @@ The mailbox on an Android home screen adds about six renewed sessions a day ([OP
 | Used sign-in (refresh) tokens | 90 days, but never the one before the current: a phone that missed a reply comes back with it. A used token that comes back ends its session, which is how a copied one is noticed. **What is left:** when a phone was away for longer than 90 days and somebody else went on with its copied token, the phone has to sign in again and the other one stays signed in, until the person ends the other sessions |
 | Unfinished sign-ins of the auth service (`flow_state`) | 24 hours |
 | Hashed recovery codes, the working and the waiting one, with the day they were made | When used, replaced or removed, or with the account; the time of the last recovery stays with the account |
+| Hashed key of an iPhone's mailbox | With its session, or when a new one replaces it. No clean-up of its own |
 | Hashed address of an invited person | When the account is made, or when the owner withdraws it |
 | Audit | 2 years |
 | Notice (warning) | When the person dismisses it |

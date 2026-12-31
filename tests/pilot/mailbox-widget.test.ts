@@ -18,7 +18,8 @@ interface Built {
 }
 const { project: open } = jest.requireActual<{ project: (path: string) => Project }>('xcode');
 const { default: plist } = jest.requireActual<{ default: { parse: (text: string) => Record<string, unknown> } }>('@expo/plist');
-const plugin = jest.requireActual<(config: object) => Built>('../../plugins/mailbox-widget.js');
+interface Options { server?: string; publicKey?: string; cleartext?: boolean; minutes?: number }
+const plugin = jest.requireActual<(config: object, options?: Options) => Built>('../../plugins/mailbox-widget.js');
 
 const root = join(__dirname, '../..');
 const home = join(root, 'modules/mailbox-widget');
@@ -127,6 +128,42 @@ it('gives the app and the widget one folder to share, for each of the three apps
   }
 });
 
+describe('whom the widget may ask while the app is closed', () => {
+  const written = async (options?: Options) => {
+    const platformProjectRoot = mkdtempSync(join(folder, 'ios-'));
+    const config = plugin({ name: 'x', slug: 'x', version: '1.0.0', ios: { bundleIdentifier: 'a.b' } }, options);
+    const modRequest = { platformProjectRoot, nextMod: (c: unknown) => c };
+    await config.mods.ios.dangerous({ modRequest, modResults: null });
+    // Nothing of it belongs to the app.
+    expect((await config.mods.ios.infoPlist({ modRequest, modResults: {} })).modResults).toEqual({ MailboxAppGroup: 'group.a.b' });
+    const entitlements = plist.parse(readFileSync(join(platformProjectRoot, 'MailboxExtension/MailboxExtension.entitlements'), 'utf8'));
+    expect(entitlements).toEqual({ [GROUPS]: ['group.a.b'] });
+    const { MailboxServer, MailboxPublicKey, MailboxLookMinutes, NSAppTransportSecurity } = plist.parse(readFileSync(join(platformProjectRoot, 'MailboxExtension/Info.plist'), 'utf8'));
+    return { MailboxServer, MailboxPublicKey, MailboxLookMinutes, NSAppTransportSecurity };
+  };
+  const real = { MailboxServer: 'https://a.example.co', MailboxPublicKey: 'sb_publishable_x' };
+
+  it('the server of this build, encrypted, every four hours', async () => {
+    expect(await written({ server: real.MailboxServer, publicKey: real.MailboxPublicKey })).toEqual(real);
+    expect(await written()).toEqual({});
+    expect(await written({ server: real.MailboxServer })).toEqual({});
+  });
+  it('a server without encryption only when that is said, and more often only for tests', async () => {
+    expect(() => plugin({ name: 'x', slug: 'x', ios: { bundleIdentifier: 'a.b' } }, { server: 'http://127.0.0.1:55321', publicKey: 'k' })).toThrow('not encrypted');
+    expect(await written({ server: 'http://127.0.0.1:55321', publicKey: 'k', cleartext: true, minutes: 5 })).toEqual({
+      MailboxServer: 'http://127.0.0.1:55321', MailboxPublicKey: 'k', MailboxLookMinutes: 5, NSAppTransportSecurity: { NSAllowsLocalNetworking: true },
+    });
+  });
+});
+
+it('the widget says that it reads the times of its files, and collects nothing', () => {
+  const manifest = plist.parse(readFileSync(join(home, 'ios-widget/PrivacyInfo.xcprivacy'), 'utf8'));
+  expect(manifest).toEqual({
+    NSPrivacyTracking: false, NSPrivacyTrackingDomains: [], NSPrivacyCollectedDataTypes: [],
+    NSPrivacyAccessedAPITypes: [{ NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryFileTimestamp', NSPrivacyAccessedAPITypeReasons: ['C617.1'] }],
+  });
+});
+
 it('stops when the project looks different', async () => {
   for (const [part, other] of [
     ['productType = "com.apple.product-type.application"', 'productType = "com.apple.product-type.application.watchapp2"'],
@@ -144,7 +181,7 @@ it('stops when the project looks different', async () => {
 it('the widget knows the mail, the colors and the sentences of the app, and has a picture for each', () => {
   const swift = readFileSync(join(home, 'ios-widget/MailboxRecord.swift'), 'utf8');
   /** The texts of one list in Swift: `a, b = "c"` stands for a and c. */
-  const values = (name: string) => [...new RegExp(`enum ${name}: String, CaseIterable \\{([^}]+)\\}`).exec(swift)![1]!.matchAll(/(\w+)(?: = "(\w+)")?(?=,|\s*\n)/g)]
+  const values = (name: string) => [...new RegExp(`enum ${name}: String, CaseIterable \\{((?:\\s+case .+)+)`).exec(swift)![1]!.matchAll(/(\w+)(?: = "(\w+)")?(?=,|\s*(?:\n|$))/g)]
     .map(([, word, text]) => text ?? word!);
   const mails = Object.keys({
     empty: 0, note: 0, notes: 0, question: 0, questions: 0, answer: 0, answers: 0, note_question: 0, note_answer: 0, question_answer: 0, everything: 0,
@@ -165,10 +202,16 @@ it('the widget knows the mail, the colors and the sentences of the app, and has 
   expect(readdirSync(join(home, 'art/drawable-nodpi')).sort()).toEqual(names.sort());
 });
 
-it('the app and the widget look for the same file in the same place', () => {
-  const [store, record] = [join(home, 'ios/MailboxStore.swift'), join(home, 'ios-widget/MailboxRecord.swift')].map((file) => readFileSync(file, 'utf8')) as [string, string];
-  for (const file of [store, record]) expect(file).toContain('forInfoDictionaryKey: "MailboxAppGroup"');
-  expect(store).toContain('"Library/Application Support"');
-  expect(store).toContain('"mailbox.json"');
-  expect(record).toContain('"Library/Application Support/mailbox.json"');
+it('the app and the widget look in the same places', () => {
+  const swift = (name: string) => readFileSync(join(home, name), 'utf8');
+  const [store, look, keyring, keychain] = ['ios/MailboxStore.swift', 'ios-widget/MailboxLook.swift', 'ios/MailboxKeyring.swift', 'ios-widget/MailboxKeychain.swift'].map(swift) as [string, string, string, string];
+  for (const file of [store, look]) {
+    for (const same of ['forInfoDictionaryKey: "MailboxAppGroup"', '"Library/Application Support"', '"mailbox.json"', '"ask.json"', '"look.json"']) expect(file).toContain(same);
+  }
+  for (const file of [keyring, keychain]) {
+    // Every question to the Keychain begins with these, the name of the group among them.
+    for (const same of ['kSecAttrService as String: "mailbox-look"', 'kSecAttrAccessGroup as String: group', 'kSecAttrSynchronizable as String: false']) expect(file).toContain(same);
+  }
+  expect(keyring).toContain('kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly');
+  expect(keychain).not.toMatch(/SecItemAdd|SecItemUpdate|session/);
 });

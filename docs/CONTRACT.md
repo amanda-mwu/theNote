@@ -8,6 +8,7 @@ Constants live in `src/domain/`; a parity test compares them with the database.
   Reads use `SECURITY INVOKER` functions over tables protected by row-level security. Everything else is denied.
 - Every function resolves the caller with one helper that fails closed unless: there is a user id, the token's
   `session_id` still exists in `auth.sessions`, and (except where noted) the profile is `active`.
+  One function has no caller: `mailbox_look`, for visitors, by a key (see "The key of the iPhone's mailbox").
 - Errors: `raise exception '<code>'`, sqlstate `P0001`. Codes: `src/domain/errors.ts`. Messages never contain content.
 - A sender can never learn whether a letter was opened, saved, drafted, archived, deleted or reported,
   nor that a request was declined, or that they were blocked (it looks the same as a removed connection).
@@ -250,3 +251,19 @@ For somebody whose mailbox is gone. Whoever has **the code and any mailbox** get
 - Accepted: with a right code ten strangers a day can get a mail, and for up to 24 hours further ones without the code (DATABASE.md, "The auth service").
 - Whoever loses the mailbox within 7 days of making the first code cannot use it before those days are over. The app says so when it shows the code.
 - The old address gets no notice. The auth service would write one only for changes it makes itself, and the database cannot send mail.
+
+## The key of the iPhone's mailbox (2026-12-30)
+The widget extension looks about every four hours while the app is closed. It never gets the session. It gets a key that can ask one question.
+- `create_mailbox_key(p_old text default null) → {key}`: 64 characters `0-9a-f` (256 random bits), returned only here, stored as a keyed hash. For a signed-in
+  person; a child gets `not_allowed`. One key for each session: a new one ends the one before. `p_old` is the key the phone still holds: if it is the caller's own, also
+  of an earlier session, it ends too. Any other value is ignored without a word. Two calls at once: the last one counts. After a lost reply, call again.
+- `mailbox_look(p_key text) → {"mail": …}`, for **visitors only** (`anon`): `POST /rest/v1/rpc/mailbox_look` with the public key as `apikey` and no `Authorization`. The key
+  goes in the body, never in the address. It is the only function a visitor may call, and a signed-in person may not.
+- `mail` is one of `Mail` in `src/domain/mailbox.ts`, by the rule of the app (`findUnopened`, `hushedPeople`, `mailOf`): received notes and questions that are unopened and not
+  put away, and answers not looked at, also when the question was put away; without people who are quiet or blocked. A test compares the two over 600 made-up mailboxes.
+  What a phone has not sent yet the server cannot know, so the app does not let the widget ask before it has.
+- `{"mail": null}`, always with status 200 and nothing else (a NUL character in the key alone gives 400, before the function): malformed, unknown or replaced key, session ended or past its time, suspended, child. The reason is not told. From the
+  day a child turns 13 it is a teen here as everywhere. Every other status or body is no refusal.
+- **A look leaves no trace:** it writes nothing, does not renew the session, and does not count as using the account. No number, name, id, time or text leaves.
+- The key ends with its session at once: `revoke_session`, `revoke_other_sessions`, signing out, a recovery, account deletion, the steps after a restore. Signing out without a
+  connection removes it from the phone; on the server it lives until that session ends.
