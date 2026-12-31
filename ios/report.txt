@@ -1,16 +1,16 @@
 == Run
-commit 1264622d55, run 51911061186, 2026-12-26T07:30:09.082Z
+commit 254f13c909, run 52896497789, 2026-12-31T04:40:35.023Z
 
 == Steps (seconds)
-simulator-ready	passed	138
-journeys	FAILED	319
-storage-of-ada	FAILED	2
-names-on-notes	FAILED	157
-names-on-letter	FAILED	148
-names-on-write	FAILED	143
-other-person	FAILED	144
-storage-of-ben	FAILED	3
-storage-leftovers	passed	17
+simulator-ready	passed	426
+journeys	FAILED	404
+storage-of-ada	FAILED	5
+names-on-notes	FAILED	166
+names-on-letter	FAILED	179
+names-on-write	FAILED	166
+other-person	FAILED	123
+storage-of-ben	FAILED	2
+storage-leftovers	passed	20
 
 == Versions
 ProductName:		macOS
@@ -20,26 +20,26 @@ Xcode 26.6
 Build version 17F113
 v24.24.0
 iPhone 17 Pro iOS-26-4
-The simulator started in 283 s
+The simulator started in 113 s
 
 == Journeys
-FAILED  1-begin  90.529
+FAILED  1-begin  137.364
         Assertion is false: "Check your email" is visible
-FAILED  2-write  82.441
+FAILED  2-write  85.271
         Assertion is false: "Good (morning|afternoon|evening), Ada" is visible
-FAILED  3-read  8.505
+FAILED  3-read  3.068
         Unknown error
-FAILED  4-question  4.401
+FAILED  4-question  2.259
         Unknown error
-FAILED  5-offline  68.646
+FAILED  5-offline  75.162
         Assertion is false: "Good (morning|afternoon|evening), Ada" is visible
-FAILED  6-other-person  103.744
+FAILED  6-other-person  77.408
         Assertion is false: "Good (morning|afternoon|evening), Ada" is visible
-FAILED  letter  95.924
+FAILED  letter  127.103
         Assertion is false: "Good (morning|afternoon|evening), Ada" is visible
-FAILED  notes  102.385
+FAILED  notes  104.809
         Assertion is false: "Good (morning|afternoon|evening), Ada" is visible
-FAILED  write  98.686
+FAILED  write  100.437
         Assertion is false: "Good (morning|afternoon|evening), Ada" is visible
 
 == What was on the screen when it failed
@@ -52,8 +52,8 @@ FAILED  write  98.686
     We’ll send a short code to make sure it’s yours. There’s no password to remember. 370x48
     Email 370x22
     Email = ada@example.com 366x50
-    Something went wrong on our side. Please try again. 346x20
-    Something went wrong on our side. Please try again. 346x20
+    You’re offline. Please try again when you’re connected. 346x20
+    You’re offline. Please try again when you’re connected. 346x20
     It’s only for signing in and messages about your account. Other people never see it. 370x40
     It’s only for signing in and messages about your account. Other people never see it. 370x40
     Vertical scroll bar, 1 page = 0% 30x347
@@ -100,7 +100,7 @@ FAILED  write  98.686
     Next 370x54
     Skip the introduction 68x48
     I have an account 163x48
-    7:18 AM 34x20
+    4:27 AM 36x20
     Cellular = No signal 19x12
     SSID, 3 of 3 Wi-Fi bars 17x12
     100% battery power = Not charging 27x13
@@ -120,7 +120,7 @@ FAILED  write  98.686
     Next 370x54
     Skip the introduction 68x48
     I have an account 163x48
-    7:18 AM 34x20
+    4:28 AM 38x20
     Cellular = No signal 19x12
     SSID, 3 of 3 Wi-Fi bars 17x12
     100% battery power = Not charging 27x13
@@ -140,7 +140,7 @@ FAILED  write  98.686
     Next 370x54
     Skip the introduction 68x48
     I have an account 163x48
-    7:18 AM 34x20
+    4:28 AM 38x20
     Cellular = No signal 19x12
     SSID, 3 of 3 Wi-Fi bars 17x12
     100% battery power = Not charging 27x13
@@ -160,7 +160,7 @@ FAILED  write  98.686
     Next 370x54
     Skip the introduction 68x48
     I have an account 163x48
-    7:19 AM 34x20
+    4:29 AM 38x20
     Cellular = No signal 19x12
     SSID, 3 of 3 Wi-Fi bars 17x12
     100% battery power = Not charging 27x13
@@ -180,7 +180,7 @@ FAILED  write  98.686
     Next 370x54
     Skip the introduction 68x48
     I have an account 163x48
-    7:29 AM 36x20
+    4:40 AM 38x20
     Cellular = No signal 19x12
     SSID, 3 of 3 Wi-Fi bars 17x12
     100% battery power = Not charging 27x13
@@ -202,7 +202,7 @@ letter, step 6: Assertion is false: "Good (morning|afternoon|evening), Ada" is v
     Next 370x54
     Skip the introduction 68x48
     I have an account 163x48
-    7:24 AM 36x20
+    4:35 AM 37x20
     Cellular = No signal 19x12
     SSID, 3 of 3 Wi-Fi bars 17x12
     100% battery power = Not charging 27x13
@@ -222,7 +222,7 @@ notes, step 4: Assertion is false: "Good (morning|afternoon|evening), Ada" is vi
     Next 370x54
     Skip the introduction 68x48
     I have an account 163x48
-    7:22 AM 35x20
+    4:32 AM 37x20
     Cellular = No signal 19x12
     SSID, 3 of 3 Wi-Fi bars 17x12
     100% battery power = Not charging 27x13
@@ -244,7 +244,7 @@ write, step 6: Assertion is false: "Good (morning|afternoon|evening), Ada" is vi
     Next 370x54
     Skip the introduction 68x48
     I have an account 163x48
-    7:27 AM 35x20
+    4:38 AM 38x20
     Cellular = No signal 19x12
     SSID, 3 of 3 Wi-Fi bars 17x12
     100% battery power = Not charging 27x13
@@ -253,40 +253,40 @@ write, step 6: Assertion is false: "Good (morning|afternoon|evening), Ada" is vi
 Requested 1 shards, but it cannot be higher than the number of flows (0). Will use 1 shards instead.
 
 Waiting for flows to complete...
-[Failed] 1-begin (1m 31s) (Assertion is false: "Check your email" is visible)
-[Failed] 2-write (1m 22s) (Assertion is false: "Good (morning|afternoon|evening), Ada" is visible)
-[Failed] 3-read (9s)
-[Failed] 4-question (4s)
-[Failed] 5-offline (1m 9s) (Assertion is false: "Good (morning|afternoon|evening), Ada" is visible)
+[Failed] 1-begin (2m 17s) (Assertion is false: "Check your email" is visible)
+[Failed] 2-write (1m 25s) (Assertion is false: "Good (morning|afternoon|evening), Ada" is visible)
+[Failed] 3-read (3s)
+[Failed] 4-question (2s)
+[Failed] 5-offline (1m 15s) (Assertion is false: "Good (morning|afternoon|evening), Ada" is visible)
 
 5/5 Flows Failed
 
 == Last lines of names-on-notes
 Waiting for flows to complete...
-[Failed] notes (1m 42s) (Assertion is false: "Good (morning|afternoon|evening), Ada" is visible)
+[Failed] notes (1m 45s) (Assertion is false: "Good (morning|afternoon|evening), Ada" is visible)
 
 1/1 Flow Failed
 
 == Last lines of names-on-letter
 Waiting for flows to complete...
-[Failed] letter (1m 36s) (Assertion is false: "Good (morning|afternoon|evening), Ada" is visible)
+[Failed] letter (2m 7s) (Assertion is false: "Good (morning|afternoon|evening), Ada" is visible)
 
 1/1 Flow Failed
 
 == Last lines of names-on-write
 Waiting for flows to complete...
-[Failed] write (1m 39s) (Assertion is false: "Good (morning|afternoon|evening), Ada" is visible)
+[Failed] write (1m 40s) (Assertion is false: "Good (morning|afternoon|evening), Ada" is visible)
 
 1/1 Flow Failed
 
 == Last lines of other-person
 Waiting for flows to complete...
-[Failed] 6-other-person (1m 44s) (Assertion is false: "Good (morning|afternoon|evening), Ada" is visible)
+[Failed] 6-other-person (1m 17s) (Assertion is false: "Good (morning|afternoon|evening), Ada" is visible)
 
 1/1 Flow Failed
 
 == storage-leftovers
-dev.thenote.app.preview: 85546
+dev.thenote.app.preview: 90322
 Nothing of the older version is left.
 
 == storage-of-ada
