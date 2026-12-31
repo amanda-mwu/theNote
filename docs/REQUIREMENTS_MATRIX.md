@@ -44,7 +44,7 @@ work that needs nobody else. Pilot: two invited adults with Android phones and a
 | External keyboard (25) | Built, not verified | Us: writing, sealing, sending and opening a letter by keys alone was reported, but no record was kept; repeat it [project] | Only for people who use one | Accessibility | – |
 | Order of focus, listening to it (25) | Built, not verified | A person who listens to TalkBack; VoiceOver needs an iPhone | Only for people who use one | Accessibility | Who listens |
 | Slower phones (17) | Built, not verified | A real, older phone | The two phones will show it | Feel on cheap phones | – |
-| Mailbox on the home screen (18), not in the brief | Partial | Real phones, the Android versions between 7 and 16, iOS other than 26.4 [project]. The iPhone's own looks with the app closed: TODO-RESULT | None: on a branch, not in the pilot app | Can be late: Android and iOS decide when a look runs | When to merge it |
+| Mailbox on the home screen (18), not in the brief | Partial | Real phones, the Android versions between 7 and 16, iOS other than 26.4 [project]. The iPhone's own looks with the app closed: seen in the simulator, with a shortened interval | None: on a branch, not in the pilot app | Can be late: Android and iOS decide when a look runs | When to merge it |
 | Encryption on the way (21) | Blocked externally | A hosted server | None: the pilot is encrypted since the third round [project] | Blocks | When to open a hosted server |
 | Signed bundle (30) | Blocked externally | Expo and Google accounts | None: the pilot app has its own key | Blocks Google Play | Accounts, final app id |
 | Signed iPhone build, TestFlight (30) | Blocked externally | Apple developer account, paid | No iPhone in the pilot | Blocks iPhone | Account, yearly fee |
@@ -271,7 +271,7 @@ work that needs nobody else. Pilot: two invited adults with Android phones and a
 | Daily reminder at a chosen time | Verified | [record] journey 07: scheduled | Nobody has waited for one to appear |
 | Nothing private, no pressure, no push | Verified | [run] fixed text in `data/reminders.ts`; DECISIONS 11 | Text differs from the example, which would claim that a letter waits |
 | Ends with sign-out, deletion, lost permission | Verified | [run] `runtime.test.ts:91,122` | |
-| Mailbox on the home screen, added by the project on 2026-12-26 (DECISIONS 49, 50, 52) | Partial | [project] `data/mailbox.test.ts`, `screens/settings/mailbox.test.tsx`, `screens/shared/mailbox-tap.test.tsx`; tried on virtual phones with Android 16 and 7 and a simulated iPhone with iOS 26.4, [QA_RESULTS.md](QA_RESULTS.md#the-mailbox-on-the-home-screen-2026-12-26). The iPhone's looks with the app closed, `db/mailbox-key.test.mjs` and a simulator: TODO-RESULT | No real phone, no older Android; the full 4 hours never waited for |
+| Mailbox on the home screen, added by the project on 2026-12-26 (DECISIONS 49, 50, 52) | Partial | [project] `data/mailbox.test.ts`, `screens/settings/mailbox.test.tsx`, `screens/shared/mailbox-tap.test.tsx`; tried on virtual phones with Android 16 and 7 and a simulated iPhone with iOS 26.4, [QA_RESULTS.md](QA_RESULTS.md#the-mailbox-on-the-home-screen-2026-12-26). The iPhone's looks with the app closed, `db/mailbox-key.test.mjs` and a simulator: passed, with a shortened interval, [QA_RESULTS.md](QA_RESULTS.md#the-iphones-mailbox-looks-by-itself-2026-12-30) | No real phone, no older Android; the full 4 hours never waited for |
 
 ## 19. On the device and between devices
 

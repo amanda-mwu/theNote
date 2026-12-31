@@ -4,24 +4,25 @@ State of 2026-12-24, app code of commit `926f14c`. What changed in the app on 20
 How to repeat each check: [TESTING.md](TESTING.md). GitHub repeats the automated ones when code is pushed; its runs are under *Actions* in the repository.
 
 ## The iPhone's mailbox looks by itself, 2026-12-30
-Branch `feature/home-screen-widget`, not merged, commit TODO-RESULT. Simulator and local test server only, **no physical iPhone**. What it should do: [WIDGET.md](WIDGET.md#the-look-on-the-iphone).
+Branch `feature/home-screen-widget`, not merged. App code of commit `e7ac60d`; only tests, tools and documents changed after it. Simulator and local test server only, **no physical iPhone**. What it should do: [WIDGET.md](WIDGET.md#the-look-on-the-iphone).
 A forced look and one that iOS started by itself are told apart ([TESTING.md](TESTING.md#phone-journeys)).
 
 | Check | Result |
 |---|---|
-| App closed, a new letter, nobody touches the phone: the widget changes by a look that iOS started, with a shortened interval | TODO-RESULT |
-| A forced look | TODO-RESULT |
+| App closed, a new letter, nobody touches the phone: the widget changes by a look that iOS started, with a shortened interval | Yes, on the simulated iPhone (iPhone 17 Pro, iOS 26.4): 335 seconds after the last word it had (planned: 300 or later), one request, the question lies in both sizes. The app was looked for 125 times meanwhile and never ran |
+| A forced look | Worked with a made-up key: the widget read the key and heard the refusal |
 | Without the test setting the interval is 4 hours; a production build with it is refused | Yes, in the tests of the logic and of the configuration. The 4 hours themselves were not waited for |
 | The server's answer compared with the app's own rule, over many made-up mailboxes | The same in 600 mailboxes, all 11 kinds among them |
 | Request and answer hold only the key and one word | Yes: 76 bytes sent, 17 to 27 received, plus the usual headers and the public key of the app |
-| Signing out, another person, session ended, suspended: closed mailbox, key useless | TODO-RESULT |
+| A session that was ended elsewhere, app closed, nobody touches the phone | Seen on the simulated iPhone: iOS started the look by itself, 332 seconds after the last word (planned for this test: 300 or later). One request, the mailbox closed in both sizes, the key was given up, and no request came in the next 11 minutes |
 | An answer that comes after signing out | Dropped, with nobody or somebody else signed in by then, at every step of a look. Tried with stand-ins for the Keychain, not with Apple's |
 | A look writes nothing on the server; bytes and time of one look | Nothing written. [Figures](OPERATING_COSTS.md) |
-| Server unreachable or an unclear answer: the picture stays | TODO-RESULT |
-| "Write" on the medium mailbox, with the app closed, leads to the page for writing | TODO-RESULT |
+| Server unreachable or an unclear answer: the picture stays | Yes: a look that iOS started 341 seconds after the last one, connection cut, nothing changed. Unclear answers: 31 pairs of status and answer in the tests of the logic |
+| "Write" on the medium mailbox, with the app closed, leads to the page for writing | Yes, on the simulated iPhone, picture looked at |
 | All ten Android journeys on the final code | All passed at the first try, app code of `e7ac60d`, two virtual phones with Android 16 side by side |
 | App tests, database tests, script tests | 1,080 app tests passed, and two added afterwards; 288 database tests passed, none skipped; 95 script tests of the workflows and the iPhone check passed |
-| Run at GitHub | TODO-RESULT |
+| Signing out in the app | Closed mailbox, record and last look gone from the phone, the key gone from the server. Another person and a suspension: tests only |
+| Run at GitHub | 52874798140: build, pictures and "session ended" passed; the part with the real app stopped at signing in, because the test server's sign-in service answered with an error whose cause is not known. 52885703309 repeated that part alone: passed at the first sign-in. An attempt on Intel Macs (52876029180) built the app, but the Macs were too slow and lost their connection: no result for the widget |
 | Independent review of the final fixes | Security, behaviour and code quality: accepted, nothing required in the code. [What they found](AGENT_REVIEWS.md) |
 
 **Not run:** a physical iPhone, signing with a free or a paid Apple account, the full 4 hours, the battery.

@@ -12,8 +12,8 @@ collected, a cover for the app switcher, phone runs at GitHub that start only on
 **2026-12-25:** the owner's first changes from the pilot are built on top of it, see "From the pilot" below and [QA_RESULTS.md](QA_RESULTS.md).
 **2026-12-26:** a mailbox for the home screen, Android and iPhone, is built on the branch `feature/home-screen-widget`. **Not merged**, and not in the app of the pilot. How it works: [WIDGET.md](WIDGET.md).
 Tried on virtual phones with Android 16 and, briefly, 7, and on a simulated iPhone with iOS 26.4 ([QA_RESULTS.md](QA_RESULTS.md#the-mailbox-on-the-home-screen-2026-12-26)). Open: a real phone, and the owner's word to merge it.
-**2026-12-30, same branch:** the iPhone's mailbox is to look by itself while the app is closed, about every 4 hours like Android, without push and for $0 (DECISIONS 52). The earlier statement that this needs push and a paid Apple account was wrong.
-State: TODO-RESULT. Results: [QA_RESULTS.md](QA_RESULTS.md#the-iphones-mailbox-looks-by-itself-2026-12-30).
+**2026-12-30, same branch:** the iPhone's mailbox looks by itself while the app is closed, about every 4 hours like Android, without push and for $0 (DECISIONS 52). The earlier statement that this needs push and a paid Apple account was wrong.
+State: built, reviewed, and seen on a simulated iPhone with a shortened interval; not merged. Results: [QA_RESULTS.md](QA_RESULTS.md#the-iphones-mailbox-looks-by-itself-2026-12-30).
 Open afterwards: real phones, the Android versions between, the battery over days.
 **Nothing of the version of 2026-12-24 waits for a test at GitHub.** Not run: real phones, Android 12, and what [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) names.
 **Next action:** the owner turns the repository private ([RELEASE.md](RELEASE.md#before-the-repository-turns-private-again)) and starts the pilot on real phones ([PILOT.md](PILOT.md)). Results of every check, and on which version, are in [QA_RESULTS.md](QA_RESULTS.md).

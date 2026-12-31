@@ -34,7 +34,7 @@ unlocked phone, a store reviewer, a moderator, the operator. The app itself is n
 
 | Protection | Evidence |
 |---|---|
-| Only the functions of the contract are reachable; `anon` can run exactly one, `mailbox_look`; `service_role` only its eight | Tested before `mailbox_look` was added; with it: TODO-RESULT |
+| Only the functions of the contract are reachable; `anon` can run exactly one, `mailbox_look`; `service_role` only its eight | Tested before `mailbox_look` was added; with it: the database tests check the rights again and passed, and the pilot server refuses to start with any other open function |
 | 21 functions called with ids of other people: each refused, none acted | Tested |
 | Every function has an empty `search_path`; row-level security is on for every table | Tested |
 | A revoked session stops at once: API, Auth and refresh | Tested |
@@ -51,10 +51,10 @@ unlocked phone, a store reviewer, a moderator, the operator. The app itself is n
 | Browser stand-ins are not in the Android and iOS bundles and throw outside a browser | Bundles tested, throw read |
 | An invitation link never sends anything by itself; the app reads no session from links | Read |
 | The record for the mailbox on the home screen lies outside the encrypted database: fixed words only, no number, name, text, id or key, in no backup, deleted first when somebody signs out | App tests; on a virtual Android phone the record was gone after signing out |
-| The iPhone's widget never gets the session. Its key opens only `mailbox_look`, which answers with one of eleven fixed words or `null`, writes nothing, and gives the same `null` whatever the reason | TODO-RESULT |
-| That key is stored on the server only as a hash, one for each session, and ends with it. On the phone it lies in the Keychain, for this device only, shared by app and widget alone | TODO-RESULT |
-| After signing out, for another person, a session that ended or a suspension: closed mailbox, late answers dropped. Signing out removes the key from the phone at once; on the server it is useless once the session has ended there | TODO-RESULT |
-| The widget speaks HTTPS only (http only in a test build with a local server), follows no redirect and stores no reply or cookie | TODO-RESULT |
+| The iPhone's widget never gets the session. Its key opens only `mailbox_look`, which answers with one of eleven fixed words or `null`, writes nothing, and gives the same `null` whatever the reason | Database tests, and an attack by the reviewer; on the simulated iPhone a look brought its key and nothing else |
+| That key is stored on the server only as a hash, one for each session, and ends with it. On the phone it lies in the Keychain, for this device only, shared by app and widget alone | Server: database tests, also with the key read back from a backup. Phone: read; that the widget can read the key was seen in the simulator, the Keychain of a real iPhone was not tried |
+| After signing out, for another person, a session that ended or a suspension: closed mailbox, late answers dropped. Signing out removes the key from the phone at once; on the server it is useless once the session has ended there | Signing out and an ended session: seen on the simulated iPhone. Another person, a suspension and late answers: tests |
+| The widget speaks HTTPS only (http only in a test build with a local server), follows no redirect and stores no reply or cookie | Tests against a small local server, and the build for people is refused with http; storage read in the code |
 | `thenote://mailbox` can be opened by any app: it only turns to a page, opens no letter and closes no page with unsaved words. On Android no other app can speak to the widget or change where its taps lead | App tests; the second part read |
 
 ## Secrets
@@ -190,6 +190,6 @@ does not use: checked on 2026-12-23, neither they nor `css-select` are in the ex
 - [x] On Apple's simulator: files, cookies and the reply cache hold no letter, address or token, also after somebody else signs in
 - [ ] The picture in the app switcher: covered in the code (`PrivacyCover`, `plugins/private-recents.js`), with the limits named above. Seen on virtual phones with Android 7, 8, 9, 10, 11, 13, 14, 15 and 16 ([QA_RESULTS.md](QA_RESULTS.md#app-switcher-on-android)). iPhone: in the simulator (iOS 26.4) the picture iOS keeps is blank for one page (Write with the keyboard open, dark theme, the typed words scrolled out of view); not seen: words being hidden, a received letter, the light theme, the view while the finger is down, a real iPhone
 - [ ] The same checks on a real iPhone, there also the Keychain item of the mailbox after signing out
-- [ ] Independent review of the iPhone's looks: TODO-RESULT
+- [x] Independent review of the iPhone's looks: design, server, app and widget accepted, 2026-12-30 ([AGENT_REVIEWS.md](AGENT_REVIEWS.md))
 - [ ] Store age signals with real accounts. On iOS the code takes an upper bound of 13 as "under 13"; confirm what Apple really sends
 - [ ] Review account made as in `DATABASE.md`; its password is only in the store consoles. Remove the flag when it is not needed

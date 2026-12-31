@@ -1,7 +1,7 @@
 # Privacy: what we hold and why
 
 Source for `site/privacy.html` and the store forms. `purge_expired()` applies the periods, but on a hosted server **nothing runs it until the
-daily job is scheduled** (`DEPLOYMENT.md`); the pilot runs it by itself. It runs once a day, so data goes at the first run after its period. Checked against the code 2026-12-23, on 2026-12-24 for what is no longer kept, and on 2026-12-26 for the mailbox on the home screen. The looks of the iPhone were added on 2026-12-30; checked against the finished code: TODO-RESULT.
+daily job is scheduled** (`DEPLOYMENT.md`); the pilot runs it by itself. It runs once a day, so data goes at the first run after its period. Checked against the code 2026-12-23, on 2026-12-24 for what is no longer kept, and on 2026-12-26 for the mailbox on the home screen. The looks of the iPhone were added on 2026-12-30; checked against the finished code the same day.
 
 ## Encryption, stated honestly
 Content is encrypted in transit, at rest by the host, and inside the database on the phone. The small record for the mailbox on the home screen is outside that database and holds no content. Content is **not end-to-end

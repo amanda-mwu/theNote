@@ -128,7 +128,7 @@ No push, no server of Apple's and no payment for the look itself. The app and th
 - iPhone: if the widget has heard of a letter and the app is then opened without a connection, the picture stays. But if the person then changes something it depends on, such as the color or the theme, the app writes its own older word: the mailbox shows what the app knows until the next sync or look.
 - The two sizes on one iPhone can differ for up to about 15 minutes, because each has its own moment for the next look.
 - Not tried: any physical phone, Android versions other than 16 and (briefly) 7, iOS versions other than 26.4, the battery over days.
-- On Android a look was forced, not waited for. On the iPhone, a look that iOS started by itself, with a shortened interval in the simulator: TODO-RESULT. The full 4 hours were not waited for.
+- On Android a look was forced, not waited for. On the iPhone, a look that iOS started by itself, was seen three times in the simulator, with 5 minutes instead of 4 hours. The full 4 hours were not waited for.
 
 ## Look
 Both platforms use these values; `look` decides between light and dark. Contrast on its own ground is in brackets.
