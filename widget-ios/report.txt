@@ -1,19 +1,10 @@
+######## build
 == Run
-commit dc810bf916, run 52056908828, 2026-12-27T05:17:20.774Z
+commit 7cbf64e494, run 52874798140, 2026-12-31T01:31:56.653Z
 
 == Steps (seconds)
-stand-in	passed	27
-drawn	passed	22
-added	passed	214
-states-light	passed	652
-states-dark	passed	596
-spoken	passed	37
-nobody-signed-in	passed	85
-simulator-ready	passed	30
-signed-in	passed	131
-tapped	passed	71
-signed-out-again	passed	123
-tinted	passed	113
+waited-for-a-mac	passed	626
+build	passed	1376
 
 == Versions
 ProductName:		macOS
@@ -23,14 +14,43 @@ Xcode 26.6
 Build version 17F113
 v24.24.0
 The widget needs iOS 16.4, the app iOS 16.4
- 50M	TheNotePreview.app
-1.5M	MailboxExtension.appex
-iPhone 17 Pro iOS-26-4
-The simulator started in 295 s
+ 51M	TheNotePreview.app
+1.6M	MailboxExtension.appex
 
-== Journeys
-passed  widget-sign-in  63.553
-passed  widget-sign-out  33.413
+== backend
+backend: database
+backend: mailbox and front door
+backend: sign-in service
+backend: server rules
+backend: letter service
+backend: ready: postgres (PostgreSQL) 17.12 (Homebrew), PostgREST 16.1, sign-in service 2.195.0, mailbox 1.30.2
+rehearsed: accounts, codes, invitation, note, question, answer, closed and opened door, the look of the widget
+
+== build-errors
+(node:1586) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/runner/work/theNote/theNote/src/domain/mailbox.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /Users/runner/work/theNote/theNote/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+198 records, 0 problems
+
+######## pictures
+== Run
+commit 7cbf64e494, run 52874798140, 2026-12-31T02:12:50.683Z
+
+== Steps (seconds)
+waited-for-a-mac	passed	24
+simulator-start	passed	134
+stand-in	passed	37
+keychain	passed	7
+drawn	passed	100
+added	passed	193
+reload-light	passed	891
+reload-dark	passed	776
+spoken	passed	55
+tinted	passed	120
+
+== Versions
+iPhone 17 Pro iOS-26-4
 
 == backend
 backend: database
@@ -40,15 +60,136 @@ backend: server rules
 backend: letter service
 backend: ready: postgres (PostgreSQL) 17.12 (Homebrew), PostgREST 16.1, sign-in service 2.195.0, mailbox 1.30.2
 
-== build-errors
-(node:1531) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/runner/work/theNote/theNote/src/domain/mailbox.ts is not specified and it doesn't parse as CommonJS.
-Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
-To eliminate this warning, add "type": "module" to /Users/runner/work/theNote/theNote/package.json.
-(Use `node --trace-warnings ...` to show where the warning was created)
-198 records, 0 problems
-
 == Names on the screen "widgets-known-to-ios", in order
    1 cleared; on the home screen: 
    3 cleared; on the home screen: systemMedium systemSmall
-  36 shown; on the home screen: systemMedium systemSmall
+  35 shown; on the home screen: systemMedium systemSmall
+
+######## app
+== Run
+commit 7cbf64e494, run 52874798140, 2026-12-31T01:47:43.445Z
+
+== Steps (seconds)
+waited-for-a-mac	passed	23
+simulator-start	passed	115
+stand-in	passed	39
+keychain	passed	3
+added	passed	273
+reload-with-made-up-key	passed	16
+nobody-signed-in	passed	167
+simulator-ready	passed	68
+signed-in	FAILED	150
+the-real-app	NOT RUN	0
+
+== Versions
+iPhone 17 Pro iOS-26-4
+
+== Journeys
+FAILED  widget-sign-in  91.193
+        Assertion is false: "Check your email" is visible
+
+== What was on the screen when it failed
+widget-sign-in, step 10: Assertion is false: "Check your email" is visible
+    The Note (Preview) 402x874
+    Back 48x48
+    Welcome back 370x32
+    Welcome back 370x32
+    Enter the email address of your account and we’ll send you a short code. 370x48
+    Enter the email address of your account and we’ll send you a short code. 370x48
+    Email 370x22
+    Email = theo@example.com 366x50
+    Something went wrong on our side. Please try again. 346x20
+    Something went wrong on our side. Please try again. 346x20
+    Create an account instead 370x54
+    I can’t reach my old email 370x54
+    Vertical scroll bar, 2 pages = 0% 30x347
+    Horizontal scroll bar, 1 page = 0% 402x30
+    Vertical scroll bar, 2 pages = 0% 30x347
+    Horizontal scroll bar, 1 page = 0% 402x30
+    Email me a code 370x54
+    q 40x54
+    w 39x54
+    e 40x54
+    r 39x54
+    t 40x54
+    y 39x54
+    u 40x54
+    i 39x54
+    o 40x54
+    p 39x54
+    a 39x54
+    s 40x54
+    d 39x54
+    f 40x54
+    g 39x54
+    h 40x54
+    j 39x54
+    k 40x54
+    l 39x54
+    shift 52x54
+    z 40x54
+    x 39x54
+    c 40x54
+
+== Last lines of signed-in
+Waiting for flows to complete...
+[Failed] widget-sign-in (1m 31s) (Assertion is false: "Check your email" is visible)
+
+1/1 Flow Failed
+
+== backend
+backend: database
+backend: mailbox and front door
+backend: sign-in service
+backend: server rules
+backend: letter service
+backend: ready: postgres (PostgreSQL) 17.12 (Homebrew), PostgREST 16.1, sign-in service 2.195.0, mailbox 1.30.2
+
+== Names on the screen "widgets-known-to-ios", in order
+   1 cleared; on the home screen: 
+   2 cleared; on the home screen: systemMedium systemSmall
+   1 shown; on the home screen: systemMedium systemSmall
+
+######## ended
+== Run
+commit 7cbf64e494, run 52874798140, 2026-12-31T02:17:30.713Z
+
+== Steps (seconds)
+waited-for-a-mac	passed	621
+simulator-start	passed	81
+stand-in	passed	29
+keychain	passed	2
+added	passed	422
+reload-with-made-up-key	passed	20
+the-app	passed	4
+simulator-ready	passed	170
+signed-in	passed	248
+scheduled-session-ended	passed	401
+scheduled-silence	passed	610
+
+== Versions
+iPhone 17 Pro iOS-26-4
+
+== Journeys
+passed  widget-sign-in  93.636
+
+== backend
+backend: database
+backend: mailbox and front door
+backend: sign-in service
+backend: server rules
+backend: letter service
+backend: ready: postgres (PostgreSQL) 17.12 (Homebrew), PostgREST 16.1, sign-in service 2.195.0, mailbox 1.30.2
+
+== Names on the screen "scheduled-looks-of-the-closed-app", in order
+The session was ended on the server, the app is closed.
+  The programs were read 104 times, the app was never among them.
+Ended session: the widget asked by itself 241 s after that, 332 s after the last word it had; planned: 300 or later
+  look.json: {"v":1,"mail":null,"of":"3140820-[code]-1474666"}
+  requests: 1 POST /rest/v1/rpc/mailbox_look
+After the refusal nobody asked for 660 s.
+
+== Names on the screen "widgets-known-to-ios", in order
+   1 cleared; on the home screen: 
+   2 cleared; on the home screen: systemMedium systemSmall
 
