@@ -17,6 +17,18 @@ then with the new one, and on virtual phones with Android 16. The owner's own se
 
 **Not run:** the owner's phones and server, and an app older than the one of 2026-12-26.
 
+**The merged code at GitHub, 2026-12-30.** The app code is the same in all of these commits; after `254f13c` only tests, tools and documents changed.
+
+| Check | Result |
+|---|---|
+| Types, lint, app, script, database and live tests, the pilot server (`ad48901`, run 52904441106) | Passed. The run before (`d01dda8`) did not get its local database started, reason not known; CI now tries that once more and says why |
+| Ten Android journeys (`254f13c`, run 52896497738) | Passed |
+| Nine iPhone journeys and what the app stores (`d01dda8`, run 52903750818) | Passed. The run before (`254f13c`, 52896497789) failed at the first request for a code, "You're offline", and so tested nothing after it |
+| Scan of the history for secrets | Passed, with one exact exception for a public commit number ([SECURITY.md](SECURITY.md)) |
+
+**Not explained:** on GitHub's Macs the first request for a code failed in three runs (51911061186, before the mailbox was merged; 52874798140; 52896497789) and went well in others with the same app code. Suspected: the test
+server on a very busy machine. The journeys now ask once more, as the app says, and the report tells what the server answered and how long it took. In the run that passed it had nothing to tell.
+
 ## The iPhone's mailbox looks by itself, 2026-12-30
 Merged into `main` on 2026-12-30. App code of commit `e7ac60d`; only tests, tools and documents changed after it. Simulator and local test server only, **no physical iPhone**. What it should do: [WIDGET.md](WIDGET.md#the-look-on-the-iphone).
 A forced look and one that iOS started by itself are told apart ([TESTING.md](TESTING.md#phone-journeys)).
