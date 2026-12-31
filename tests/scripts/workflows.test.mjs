@@ -283,9 +283,15 @@ test('repository-scan.yml: every push and every pull request, the whole history,
   assert.equal(scan.steps.length, 2);
   const [checkout, scanner] = scan.steps;
   assert.deepEqual(checkout.with, { 'fetch-depth': 0, 'persist-credentials': false });
-  assert.deepEqual(Object.keys(scanner), ['run']);
+  assert.deepEqual(Object.keys(scanner).sort(), ['env', 'run']);
   assert.match(scanner.run, /gitleaks:v\d+\.\d+\.\d+@sha256:[0-9a-f]{64} \\\n +git \/repo /);
-  // What is in the repository cannot silence it. An exception, if one is ever needed, has to be made here, too.
+  // What is in the repository cannot silence it. Exceptions have to be made here, too: only with all four parts, the first a whole commit.
+  assert.deepEqual(scanner.env, { KNOWN: 'dd5b0f2838836a060d3b7973646f68e686e516f2:tools/ios/backend.sh:generic-api-key:45' });
+  assert.match(scanner.env.KNOWN, /^[0-9a-f]{40}:[^:\s]+:[^:\s]+:\d+$/);
+  assert.ok(scanner.run.includes(`printf '%s\\n' "$KNOWN" > "$RUNNER_TEMP/known.txt"\n`));
+  assert.match(scanner.run, / --gitleaks-ignore-path \/known\.txt /);
+  // It always reads its own files in /repo, too. So only the history is there.
+  assert.deepEqual(scanner.run.match(/-v "[^"]+"/g), ['-v "$PWD/.git:/repo/.git:ro"', '-v "$RUNNER_TEMP/known.txt:/known.txt:ro"']);
   assert.match(scanner.run, / -e GIT_ATTR_SOURCE=4b825dc642cb6eb9a060e54bf8d69288fbee4904 /);
   assert.match(scanner.run, / --ignore-gitleaks-allow /);
   assert.match(scanner.run, /--log-opts="--full-history --all --diff-filter=uxdb --diff-merges=first-parent"/);

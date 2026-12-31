@@ -20,11 +20,16 @@ jobs:
       # v8.30.1, the index for amd64 and arm64. A new version: docker buildx imagetools inspect ghcr.io/gitleaks/gitleaks:vX.Y.Z
       # Nothing in the repository may hide something from it: no comment (--ignore-gitleaks-allow), no .gitattributes (the empty tree as their
       # source), no link that became a file (its own --diff-filter leaves out the t) and no merge (--diff-merges, also not its own way).
-      - run: |
+      # And no .gitleaksignore or .gitleaks.toml: it would read them from /repo, so it gets the history alone, without the files.
+      # Known and no secret, one line for each, bound to a commit that can't change: the public commit of the sign-in service's version 2.195.0.
+      - env:
+          KNOWN: dd5b0f2838836a060d3b7973646f68e686e516f2:tools/ios/backend.sh:generic-api-key:45
+        run: |
           set -o pipefail
-          docker run --rm --network none -v "$PWD:/repo:ro" -e GIT_ATTR_SOURCE=4b825dc642cb6eb9a060e54bf8d69288fbee4904 \
+          printf '%s\n' "$KNOWN" > "$RUNNER_TEMP/known.txt"
+          docker run --rm --network none -v "$PWD/.git:/repo/.git:ro" -v "$RUNNER_TEMP/known.txt:/known.txt:ro" -e GIT_ATTR_SOURCE=4b825dc642cb6eb9a060e54bf8d69288fbee4904 \
             ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
-            git /repo --redact --no-banner --no-color --ignore-gitleaks-allow \
+            git /repo --redact --no-banner --no-color --ignore-gitleaks-allow --gitleaks-ignore-path /known.txt \
             --log-opts="--full-history --all --diff-filter=uxdb --diff-merges=first-parent" \
             2>&1 | tee "$RUNNER_TEMP/scan.txt"
           # It also ends well, with "no leaks found", when git could not read the history.

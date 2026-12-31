@@ -63,7 +63,7 @@ unlocked phone, a store reviewer, a moderator, the operator. The app itself is n
 - `CONSENT_WEBHOOK_SECRET`, `ALERT_TOKEN`: function secrets, never in the repository. Rotate after anyone with access leaves.
 - CI needs no secrets of ours and runs with read-only rights. Two jobs may do more: publishing the cleaned report of a phone run (`contents: write`) and queueing an iPhone run
   again (`actions: write`).
-- `repository-scan.yml` looks for secrets in the whole history with every push and pull request. The scanner is fixed by its digest and runs without a network; the scan fails when no history
+- `repository-scan.yml` looks for secrets in the whole history with every push and pull request. One finding is known and no secret: a public commit number of the sign-in service. The exception in the workflow names its commit, file, rule and line, so the same value anywhere else is reported again; files of the repository can't add one. The scanner is fixed by its digest and runs without a network; the scan fails when no history
   was read, and nothing in the repository can switch it off (comment, attributes, ignore file). It guards against accidents, not against a determined author, and it runs after the push:
   a key that was pushed must be replaced.
 - Accepted while the repository is public: a pull request from a copy can cancel a phone run. What was public stays public in copies.
