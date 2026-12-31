@@ -17,7 +17,14 @@ name: 1-begin
 - tapOn: { text: "Email", index: 1 }
 - inputText: "ada@example.com"
 - tapOn: "Email me a code"
-- extendedWaitUntil: { visible: "Check your email", timeout: 20000 }
+# The first request for a code failed on a busy Mac of GitHub's (runs 51911061186, 52874798140, 52896497789). As the app says: once more. The
+# report tells what the server did, also when the second try goes well.
+- extendedWaitUntil: { visible: "Check your email|Something went wrong on our side.*|You’re offline.*", timeout: 30000 }
+- runFlow:
+    when: { visible: "Something went wrong on our side.*|You’re offline.*" }
+    commands:
+      - tapOn: "Email me a code"
+- extendedWaitUntil: { visible: "Check your email", timeout: 30000 }
 - runScript: { file: ../../helpers/code.js, env: { EMAIL: "ada@example.com" } }
 - tapOn: "Code from the email, 8 digits"
 - inputText: ${output.code}

@@ -3,6 +3,20 @@
 State of 2026-12-24, app code of commit `926f14c`. What changed in the app on 2026-12-25, 26 and 30 has sections of its own, just below. Local servers only, no real people, **no physical phone**.
 How to repeat each check: [TESTING.md](TESTING.md). GitHub repeats the automated ones when code is pushed; its runs are under *Actions* in the repository.
 
+## The pilot's new app over the old one, 2026-12-30
+The owner's app for the pilot is built from `main` at `254f13c`, whose app code is that of `e7ac60d`. The upgrade was tried on a **separate trial server** with made-up people, first with the version before the merge (`1264622`),
+then with the new one, and on virtual phones with Android 16. The owner's own server and data were not touched. No physical phone.
+
+| Check | Result |
+|---|---|
+| Server started with the new version | A backup is made first, then the one new rule file is applied. Every table of accounts, sessions, letters, mailboxes, connections and preferences is the same as before, row for row (fingerprints compared); new is one empty table for the iPhone's keys |
+| New app over the old one, without a connection, nothing uninstalled | Still signed in, no code asked. The dark theme, the draft and the sealed letter that had not been sent were there |
+| Back online | The waiting letter went out by itself, and the server has it once. The older letter was found in the Archive |
+| The mailbox | *Settings › Personalize* offers it, and Android shows its own page for adding it |
+| The very file for the pilot over the one the owner has now | Same signature, installs over it, starts, both sizes of the mailbox are known to Android, no crash. Not signed in there: that needs the owner's server |
+
+**Not run:** the owner's phones and server, and an app older than the one of 2026-12-26.
+
 ## The iPhone's mailbox looks by itself, 2026-12-30
 Merged into `main` on 2026-12-30. App code of commit `e7ac60d`; only tests, tools and documents changed after it. Simulator and local test server only, **no physical iPhone**. What it should do: [WIDGET.md](WIDGET.md#the-look-on-the-iphone).
 A forced look and one that iOS started by itself are told apart ([TESTING.md](TESTING.md#phone-journeys)).

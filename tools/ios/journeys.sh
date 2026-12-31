@@ -52,4 +52,5 @@ leftovers() {
   echo 'Nothing of the older version is left.'
 }
 step storage-leftovers leftovers
+node "$root/tools/ios/service.mjs" "${NOTE_BACKEND:-}/logs" >> "$out/backend.txt"
 exit "$failed"

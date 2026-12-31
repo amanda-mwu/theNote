@@ -14,10 +14,10 @@ name: widget-sign-in
       - eraseText: 30
       - inputText: "theo@example.com"
 - tapOn: "Email me a code"
-- extendedWaitUntil: { visible: "Check your email|Something went wrong on our side.*", timeout: 20000 }
+- extendedWaitUntil: { visible: "Check your email|Something went wrong on our side.*|You’re offline.*", timeout: 30000 }
 # The sign-in service of a busy Mac failed once (run 52874798140). As the app says: once more. home.sh publishes what the service said.
 - runFlow:
-    when: { visible: "Something went wrong on our side.*" }
+    when: { visible: "Something went wrong on our side.*|You’re offline.*" }
     commands:
       - tapOn: "Email me a code"
 - extendedWaitUntil: { visible: "Check your email", timeout: 20000 }

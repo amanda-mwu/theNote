@@ -38,7 +38,7 @@ People who already know each other: partners, friends, parents and children, sib
 | Block, report, appeal, session list, export, delete | Required by the stores, or basic decency |
 | Guardian setup for age 12 | Built, but **switched off until a live consent provider and legal review exist** |
 | Optional daily reminder made on the device | Chosen by the person, never about anyone else |
-| A mailbox for the home screen that shows whether something is unopened ([WIDGET.md](WIDGET.md)). Built on a branch, not merged | A quiet sign for those who want one: no number, no name, no sound |
+| A mailbox for the home screen that shows whether something is unopened ([WIDGET.md](WIDGET.md)). Merged for the private pilot | A quiet sign for those who want one: no number, no name, no sound |
 
 | Left out | Why |
 |---|---|

@@ -16,7 +16,7 @@ Tried on virtual phones with Android 16 and, briefly, 7, and on a simulated iPho
 State: built, reviewed, and seen on a simulated iPhone with a shortened interval. Results: [QA_RESULTS.md](QA_RESULTS.md#the-iphones-mailbox-looks-by-itself-2026-12-30).
 Open afterwards: real phones, the Android versions between, the battery over days.
 **Nothing of the version of 2026-12-24 waits for a test at GitHub.** Not run: real phones, Android 12, and what [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) names.
-**Next action:** the owner turns the repository private ([RELEASE.md](RELEASE.md#before-the-repository-turns-private-again)) and starts the pilot on real phones ([PILOT.md](PILOT.md)). Results of every check, and on which version, are in [QA_RESULTS.md](QA_RESULTS.md).
+**Next action:** the owner brings the pilot up to date: `START-THE-NOTE.ps1`, then the app that is already built, over the old one ([PILOT.md](PILOT.md)). The upgrade was tried ([QA_RESULTS.md](QA_RESULTS.md#the-pilots-new-app-over-the-old-one-2026-12-30)). The owner also turns the repository private ([RELEASE.md](RELEASE.md#before-the-repository-turns-private-again)) and starts the pilot on real phones ([PILOT.md](PILOT.md)). Results of every check, and on which version, are in [QA_RESULTS.md](QA_RESULTS.md).
 
 **Plainly:** letters are not end-to-end encrypted, and the app is not meant for sensitive correspondence. In the pilot the computer controls the mailboxes of both people, so whoever
 runs it can sign in as either.

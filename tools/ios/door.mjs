@@ -28,10 +28,17 @@ const door = createServer((ask, reply) => {
   const more = rest?.[1] !== 'mailbox_look' ? '' : `${search && ' with a query'}${bearer ? ' with a session' : ''}${ask.headers.cookie ? ' with a cookie' : ''}`;
   console.log(`${cutting ? 'cut ' : ''}${ask.method} ${pathname}${more}`);
   if (cutting) return ask.destroy();
+  const begin = Date.now();
+  const took = () => `${pathname} after ${((Date.now() - begin) / 1000).toFixed(1)} s`;
+  // The app waits 20 seconds and then says "offline". service.mjs puts these lines into the report.
+  if (auth) reply.on('close', () => { if (!reply.writableFinished) console.log(`given up: ${took()}`); });
   const headers = { ...ask.headers, authorization: !bearer || bearer.startsWith('Bearer sb_') ? ANON : bearer };
   const next = request(
     { host: '127.0.0.1', port: auth ? env.AUTH_PORT : env.REST_PORT, method: ask.method, path: `${auth ? `/${auth[1]}` : `/rpc/${rest[1]}`}${search}`, headers },
-    (answer) => { reply.writeHead(answer.statusCode, answer.headers); answer.pipe(reply); },
+    (answer) => {
+      if (auth && (answer.statusCode >= 500 || Date.now() - begin > 3000)) console.log(`late or failed: ${answer.statusCode} ${took()}`);
+      reply.writeHead(answer.statusCode, answer.headers); answer.pipe(reply);
+    },
   );
   next.on('error', () => (reply.headersSent ? reply.destroy() : end(502)));
   ask.pipe(next);

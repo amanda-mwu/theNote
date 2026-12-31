@@ -56,7 +56,7 @@ refuses the page from any other port, and the app would then say that you are of
 | **Blocking** | People → the person → block, later unblock | The blocked person is told nothing |
 
 ### The mailbox on the home screen
-Only in an app made from a version that has it. It shows whether something unopened waits; so does it to anybody who sees your home screen.
+In every app built on or after 2026-12-30. It shows whether something unopened waits; so does it to anybody who sees your home screen.
 1. Settings › Personalize › *Mailbox for your home screen*: choose a color, then *Put it on my home screen*. Android asks; agree. The small mailbox appears.
 2. No such button, or you want the wide one with Notes, Questions and Write: hold an empty spot on the home screen, choose *Widgets* and look for The Note. Hold a mailbox to change its size or remove it.
 3. Let the other person send you a note and open the app: the flag goes up. Open the note: it goes down.

@@ -176,13 +176,7 @@ signed_out() {
 flow() { "$maestro" --udid "$udid" test -e APP_ID="$app" --format junit --output "$out/$1.xml" --test-output-dir "$out/run-$1" "$root/tools/widget/$1.yaml"; }
 sql() { "$(cat "$NOTE_BACKEND/pgbin")/psql" -X -q -At -v ON_ERROR_STOP=1 -h "$NOTE_BACKEND" -p 55322 -U postgres -d postgres "$@"; }
 # What the sign-in service itself calls an error, never an address or a code. Published, also when a second try went well.
-service_errors() {
-  node -e '
-    for (const line of require("node:fs").readFileSync(process.argv[1], "utf8").split("\n")) {
-      let said; try { said = JSON.parse(line); } catch { continue; }
-      if (said.level === "error" || said.status >= 500) console.log([said.path, said.status, said.msg, said.error].filter(Boolean).join(" | ").replace(/\S+@\S+/g, "[address]").replace(/\d{6,}/g, "[number]").slice(0, 300));
-    }' "$NOTE_BACKEND/logs/auth.log" 2> /dev/null | sort | uniq -c | head -8 | while read -r line; do tell "  sign-in service: $line"; done
-}
+service_errors() { node "$root/tools/ios/service.mjs" "$NOTE_BACKEND/logs" | while read -r line; do tell "  $line"; done; }
 signed_in() {
   sql -f "$root/supabase/seed.sql" > /dev/null || return 1
   local result=0
