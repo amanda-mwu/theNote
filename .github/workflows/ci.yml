@@ -54,7 +54,10 @@ jobs:
         with: { version: 2.115.0 }
       - run: npm ci
       # Its last lines show the keys of the local server. They are the same on every computer, but logs are no place for keys.
-      - run: supabase start > "$RUNNER_TEMP/start.log" 2>&1 || { grep -iE 'error|failed' "$RUNNER_TEMP/start.log"; exit 1; }
+      # It downloads its parts, and once did not start (run 52903750816). So it tries once more, and says why in a note that is seen without signing in.
+      - run: |
+          start() { supabase start > "$RUNNER_TEMP/start.log" 2>&1 || { grep -iE 'error|failed' "$RUNNER_TEMP/start.log" | head -5 | cut -c1-300 | sed 's/^/::warning::/'; return 1; }; }
+          start || { supabase stop --no-backup; sleep 15; start; }
       - run: supabase db reset
       - run: supabase db lint --level error --fail-on error
       - run: npm run test:db
