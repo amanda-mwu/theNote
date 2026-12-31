@@ -11,12 +11,12 @@ A forced look and one that iOS started by itself are told apart ([TESTING.md](TE
 |---|---|
 | App closed, a new letter, nobody touches the phone: the widget changes by a look that iOS started, with a shortened interval | TODO-RESULT |
 | A forced look | TODO-RESULT |
-| Without the test setting the interval is 4 hours; a production build with it is refused | TODO-RESULT |
-| The server's answer compared with the app's own rule, over many made-up mailboxes | TODO-RESULT |
-| Request and answer hold only the key and one word | TODO-RESULT |
+| Without the test setting the interval is 4 hours; a production build with it is refused | Yes, in the tests of the logic and of the configuration. The 4 hours themselves were not waited for |
+| The server's answer compared with the app's own rule, over many made-up mailboxes | The same in 600 mailboxes, all 11 kinds among them |
+| Request and answer hold only the key and one word | Yes: 76 bytes sent, 17 to 27 received, plus the usual headers and the public key of the app |
 | Signing out, another person, session ended, suspended: closed mailbox, key useless | TODO-RESULT |
-| An answer that comes after signing out | TODO-RESULT |
-| A look writes nothing on the server; bytes and time of one look | TODO-RESULT |
+| An answer that comes after signing out | Dropped, with nobody or somebody else signed in by then, at every step of a look. Tried with stand-ins for the Keychain, not with Apple's |
+| A look writes nothing on the server; bytes and time of one look | Nothing written. [Figures](OPERATING_COSTS.md) |
 | Server unreachable or an unclear answer: the picture stays | TODO-RESULT |
 | "Write" on the medium mailbox, with the app closed, leads to the page for writing | TODO-RESULT |
 | All ten Android journeys on the final code | TODO-RESULT |

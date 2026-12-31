@@ -57,7 +57,7 @@ On Android `plugins/newest-address.js` makes sure that the newest address counts
 | `show(record)` | Stores the record in one step and redraws. On the iPhone with a second value: whether the widget may ask | both |
 | `clear()` | Deletes the record, on Android also the permission for looks, on the iPhone also the key and the last look, and redraws | both |
 | `allowChecks(allowed)` | Whether the app may be woken to look for new letters | Android |
-| `lookState()` | Whether a mailbox is on the home screen, and for which session a key is there | iPhone |
+| `lookState()` | Whether a mailbox is on the home screen, the key that is there and its session, the record that lies there, and whether the widget may ask (`ask`) | iPhone |
 | `allowLooks(key, session)` | Stores the key for the looks in the Keychain | iPhone |
 | `canPin()`, `pin()` | Whether the home screen takes a widget from an app (Android 8 or newer, not every home screen), and asking it to put up the small one. The home screen asks the person | Android |
 
@@ -125,6 +125,8 @@ No push, no server of Apple's and no payment for the look itself. The app and th
 - A changed text size of the phone rearranges the widget at once if the app is running, otherwise the next time the app is used or looks.
 - Neither phone promises a time. iOS gives a widget that is rarely seen fewer rounds.
 - After a restart the iPhone's widget can read nothing until the phone was unlocked once. If iOS draws it before that, it shows the closed mailbox, tries again after 15 minutes, and is right as soon as the app is opened.
+- iPhone: if the widget has heard of a letter and the app is then opened without a connection, the picture stays. But if the person then changes something it depends on, such as the color or the theme, the app writes its own older word: the mailbox shows what the app knows until the next sync or look.
+- The two sizes on one iPhone can differ for up to about 15 minutes, because each has its own moment for the next look.
 - Not tried: any physical phone, Android versions other than 16 and (briefly) 7, iOS versions other than 26.4, the battery over days.
 - On Android a look was forced, not waited for. On the iPhone, a look that iOS started by itself, with a shortened interval in the simulator: TODO-RESULT. The full 4 hours were not waited for.
 

@@ -105,14 +105,14 @@ It needs no new paid service: $0, on Android and on the iPhone. Both look about 
 | For each iPhone with the mailbox | |
 |---|---:|
 | Looks a day, at most about | 6 |
-| Stored: one row with the key for each session, with its indexes | TODO-RESULT |
-| Traffic of one look, request and answer | TODO-RESULT |
-| Traffic a month, about 180 looks | TODO-RESULT |
-| Time of one look in the database | TODO-RESULT |
+| Stored: one row with the key for each session, with its indexes | 111 to 217 bytes |
+| Traffic of one look, request and answer | 76 bytes sent and 17 to 27 received, without the headers (those of the answer: 305). With connection and encryption, estimated: 1 to 7 KB |
+| Traffic a month, about 180 looks | 0.15 to 1.2 MB, estimated |
+| Time of one look in the database | 2.8 ms with 10,000 letters, on the local server |
 
 - Tries without a connection are repeated after an hour. They don't reach the server.
 - The row goes with the session. Nothing has to be cleaned up.
-- How many such people the free plan carries: TODO-RESULT.
+- How many such people the free plan carries: about 4,000 within its 5 GB of traffic a month, at the high figure and if nothing else used it. An estimate, not measured on a hosted server.
 - The look needs no paid Apple account. Giving the app to others does, with or without the mailbox (below).
 
 ## Required, recommended, optional

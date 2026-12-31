@@ -53,7 +53,7 @@ unlocked phone, a store reviewer, a moderator, the operator. The app itself is n
 | The record for the mailbox on the home screen lies outside the encrypted database: fixed words only, no number, name, text, id or key, in no backup, deleted first when somebody signs out | App tests; on a virtual Android phone the record was gone after signing out |
 | The iPhone's widget never gets the session. Its key opens only `mailbox_look`, which answers with one of eleven fixed words or `null`, writes nothing, and gives the same `null` whatever the reason | TODO-RESULT |
 | That key is stored on the server only as a hash, one for each session, and ends with it. On the phone it lies in the Keychain, for this device only, shared by app and widget alone | TODO-RESULT |
-| After signing out, for another person, a session that ended or a suspension: closed mailbox, key useless, late answers dropped | TODO-RESULT |
+| After signing out, for another person, a session that ended or a suspension: closed mailbox, late answers dropped. Signing out removes the key from the phone at once; on the server it is useless once the session has ended there | TODO-RESULT |
 | The widget speaks HTTPS only (http only in a test build with a local server), follows no redirect and stores no reply or cookie | TODO-RESULT |
 | `thenote://mailbox` can be opened by any app: it only turns to a page, opens no letter and closes no page with unsaved words. On Android no other app can speak to the widget or change where its taps lead | App tests; the second part read |
 

@@ -1,6 +1,7 @@
 /** iPhone: what the app does so that the widget can look for new letters by itself. The widget's own half is tried by tools/widget/check.swift. */
 import { createAuth } from '@/data/auth';
 import { createSupabase } from '@/data/client';
+import { writeSetting } from '@/data/settings';
 import type { AgeBand, Letter } from '@/domain/types';
 
 import { ANA, BEN, FakeServer, makeLetter, makeRuntime, MemoryStore, tick, until } from './helpers';
@@ -321,6 +322,26 @@ describe('what the widget heard and what the app knows', () => {
     await tick(20);
     expect(t.phone).toMatchObject({ look: null });
     expect(mailIn(t.phone.record)).toBe('note');
+  });
+
+  it('another color is shown at once, without a sync', async () => {
+    const t = await opened([makeLetter()]);
+    await writeSetting(t.state().scope!.db, 'mailboxColor', 'burgundy');
+    t.runtime.store.setState((s) => ({ revisions: { ...s.revisions, settings: s.revisions.settings + 1 } }));
+    await tick(20);
+    expect(t.phone.log).toEqual(['show note']);
+    expect(JSON.parse(t.phone.record!)).toMatchObject({ color: 'burgundy' });
+  });
+
+  it('a completed sync is not forgotten when something else changes before the drawing', async () => {
+    const t = await opened([makeLetter()]);
+    t.phone.look = 'everything';
+    const { sync } = t.state();
+    t.runtime.store.setState({ sync: { ...sync, syncing: true, error: null } });
+    t.runtime.store.setState({ sync: { ...sync, error: null } });
+    t.runtime.store.setState((s) => ({ revisions: { ...s.revisions, settings: s.revisions.settings + 1 } }));
+    await tick(20);
+    expect(t.phone).toMatchObject({ look: null, log: ['show note'] });
   });
 
   it('signing out wins over a drawing at every step of it', async () => {
