@@ -1,21 +1,21 @@
 ######## build
 == Run
-commit dd5b0f2838, run 52876029180, 2026-12-31T02:08:16.502Z
+commit 466c52dcc7, run 52885703309, 2026-12-31T02:23:24.239Z
 
 == Steps (seconds)
-waited-for-a-mac	passed	19
-build	passed	3622
+waited-for-a-mac	passed	20
+finished-app-from-the-cache	passed	55
 
 == Versions
-x86_64
+arm64
 ProductName:		macOS
 ProductVersion:		26.7.3
 BuildVersion:		25G342
 Xcode 26.6
 Build version 17F113
-v24.19.0
+v24.24.0
 The widget needs iOS 16.4, the app iOS 16.4
- 52M	TheNotePreview.app
+ 50M	TheNotePreview.app
 1.6M	MailboxExtension.appex
 
 == backend
@@ -24,62 +24,41 @@ backend: mailbox and front door
 backend: sign-in service
 backend: server rules
 backend: letter service
-backend: ready: postgres (PostgreSQL) 17.12, PostgREST 16.1, sign-in service 2.195.0, mailbox 1.30.2
+backend: ready: postgres (PostgreSQL) 17.12 (Homebrew), PostgREST 16.1, sign-in service 2.195.0, mailbox 1.30.2
 rehearsed: accounts, codes, invitation, note, question, answer, closed and opened door, the look of the widget
 
 == build-errors
-(node:10218) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/runner/work/theNote/theNote/src/domain/mailbox.ts is not specified and it doesn't parse as CommonJS.
+(node:1635) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/runner/work/theNote/theNote/src/domain/mailbox.ts is not specified and it doesn't parse as CommonJS.
 Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
 To eliminate this warning, add "type": "module" to /Users/runner/work/theNote/theNote/package.json.
 (Use `node --trace-warnings ...` to show where the warning was created)
 198 records, 0 problems
 
-######## pictures
-NO REPORT: nothing is known about this one.
-
 ######## app
-NO REPORT: nothing is known about this one.
-
-######## ended
 == Run
-commit dd5b0f2838, run 52876029180, 2026-12-31T02:35:56.630Z
+commit 466c52dcc7, run 52885703309, 2026-12-31T02:55:39.370Z
 
 == Steps (seconds)
-waited-for-a-mac	passed	36
-simulator-start	passed	263
-stand-in	passed	39
-keychain	passed	5
-added	FAILED	826
+waited-for-a-mac	passed	314
+simulator-start	passed	78
+stand-in	passed	48
+keychain	passed	25
+added	passed	136
+reload-with-made-up-key	passed	14
+nobody-signed-in	passed	174
+simulator-ready	passed	38
+signed-in	passed	142
+tapped	passed	110
+scheduled-new-letter	passed	392
+scheduled-without-connection	passed	338
+signed-out-again	passed	86
 
 == Versions
 iPhone 17 Pro iOS-26-4
 
-== Last lines of added
-STOPPED: not both widgets are on the home screen: []
-    t =   441.24s Requesting snapshot of accessibility hierarchy for app with pid 22736
-    t =   445.82s Requesting snapshot of accessibility hierarchy for app with pid 22736
-/Users/runner/work/theNote/theNote/tools/widget/HomeTests.swift:25: error: -[HomeTests.HomeTests testAdd] : failed: caught error: "Stopped()"
-    t =   457.25s Tear Down
-Test Case '-[HomeTests.HomeTests testAdd]' failed (458.304 seconds).
-Test Suite 'HomeTests' failed at 2026-12-31 02:31:24.218.
-	 Executed 1 test, with 1 failure (1 unexpected) in 458.304 (458.314) seconds
-Test Suite 'HomeTests.xctest' failed at 2026-12-31 02:31:24.221.
-	 Executed 1 test, with 1 failure (1 unexpected) in 458.304 (458.317) seconds
-Test Suite 'Selected tests' failed at 2026-12-31 02:31:24.222.
-	 Executed 1 test, with 1 failure (1 unexpected) in 458.304 (458.320) seconds
-2026-12-31 02:33:23.959 xcodebuild[17185:58654] [MT] IDETestOperationsObserverDebug: 619.796 elapsed -- Testing started completed.
-2026-12-31 02:33:23.960 xcodebuild[17185:58654] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
-2026-12-31 02:33:23.960 xcodebuild[17185:58654] [MT] IDETestOperationsObserverDebug: 619.796 sec, +619.796 sec -- end
-
-Test session results, code coverage, and logs:
-	/Users/runner/Library/Developer/Xcode/DerivedData/Home-fymboolpvccocvdfvfbinwnsbhir/Logs/Test/Test-Home-2026.12.31_02-22-59-+0000.xcresult
-
-Failing tests:
-	HomeTests.testAdd()
-
-** TEST EXECUTE FAILED **
-
-Testing started
+== Journeys
+passed  widget-sign-in  52.415
+passed  widget-sign-out  27.695
 
 == backend
 backend: database
@@ -87,34 +66,20 @@ backend: mailbox and front door
 backend: sign-in service
 backend: server rules
 backend: letter service
-backend: ready: postgres (PostgreSQL) 17.12, PostgREST 16.1, sign-in service 2.195.0, mailbox 1.30.2
+backend: ready: postgres (PostgreSQL) 17.12 (Homebrew), PostgREST 16.1, sign-in service 2.195.0, mailbox 1.30.2
 
-== Names on the screen "stopped-testAdd", in order
-label: ' '
-identifier: 'Home screen icons'
-label: 'Maps'
-identifier: 'NearbyWidgetMapImage'
-label: 'Map'
-label: 'Maps'
-label: 'Horizontal scroll bar, 1 page'
-identifier: 'label-view'
-identifier: 'widget-stack:<Calendar,News,Photos>'
-label: 'Calendar'
-identifier: 'iconic-date-header-view'
-label: 'THURSDAY, DECEMBER 31'
-label: 'THURSDAY'
-label: '31'
-label: 'No Events Today'
-label: 'Calendar'
-label: 'Horizontal scroll bar, 1 page'
-identifier: 'label-view'
-identifier: 'spotlight-pill'
-identifier: 'magnifyingglass'
-label: 'Search'
-identifier: 'Page control'
-label: '2:31 AM'
-label: 'Cellular'
-identifier: '3 of 3 Wi-Fi bars'
-label: '100% battery power'
-label: ' '
+== Names on the screen "scheduled-looks-of-the-closed-app", in order
+A new question lies on the server, the app is closed, its record says: note
+  The programs were read 125 times, the app was never among them.
+New letter: the widget asked by itself 275 s after that, 335 s after the last word it had; planned: 300 or later
+  look.json: {"mail":"note_question","of":"3141241-[code]-437334374","v":1}
+  requests: 1 POST /rest/v1/rpc/mailbox_look
+  The programs were read 133 times, the app was never among them.
+No connection: the widget asked by itself 288 s after that, 341 s after the last word it had; planned: 300 or later
+  requests: 1 cut POST /rest/v1/rpc/mailbox_look
+
+== Names on the screen "widgets-known-to-ios", in order
+   1 cleared; on the home screen: 
+   2 cleared; on the home screen: systemMedium systemSmall
+   1 shown; on the home screen: systemMedium systemSmall
 
