@@ -9,6 +9,8 @@
 # pictures go to the branch ci-results, folder widget-ios; those named "drawn-" are made by the widget's own code, but not by the home screen.
 # One stage alone: a commit that changes one of the files below and whose text holds "widget only app", or "ended", or "pictures". The finished build
 # of the last run is used if nothing in it changed; the folder on ci-results then holds that stage alone. "Re-run failed jobs" starts nothing, as in ios.yml, which explains which machines may start, and when.
+# "widget on intel" in the text of the commit: the same on Intel Macs, for days when GitHub has no other. Slower, free like the others while the repository
+# is public, and beside a run on the usual Macs, not in its place; who is ready last is what ci-results shows. Never "-large" or "-xlarge": those cost.
 # The branch of this feature starts it, so it can never stop a run on main.
 name: Widget on the iPhone
 on:
@@ -53,7 +55,8 @@ permissions:
 
 concurrency:
   # A run that will do nothing must not stop one that somebody started on purpose.
-  group: widget-ios-${{ (!github.event.repository.private || (github.event_name == 'workflow_dispatch' && inputs.use_included_minutes)) && 'run' || github.run_id }}
+  # Each kind of Mac has its own, so that whichever comes first can answer.
+  group: widget-ios-${{ contains(github.event.head_commit.message, 'widget on intel') && 'intel-' || '' }}${{ (!github.event.repository.private || (github.event_name == 'workflow_dispatch' && inputs.use_included_minutes)) && 'run' || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -67,6 +70,8 @@ jobs:
     outputs:
       visibility: ${{ steps.ask.outputs.visibility }}
       attempt: ${{ github.run_attempt }}
+      # Only these two, whatever the text says. A run by hand has no text.
+      mac: ${{ contains(github.event.head_commit.message, 'widget on intel') && 'macos-26-intel' || 'macos-26' }}
       stages: ${{ steps.ask.outputs.stages }}
       at: ${{ steps.ask.outputs.at }}
     steps:
@@ -93,9 +98,10 @@ jobs:
     if: >-
       ${{ needs.now.outputs.attempt == github.run_attempt && (needs.now.outputs.visibility == 'public'
       || (github.run_attempt == 1 && github.event_name == 'workflow_dispatch' && inputs.use_included_minutes)) }}
-    runs-on: macos-26
-    timeout-minutes: ${{ needs.now.outputs.visibility == 'public' && 60 || 25 }}
+    runs-on: ${{ needs.now.outputs.mac }}
+    timeout-minutes: ${{ needs.now.outputs.visibility == 'public' && (needs.now.outputs.mac == 'macos-26-intel' && 120 || 60) || 25 }}
     env:
+      CHIP: ${{ needs.now.outputs.mac == 'macos-26-intel' && 'x86_64' || 'arm64' }}
       APP_VARIANT: preview
       EXPO_PUBLIC_VARIANT: preview
       EXPO_PUBLIC_SUPABASE_URL: http://127.0.0.1:55321
@@ -134,8 +140,8 @@ jobs:
           mkdir -p results
           printf 'waited-for-a-mac\tpassed\t%s\n' $(($(date +%s) - ASKED_AT)) | tee -a results/steps.tsv
           echo "BEGAN=$(date +%s)" >> "$GITHUB_ENV"
-          test "$(uname -m)" = arm64
-          { sw_vers; xcodebuild -version; node --version; } | tee results/versions.txt
+          test "$(uname -m)" = "$CHIP"
+          { uname -m; sw_vers; xcodebuild -version; node --version; } | tee results/versions.txt
       - name: The widget alone
         timeout-minutes: 10
         run: |
@@ -143,7 +149,7 @@ jobs:
           widget=modules/mailbox-widget/ios-widget
           {
             xcrun --sdk iphonesimulator swiftc -typecheck -parse-as-library -application-extension -swift-version 5 -module-name MailboxExtension \
-              -target arm64-apple-ios16.4-simulator "$widget"/*.swift
+              -target "$CHIP-apple-ios16.4-simulator" "$widget"/*.swift
             xcrun --sdk macosx swiftc -parse-as-library -swift-version 5 -o "$RUNNER_TEMP/check" \
               "$widget"/Mailbox{Record,Icon,Look,Call}.swift modules/mailbox-widget/ios/MailboxStore.swift tools/widget/check.swift
             node tools/widget/records.mjs all | "$RUNNER_TEMP/check" "$RUNNER_TEMP/tried"
@@ -152,13 +158,13 @@ jobs:
         id: hands
         with:
           path: home-build/Build/Products
-          key: ios-arm64-hands-${{ hashFiles('tools/widget/Home.xcodeproj/**', 'tools/widget/*.swift', 'tools/widget/Stand.*', 'modules/**') }}
+          key: ios-${{ env.CHIP }}-hands-${{ hashFiles('tools/widget/Home.xcodeproj/**', 'tools/widget/*.swift', 'tools/widget/Stand.*', 'modules/**') }}
       - name: The stand-in and the hands on the home screen
         if: steps.hands.outputs.cache-hit != 'true'
-        timeout-minutes: 12
+        timeout-minutes: ${{ needs.now.outputs.mac == 'macos-26-intel' && 25 || 12 }}
         run: |
           xcodebuild build-for-testing -project tools/widget/Home.xcodeproj -scheme Home -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath home-build ARCHS=arm64 CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= > home.log 2>&1 \
+            -derivedDataPath home-build ARCHS="$CHIP" CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= > home.log 2>&1 \
             || { grep -E "error:|BUILD" home.log | sort -u | head -40 | tee -a results/build-errors.txt; exit 1; }
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         if: steps.hands.outputs.cache-hit != 'true'
@@ -167,7 +173,7 @@ jobs:
           key: ${{ steps.hands.outputs.cache-primary-key }}
       # Signing in, letters, the key of the widget and its question, all without a phone.
       - name: The server and its rules, without a phone
-        timeout-minutes: 6
+        timeout-minutes: ${{ needs.now.outputs.mac == 'macos-26-intel' && 20 || 6 }}
         run: |
           export NOTE_BACKEND=$RUNNER_TEMP/note-backend
           set -o pipefail
@@ -178,18 +184,18 @@ jobs:
         id: built
         with:
           path: build/Build/Products/Release-iphonesimulator
-          key: ios-arm64-look5-${{ hashFiles('src/**', 'assets/images/**', 'assets/fonts/**', 'plugins/**', 'modules/**', 'app.config.ts', 'babel.config.js', 'metro.config.js', 'package.json', 'package-lock.json') }}
+          key: ios-${{ env.CHIP }}-look5-${{ hashFiles('src/**', 'assets/images/**', 'assets/fonts/**', 'plugins/**', 'modules/**', 'app.config.ts', 'babel.config.js', 'metro.config.js', 'package.json', 'package-lock.json') }}
       - name: Native project and pods
         if: steps.built.outputs.cache-hit != 'true'
-        timeout-minutes: 20
+        timeout-minutes: ${{ needs.now.outputs.mac == 'macos-26-intel' && 40 || 20 }}
         run: npm ci && npx expo prebuild --platform ios --no-install --clean && cd ios && pod install
       - name: Build without signing
         if: steps.built.outputs.cache-hit != 'true'
-        timeout-minutes: 45
+        timeout-minutes: ${{ needs.now.outputs.mac == 'macos-26-intel' && 90 || 45 }}
         run: |
           workspace=$(ls -d ios/*.xcworkspace)
           xcodebuild -workspace "$workspace" -scheme "$(basename "$workspace" .xcworkspace)" -configuration Release \
-            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS="$CHIP" \
             CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= > xcodebuild.log 2>&1 \
             || { grep -E "error:|BUILD" xcodebuild.log | sort -u | head -40 | tee results/build-errors.txt; exit 1; }
           tail -3 xcodebuild.log
@@ -252,17 +258,17 @@ jobs:
       fail-fast: false
       matrix:
         stage: ${{ fromJSON(needs.now.outputs.stages) }}
-    runs-on: macos-26
-    timeout-minutes: ${{ needs.now.outputs.visibility == 'public' && 85 || 50 }}
+    runs-on: ${{ needs.now.outputs.mac }}
+    timeout-minutes: ${{ needs.now.outputs.visibility == 'public' && (needs.now.outputs.mac == 'macos-26-intel' && 130 || 85) || 50 }}
     env:
       STAGE: ${{ matrix.stage }}
       APP_ID: dev.thenote.app.preview
       EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_simulator_only
       MAILBOX_LOOK_MINUTES: 5
-      JOB_MINUTES: ${{ needs.now.outputs.visibility == 'public' && 85 || 50 }}
+      JOB_MINUTES: ${{ needs.now.outputs.visibility == 'public' && (needs.now.outputs.mac == 'macos-26-intel' && 130 || 85) || 50 }}
       MAESTRO_CLI_NO_ANALYTICS: 1
       MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: true
-      MAESTRO_DRIVER_STARTUP_TIMEOUT: 240000
+      MAESTRO_DRIVER_STARTUP_TIMEOUT: ${{ needs.now.outputs.mac == 'macos-26-intel' && 480000 || 240000 }}
     steps:
       - name: Still allowed
         id: allowed
@@ -303,7 +309,7 @@ jobs:
           echo "STAND=$(ls -d "$PWD"/home-build/Build/Products/Release-iphonesimulator/Stand.app)" >> "$GITHUB_ENV"
           echo "TESTS=$(ls "$PWD"/home-build/Build/Products/*.xctestrun)" >> "$GITHUB_ENV"
       - name: Server on this Mac
-        timeout-minutes: 6
+        timeout-minutes: ${{ needs.now.outputs.mac == 'macos-26-intel' && 20 || 6 }}
         run: |
           echo "NOTE_BACKEND=$RUNNER_TEMP/note-backend" >> "$GITHUB_ENV"
           set -o pipefail
@@ -311,7 +317,7 @@ jobs:
           sed 's/^/::add-mask::/' "$RUNNER_TEMP/note-backend/secrets"
       # The first start of a new simulator moves its data for minutes, and how long depends on the Mac. Meanwhile the tool for signing in is fetched.
       - name: Simulator and Maestro
-        timeout-minutes: 18
+        timeout-minutes: ${{ needs.now.outputs.mac == 'macos-26-intel' && 35 || 18 }}
         run: |
           (
             curl -fsSLo maestro.zip https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.14.0/maestro.zip
@@ -337,7 +343,7 @@ jobs:
       # home.sh ends by itself in time for the report.
       - name: On the home screen
         run: |
-          export JAVA_HOME="${JAVA_HOME_21_arm64:-$(/usr/libexec/java_home -v 17+)}"
+          export JAVA_HOME="${JAVA_HOME_21_arm64:-${JAVA_HOME_21_X64:-$(/usr/libexec/java_home -v 17+)}}"
           bash tools/widget/home.sh "$ID" "$APP" "$STAND" "$TESTS" "$RUNNER_TEMP/maestro/bin/maestro" results report
       - name: Report
         if: ${{ always() && steps.allowed.outcome == 'success' }}
@@ -366,7 +372,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { pattern: report-*, path: "${{ runner.temp }}/reports" }
       - env:
-          RESULT: "build ${{ needs.build.result }}, stages ${{ needs.stage.result }}"
+          RESULT: "${{ needs.now.outputs.mac }}, build ${{ needs.build.result }}, stages ${{ needs.stage.result }}"
           STAGES: ${{ needs.now.outputs.stages }}
         run: |
           bash tools/ios/together.sh "$RUNNER_TEMP/reports" "$RUNNER_TEMP/report" "$STAGES"

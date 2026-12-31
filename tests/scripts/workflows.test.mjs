@@ -34,11 +34,11 @@ function start(file, { event = 'push', told = 'public', is = told, tick = false,
   const context = { github, inputs: event === 'push' ? {} : { use_included_minutes: tick, store_pictures: store ?? false, ...(only && { [`only_${only}`]: true }) } };
   const group = fill(concurrency.group, context);
   const asked = kept || Boolean(work(now.if, context));
-  context.needs = { now: { outputs: asked ? { visibility: is, attempt: kept ? '1' : fill(now.outputs.attempt, context) } : {} } };
+  context.needs = { now: { outputs: asked ? { visibility: is, attempt: kept ? '1' : fill(now.outputs.attempt, context), mac: now.outputs.mac && fill(now.outputs.mac, context) } : {} } };
   // A job whose `needs` was left out is left out itself.
   const machine = asked && Boolean(work(job.if, context));
   const limit = typeof job['timeout-minutes'] === 'number' ? job['timeout-minutes'] : work(job['timeout-minutes'], context);
-  return { asked: asked && !kept, machine, limit, group, phone, job, context, store: job.env.STORE && fill(job.env.STORE, context) };
+  return { asked: asked && !kept, machine, on: fill(job['runs-on'], context), limit, group, phone, job, context, store: job.env.STORE && fill(job.env.STORE, context) };
 }
 
 const hand = { event: 'workflow_dispatch' };
@@ -142,13 +142,41 @@ test('widget-ios.yml: all stages side by side, one when somebody asks for it, an
   assert.deepEqual(Object.keys(stage.strategy.matrix), ['stage']);
 });
 
+test('widget-ios.yml on Intel Macs: only by the text of a push, beside the other run, everything made for that chip', () => {
+  const wish = { text: "Fix\n\nwidget on intel, widget only app $(exit 1) '" };
+  assert.deepEqual(stagesOf(wish), ['app']);
+  for (const phone of phonesOf('widget-ios.yml')) {
+    const on = (how) => start('widget-ios.yml', how, phone).on;
+    assert.equal(on(wish), 'macos-26-intel', phone);
+    for (const how of [{}, { text: 'widget only app' }, { text: 'macos-26-xlarge' }, hand, { ...hand, told: 'private', tick: true }]) assert.equal(on(how), 'macos-26', phone);
+    // The same questions before it starts. While the repository is private nothing starts it.
+    for (const change of [{ told: 'private' }, { is: 'private' }, { is: '' }, { attempt: 2, kept: true }]) assert.equal(start('widget-ios.yml', { ...wish, ...change }, phone).machine, false);
+    assert.equal(goesOn(start('widget-ios.yml', wish, phone), 'private'), false);
+    // Slower, so it has longer, also each step, and the script counts by the same limit.
+    const [usual, intel] = [{}, wish].map((how) => start('widget-ios.yml', how, phone));
+    assert.ok(intel.limit > usual.limit);
+    if (phone === 'stage') assert.equal(fill(intel.job.env.JOB_MINUTES, intel.context), String(intel.limit));
+    for (const { 'timeout-minutes': limit } of intel.job.steps) {
+      if (typeof limit === 'string') assert.ok(work(limit, intel.context) > work(limit, usual.context) && work(limit, intel.context) < intel.limit, limit);
+    }
+  }
+  const [usual, intel] = [{}, wish].map((how) => start('widget-ios.yml', how));
+  assert.notEqual(intel.group, usual.group);
+  assert.equal(intel.group, start('widget-ios.yml', { text: 'widget on intel' }).group);
+  assert.deepEqual([usual, intel].map(({ job, context }) => fill(job.env.CHIP, context)), ['arm64', 'x86_64']);
+  // Nothing in a script names a chip by itself, except where Java lies on each.
+  for (const phone of phonesOf('widget-ios.yml')) {
+    for (const { run = '' } of files['widget-ios.yml'].jobs[phone].steps) assert.doesNotMatch(run.replace(/JAVA_HOME_21_\w+/g, ''), /arm64|x86_64/);
+  }
+});
+
 test('what a run by hand can cost at most is what its box says', () => {
-  const price = { 'macos-26': 0.062, 'ubuntu-24.04': 0.006, 'ubuntu-latest': 0.006 };
+  const price = { 'macos-26': 0.062, 'macos-26-intel': 0.062, 'ubuntu-24.04': 0.006, 'ubuntu-latest': 0.006 };
   const cost = (file) => {
     const how = { ...hand, told: 'private', tick: true };
     return Object.entries(files[file].jobs).reduce((sum, [name, job]) => {
-      const minutes = phonesOf(file).includes(name) ? start(file, how, name).limit : job['timeout-minutes'];
-      return sum + price[job['runs-on']] * minutes * (job.strategy ? stagesOf(how).length : 1);
+      const { limit: minutes, on } = phonesOf(file).includes(name) ? start(file, how, name) : { limit: job['timeout-minutes'], on: job['runs-on'] };
+      return sum + price[on] * minutes * (job.strategy ? stagesOf(how).length : 1);
     }, 0);
   };
   for (const file of PHONES) {
@@ -190,9 +218,12 @@ test('a finished app from the cache is used only for the same sources, and a cha
     for (const name of sources) assert.ok(on.push.paths.includes(name), `${file} ${name}`);
   }
   // Not the same app: the one for the widget is built to look every few minutes. Neither may ever use what the other has built.
-  const kind = (file) => keys[file].split('${{')[0];
+  const chip = (text, on) => { const { job, context } = start('widget-ios.yml', { text: on }); return text.replace('${{ env.CHIP }}', fill(job.env.CHIP, context)); };
+  const kind = (file, on = '') => chip(keys[file], on).split('${{')[0];
   const { build, stage } = files['widget-ios.yml'].jobs;
   assert.deepEqual([kind('ios.yml'), kind('widget-ios.yml')], ['ios-arm64-', `ios-arm64-look${build.env.MAILBOX_LOOK_MINUTES}-`]);
+  assert.equal(kind('widget-ios.yml', 'widget on intel'), `ios-x86_64-look${build.env.MAILBOX_LOOK_MINUTES}-`);
+  assert.match(build.steps.find((step) => step.id === 'hands').with.key, /^ios-\$\{\{ env\.CHIP \}\}-hands-/);
   assert.equal(stage.env.MAILBOX_LOOK_MINUTES, build.env.MAILBOX_LOOK_MINUTES);
   for (const [file, content] of Object.entries(files)) {
     if (file !== 'widget-ios.yml') assert.ok(!JSON.stringify(content).includes('MAILBOX_LOOK_MINUTES'), `${file} may not change how often the widget asks`);
@@ -218,12 +249,19 @@ test('every job: a standard machine, a time limit, and only the rights it needs'
   const rights = { 'ios.yml publish': { contents: 'write' }, 'android.yml publish': { contents: 'write' }, 'ios-again.yml again': { actions: 'write' }, 'widget-ios.yml publish': { contents: 'write' } };
   for (const { file, name, job } of jobs) {
     const which = `${file} ${name}`;
-    assert.ok(['ubuntu-latest', 'ubuntu-24.04', 'macos-26'].includes(job['runs-on']), which);
+    // "-large" and "-xlarge" always cost money, also while the repository is public. A choice is only between names that stand in the file.
+    const names = job['runs-on'] === '${{ needs.now.outputs.mac }}' ? files[file].jobs.now.outputs.mac.match(/(?<=(&&|\|\|) ')[^']+/g) : [job['runs-on']];
+    for (const one of names) assert.ok(['ubuntu-latest', 'ubuntu-24.04', 'macos-26', 'macos-26-intel'].includes(one), `${which} ${one}`);
+    assert.ok(names.length > 0, which);
     assert.ok(job['timeout-minutes'], `${which} has no limit`);
     const may = job.permissions ?? files[file].permissions;
     if (rights[which]) assert.deepEqual(may, rights[which]);
     else assert.ok(may && Object.entries(may).every(([what, how]) => what === 'contents' && how === 'read'), which);
   }
+});
+
+test('no machine that always costs money is named anywhere but in a comment', () => {
+  for (const name of Object.keys(files)) assert.doesNotMatch(JSON.stringify(files[name]), /macos-[\w.]+-x?large/, name);
 });
 
 test('every step: pinned by commit, no expression inside a script, no token left behind', () => {
